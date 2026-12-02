@@ -1,9 +1,14 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fetchLiveInventory } from './server/liveInventory'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  if (env.AUTOTRADER_LIVE_INVENTORY) process.env.AUTOTRADER_LIVE_INVENTORY = env.AUTOTRADER_LIVE_INVENTORY;
+  if (env.AUTOTRADER_COOKIE) process.env.AUTOTRADER_COOKIE = env.AUTOTRADER_COOKIE;
+
+  return {
   plugins: [
     react(),
     {
@@ -22,6 +27,8 @@ export default defineConfig({
               make: url.searchParams.get('make') || '',
               model: url.searchParams.get('model') || '',
               year: Number.isFinite(year) ? year : undefined,
+              zip: url.searchParams.get('zip') || undefined,
+              radius: Number(url.searchParams.get('radius') || '') || undefined,
             });
 
             res.statusCode = 200;
@@ -39,4 +46,5 @@ export default defineConfig({
       },
     },
   ],
+  };
 })

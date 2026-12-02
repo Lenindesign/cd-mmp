@@ -118,6 +118,7 @@ export interface Dealer {
   website?: string;
   lat: number;
   lng: number;
+  locationQuery?: string;
   rating: number;
   reviewCount: number;
   distance?: number; // miles from user

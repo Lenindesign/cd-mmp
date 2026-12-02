@@ -129,7 +129,13 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
     let cancelled = false;
     setLiveInventory(null);
     setLiveInventoryStatus('loading');
-    fetchLiveInventoryForVehicle({ make: vehicle.make, model: vehicle.model, year: Number(vehicle.year) })
+    fetchLiveInventoryForVehicle({
+      make: vehicle.make,
+      model: vehicle.model,
+      year: Number(vehicle.year),
+      zip: marketLocation.zipCode,
+      radius: marketIntelligenceRadius,
+    })
       .then((response) => {
         if (!cancelled) {
           setLiveInventory(response);
@@ -146,7 +152,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
     return () => {
       cancelled = true;
     };
-  }, [vehicle]);
+  }, [vehicle, marketLocation.zipCode, marketIntelligenceRadius]);
 
   // Google One Tap integration for high-intent MMP page
   const { shouldShowOneTap, isAuthenticated } = useGoogleOneTap({

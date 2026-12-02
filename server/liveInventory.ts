@@ -10,6 +10,14 @@ export interface LiveInventoryVehicle {
   imageUrl?: string;
   exteriorColor?: string;
   interiorColor?: string;
+  mileage?: number;
+  daysOnLot?: number;
+  recentPriceDropAmount?: number;
+  owners?: number;
+  accidents?: number;
+  serviceRecords?: number;
+  titleStatus?: 'Clean' | 'Salvage' | 'Rebuilt' | 'Lemon';
+  isCertified?: boolean;
   isNew: boolean;
   dealerUrl?: string;
 }
@@ -33,18 +41,236 @@ export interface LiveInventoryDealer {
   lowestMsrp?: number;
   highestMsrp?: number;
   fetchedAt: string;
+  distance?: number;
+  locationQuery?: string;
+  rating?: number;
+  reviewCount?: number;
 }
 
 export interface LiveInventoryResponse {
   dealers: LiveInventoryDealer[];
   fetchedAt: string;
+  source?: 'dealer-feeds' | 'autotrader';
+  totalResultCount?: number;
+  zip?: string;
+  searchRadius?: number;
 }
 
 interface InventoryRequest {
   make: string;
   model: string;
   year?: number;
+  zip?: string;
+  radius?: number;
 }
+
+type JsonRecord = Record<string, unknown>;
+
+const asRecord = (value: unknown): JsonRecord | null =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as JsonRecord : null;
+
+const textValue = (...values: unknown[]): string => {
+  const value = values.find(item => typeof item === 'string' && item.trim());
+  return typeof value === 'string' ? value.trim() : '';
+};
+
+const numericValue = (value: unknown): number | undefined => {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Number(value.replace(/[^\d.-]/g, ''));
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+};
+
+const normalizeLabel = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+let searchOptionsCache: { expiresAt: number; result: unknown } | undefined;
+
+const findCode = (node: unknown, expected: string): string | undefined => {
+  const target = normalizeLabel(expected);
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = findCode(item, expected);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  const record = asRecord(node);
+  if (!record) return undefined;
+  const label = textValue(record.name, record.label, record.displayName, record.description, record.value);
+  const code = textValue(record.code, record.makeCode, record.modelCode, record.valueCode);
+  if (label && code && normalizeLabel(label) === target) return code;
+  for (const value of Object.values(record)) {
+    const found = findCode(value, expected);
+    if (found) return found;
+  }
+  return undefined;
+};
+
+const responseJson = async (response: Response): Promise<unknown> => {
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('json')) {
+    const body = await response.text();
+    throw new Error(`Autotrader returned a non-JSON response (${response.status}): ${body.slice(0, 120)}`);
+  }
+  return response.json();
+};
+
+const getAutotraderCodes = async (make: string, model: string) => {
+  let result = searchOptionsCache?.result;
+  if (!searchOptionsCache || searchOptionsCache.expiresAt < Date.now()) {
+    const response = await fetch('https://api-prod.autotrader.com/rest/v0/searchoptions', {
+      headers: { 'X-CoxAuto-Caller-Id': 'car-and-driver', Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error(`Autotrader search options failed with ${response.status}`);
+    const payload = asRecord(await responseJson(response));
+    result = payload?.result ?? payload;
+    searchOptionsCache = { result, expiresAt: Date.now() + 6 * 60 * 60 * 1000 };
+  }
+  const makeCode = findCode(result, make);
+  const modelCode = findCode(result, model);
+  if (!makeCode || !modelCode) throw new Error(`Autotrader search options did not include ${make} ${model}`);
+  return { makeCode, modelCode };
+};
+
+const readListingImages = (listing: JsonRecord): string | undefined => {
+  const imageContainer = asRecord(listing.images);
+  const images = Array.isArray(listing.images) ? listing.images : imageContainer ? [imageContainer] : [];
+  for (const image of images) {
+    const sources = asRecord(image)?.sources;
+    if (Array.isArray(sources)) {
+      for (const source of sources) {
+        const src = textValue(asRecord(source)?.src);
+        if (src) return src;
+      }
+    }
+  }
+  return undefined;
+};
+
+const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveInventoryResponse> => {
+  const zip = (request.zip || '33101').replace(/\D/g, '').slice(0, 5);
+  if (zip.length !== 5) throw new Error('A five-digit ZIP code is required for Autotrader inventory');
+  const radius = request.radius ?? 25;
+  const { makeCode, modelCode } = await getAutotraderCodes(request.make, request.model);
+  const params = new URLSearchParams({
+    zip,
+    searchRadius: String(radius),
+    makeCode,
+    modelCode,
+    numRecords: '100',
+    firstRecord: '0',
+    sortBy: 'distanceASC',
+  });
+  if (request.year) {
+    params.set('startYear', String(request.year));
+    params.set('endYear', String(request.year));
+  }
+  params.append('listingType', request.year && request.year < 2026 ? 'USED' : 'NEW');
+  if (request.year && request.year < 2026) params.append('listingType', 'CERTIFIED');
+
+  const cookie = process.env.AUTOTRADER_COOKIE;
+  const response = await fetch(`https://autotrader.com/rest/lsc/listing/car-and-driver?${params}`, {
+    headers: {
+      'X-CoxAuto-Caller-Id': 'car-and-driver',
+      Accept: 'application/json',
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+  });
+  if (!response.ok) throw new Error(`Autotrader inventory failed with ${response.status}`);
+  const payload = asRecord(await responseJson(response));
+  const listings = Array.isArray(payload?.listings) ? payload.listings : [];
+  const fetchedAt = new Date().toISOString();
+  const dealers = new Map<string, LiveInventoryDealer>();
+
+  for (const value of listings) {
+    const listing = asRecord(value);
+    const owner = asRecord(listing?.owner);
+    const location = asRecord(owner?.location);
+    const address = asRecord(location?.address);
+    const rating = asRecord(owner?.rating);
+    if (!listing || !owner) continue;
+    const dealerId = textValue(owner.id, owner.name) || 'autotrader-unknown-dealer';
+    const dealerName = textValue(owner.name) || 'Local dealer';
+    const city = textValue(address?.city);
+    const state = textValue(address?.state);
+    const zipCode = textValue(address?.zip);
+    const distance = numericValue(owner.distanceFromSearch);
+    const price = numericValue(listing.displayPrice);
+    if (price === undefined) continue;
+    const msrp = numericValue(listing.msrp);
+    const mileageObject = asRecord(listing.mileage);
+    const vhr = JSON.stringify(listing.vhrPreview ?? '').toUpperCase();
+    const history = Array.isArray(listing.pricingHistory) ? listing.pricingHistory : [];
+    const priorPrices = history.map(entry => numericValue(asRecord(entry)?.price)).filter((n): n is number => n !== undefined);
+    const ownerName = textValue(asRecord(location)?.name);
+    const website = `https://www.autotrader.com/cars-for-sale/vehicle/${encodeURIComponent(textValue(listing.vin, listing.id))}`;
+    const vehicle: LiveInventoryVehicle = {
+      year: numericValue(listing.year) ?? request.year ?? 0,
+      make: textValue(asRecord(listing.make)?.name) || request.make,
+      model: textValue(listing.model) || request.model,
+      trim: textValue(listing.trim, listing.classSeries, listing.style),
+      price,
+      msrp,
+      vin: textValue(listing.vin) || undefined,
+      imageUrl: readListingImages(listing),
+      exteriorColor: textValue(listing.exteriorColor) || undefined,
+      interiorColor: textValue(listing.interiorColor) || undefined,
+      mileage: numericValue(mileageObject?.value),
+      daysOnLot: numericValue(listing.daysOnSite),
+      recentPriceDropAmount: priorPrices.length ? Math.max(0, Math.max(...priorPrices) - price) : undefined,
+      owners: vhr.includes('ONE_OWNER') ? 1 : undefined,
+      accidents: vhr.includes('NO_ACCIDENTS_REPORTED') ? 0 : undefined,
+      titleStatus: vhr.includes('NO_SALVAGE_TITLE') ? 'Clean' : undefined,
+      isCertified: textValue(listing.listingType).toUpperCase() === 'CERTIFIED',
+      isNew: textValue(listing.listingType).toUpperCase() === 'NEW',
+      dealerUrl: website,
+    };
+    const current = dealers.get(dealerId) ?? {
+      dealerId,
+      name: dealerName,
+      sourceName: 'Autotrader',
+      address: textValue(address?.address1),
+      city,
+      state,
+      zipCode,
+      phone: textValue(owner.phone),
+      website,
+      lat: 0,
+      lng: 0,
+      locationQuery: [address?.address1, city, state, zipCode].filter(Boolean).join(', '),
+      distance,
+      rating: numericValue(rating?.averageRating),
+      reviewCount: numericValue(rating?.count),
+      inventory: [],
+      inventoryCount: 0,
+      lowestPrice: price,
+      highestPrice: price,
+      fetchedAt,
+    };
+    current.inventory.push(vehicle);
+    current.inventoryCount = current.inventory.length;
+    current.lowestPrice = Math.min(current.lowestPrice, price);
+    current.highestPrice = Math.max(current.highestPrice, price);
+    if (msrp !== undefined) {
+      current.lowestMsrp = current.lowestMsrp === undefined ? msrp : Math.min(current.lowestMsrp, msrp);
+      current.highestMsrp = current.highestMsrp === undefined ? msrp : Math.max(current.highestMsrp, msrp);
+    }
+    if (current.distance === undefined) current.distance = distance;
+    if (ownerName && !current.address) current.address = ownerName;
+    dealers.set(dealerId, current);
+  }
+
+  return {
+    dealers: [...dealers.values()],
+    fetchedAt,
+    source: 'autotrader',
+    totalResultCount: numericValue(payload?.totalResultCount) ?? listings.length,
+    zip,
+    searchRadius: numericValue(payload?.searchRadius) ?? radius,
+  };
+};
 
 interface DealerFeedSource {
   dealerId: string;
@@ -515,6 +741,10 @@ const fetchSourceInventory = (
 export const fetchLiveInventory = async (
   request: InventoryRequest
 ): Promise<LiveInventoryResponse> => {
+  if (process.env.AUTOTRADER_LIVE_INVENTORY === 'true') {
+    return getAutotraderInventory(request);
+  }
+
   const matchingSources = DEALER_FEED_SOURCES.filter(source => {
     return (
       normalizeKey(source.make) === normalizeKey(request.make) &&
@@ -531,5 +761,6 @@ export const fetchLiveInventory = async (
   return {
     dealers,
     fetchedAt: new Date().toISOString(),
+    source: 'dealer-feeds',
   };
 };

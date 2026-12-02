@@ -3,6 +3,7 @@ import { APIProvider, Map, useMap } from '@vis.gl/react-google-maps';
 import { List, X } from 'lucide-react';
 import type { DealerWithScore } from '../../services/dealerService';
 import DealerMarker from './DealerMarker';
+import type { GoogleMapsGeocoderResult } from '../../types/google';
 import './DealerLocatorMap.css';
 
 // Note: When using mapId, styles must be configured in Google Cloud Console
@@ -46,6 +47,36 @@ const MapContent = ({
   vehicleName,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
   const map = useMap();
+  const [mapDealers, setMapDealers] = useState(() => dealers.filter(dealer =>
+    !dealer.locationQuery && (dealer.lat !== 0 || dealer.lng !== 0)
+  ));
+
+  useEffect(() => {
+    let cancelled = false;
+    const MapsGeocoder = window.google?.maps?.Geocoder;
+    if (!MapsGeocoder) {
+      setMapDealers(dealers.filter(dealer => !dealer.locationQuery && (dealer.lat !== 0 || dealer.lng !== 0)));
+      return undefined;
+    }
+    const geocoder = new MapsGeocoder();
+    Promise.all(dealers.map(async dealer => {
+      if (!dealer.locationQuery) return (dealer.lat !== 0 || dealer.lng !== 0) ? dealer : null;
+      try {
+        const result = await new Promise<GoogleMapsGeocoderResult | null>(resolve => {
+          geocoder.geocode({ address: dealer.locationQuery }, (results, status) => {
+            resolve(status === 'OK' ? results?.[0] ?? null : null);
+          });
+        });
+        const position = result?.geometry.location;
+        return position ? { ...dealer, lat: position.lat(), lng: position.lng() } : null;
+      } catch {
+        return null;
+      }
+    })).then(results => {
+      if (!cancelled) setMapDealers(results.filter((dealer): dealer is DealerWithScore => Boolean(dealer)));
+    });
+    return () => { cancelled = true; };
+  }, [dealers]);
 
   // Update map center when center prop changes
   useEffect(() => {
@@ -69,7 +100,7 @@ const MapContent = ({
 
   return (
     <>
-      {dealers.map((dealer, idx) => (
+      {mapDealers.map((dealer, idx) => (
         <DealerMarker
           key={dealer.id}
           dealer={dealer}

@@ -47,6 +47,8 @@ export const handler: Handler = async (event) => {
       make,
       model,
       year: Number.isFinite(year) ? year : undefined,
+      zip: event.queryStringParameters?.zip,
+      radius: Number(event.queryStringParameters?.radius || '') || undefined,
     });
 
     return {

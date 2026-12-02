@@ -12,8 +12,14 @@ export interface LiveInventoryVehicle {
   imageUrl?: string;
   exteriorColor?: string;
   interiorColor?: string;
+  mileage?: number;
   daysOnLot?: number;
   recentPriceDropAmount?: number;
+  owners?: number;
+  accidents?: number;
+  serviceRecords?: number;
+  titleStatus?: VehicleInventoryItem['titleStatus'];
+  isCertified?: boolean;
   isNew: boolean;
   dealerUrl?: string;
 }
@@ -37,28 +43,42 @@ export interface LiveInventoryDealer {
   lowestMsrp?: number;
   highestMsrp?: number;
   fetchedAt: string;
+  distance?: number;
+  locationQuery?: string;
+  rating?: number;
+  reviewCount?: number;
 }
 
 export interface LiveInventoryResponse {
   dealers: LiveInventoryDealer[];
   fetchedAt: string;
+  source?: 'dealer-feeds' | 'autotrader';
+  totalResultCount?: number;
+  zip?: string;
+  searchRadius?: number;
 }
 
 interface FetchLiveInventoryOptions {
   make: string;
   model: string;
   year: number;
+  zip?: string;
+  radius?: number;
 }
 
 export const fetchLiveInventoryForVehicle = async ({
   make,
   model,
   year,
+  zip,
+  radius,
 }: FetchLiveInventoryOptions): Promise<LiveInventoryResponse> => {
   const params = new URLSearchParams({
     make,
     model,
     year: String(year),
+    ...(zip ? { zip } : {}),
+    ...(radius ? { radius: String(radius) } : {}),
   });
 
   const response = await fetch(`/.netlify/functions/live-inventory?${params}`);
@@ -83,8 +103,14 @@ const toVehicleInventoryItem = (
   imageUrl: vehicle.imageUrl,
   exteriorColor: vehicle.exteriorColor,
   interiorColor: vehicle.interiorColor,
+  mileage: vehicle.mileage,
   daysOnLot: vehicle.daysOnLot,
   recentPriceDropAmount: vehicle.recentPriceDropAmount,
+  owners: vehicle.owners,
+  accidents: vehicle.accidents,
+  serviceRecords: vehicle.serviceRecords,
+  titleStatus: vehicle.titleStatus,
+  isCertified: vehicle.isCertified,
   isNew: vehicle.isNew,
   dealerUrl: vehicle.dealerUrl,
 });
@@ -95,6 +121,46 @@ export const applyLiveInventoryToDealers = (
 ): DealerWithScore[] => {
   if (!liveInventory || liveInventory.dealers.length === 0) {
     return dealers;
+  }
+
+  if (liveInventory.source === 'autotrader') {
+    return liveInventory.dealers.map((liveDealer): DealerWithScore => {
+      const inventory = liveDealer.inventory.map(toVehicleInventoryItem);
+      const prices = inventory.map(item => item.price);
+      return {
+        id: liveDealer.dealerId,
+        name: liveDealer.name,
+        address: liveDealer.address,
+        city: liveDealer.city,
+        state: liveDealer.state,
+        zipCode: liveDealer.zipCode,
+        phone: liveDealer.phone,
+        website: liveDealer.website,
+        lat: liveDealer.lat,
+        lng: liveDealer.lng,
+        locationQuery: liveDealer.locationQuery,
+        rating: liveDealer.rating ?? 0,
+        reviewCount: liveDealer.reviewCount ?? 0,
+        distance: liveDealer.distance,
+        inventory,
+        lowestPrice: liveDealer.lowestPrice,
+        highestPrice: liveDealer.highestPrice,
+        lowestMsrp: liveDealer.lowestMsrp,
+        highestMsrp: liveDealer.highestMsrp,
+        inventoryCount: inventory.length,
+        inventorySource: 'live',
+        inventorySourceName: liveDealer.sourceName,
+        inventoryUpdatedAt: liveDealer.fetchedAt,
+        dealScore: {
+          total: 0,
+          priceScore: 0,
+          distanceScore: 0,
+          ratingScore: 0,
+          inventoryBonus: 0,
+          isBestDeal: prices.length > 0 && liveDealer.lowestPrice === Math.min(...prices),
+        },
+      };
+    });
   }
 
   const liveByDealerId = new Map(
