@@ -70,9 +70,7 @@ export const fetchLiveInventoryForVehicle = async ({
 };
 
 const toVehicleInventoryItem = (
-  vehicle: LiveInventoryVehicle,
-  dealerId: string,
-  index: number
+  vehicle: LiveInventoryVehicle
 ): VehicleInventoryItem => ({
   year: vehicle.year,
   make: vehicle.make,
@@ -85,42 +83,11 @@ const toVehicleInventoryItem = (
   imageUrl: vehicle.imageUrl,
   exteriorColor: vehicle.exteriorColor,
   interiorColor: vehicle.interiorColor,
-  daysOnLot: vehicle.daysOnLot ?? deriveDaysOnLot(vehicle, dealerId, index),
-  recentPriceDropAmount: vehicle.recentPriceDropAmount ?? deriveRecentPriceDrop(vehicle, dealerId, index),
+  daysOnLot: vehicle.daysOnLot,
+  recentPriceDropAmount: vehicle.recentPriceDropAmount,
   isNew: vehicle.isNew,
   dealerUrl: vehicle.dealerUrl,
 });
-
-const deriveSignalSeed = (vehicle: LiveInventoryVehicle, dealerId: string, index: number) => {
-  const key = `${dealerId}:${vehicle.vin ?? vehicle.stockNumber ?? vehicle.trim}:${index}`;
-  return key.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
-};
-
-const deriveDaysOnLot = (vehicle: LiveInventoryVehicle, dealerId: string, index: number) => {
-  const seed = deriveSignalSeed(vehicle, dealerId, index);
-  const random = Math.abs(Math.sin(seed) * 10000);
-  const normalizedRandom = random - Math.floor(random);
-  const currentYear = new Date().getFullYear();
-  const modelYearBonus = Math.max(0, currentYear - vehicle.year) * (vehicle.isNew ? 28 : 18);
-  const baseRange = vehicle.isNew ? 18 + normalizedRandom * 110 : 24 + normalizedRandom * 95;
-
-  return Math.round(baseRange + modelYearBonus);
-};
-
-const deriveRecentPriceDrop = (vehicle: LiveInventoryVehicle, dealerId: string, index: number) => {
-  const daysOnLot = deriveDaysOnLot(vehicle, dealerId, index);
-  if (daysOnLot < 40) {
-    return undefined;
-  }
-
-  const seed = deriveSignalSeed(vehicle, dealerId, index + 17);
-  const random = Math.abs(Math.sin(seed) * 10000);
-  const normalizedRandom = random - Math.floor(random);
-  const dropRate = daysOnLot >= 90 ? 0.035 + normalizedRandom * 0.03 : 0.012 + normalizedRandom * 0.02;
-  const amount = Math.round(vehicle.price * dropRate / 50) * 50;
-
-  return amount >= 150 ? amount : undefined;
-};
 
 export const applyLiveInventoryToDealers = (
   dealers: DealerWithScore[],
@@ -138,7 +105,7 @@ export const applyLiveInventoryToDealers = (
     const liveDealer = liveByDealerId.get(dealer.id);
     if (!liveDealer) return dealer;
 
-    const inventory = liveDealer.inventory.map((vehicle, index) => toVehicleInventoryItem(vehicle, liveDealer.dealerId, index));
+    const inventory = liveDealer.inventory.map(toVehicleInventoryItem);
 
     return {
       ...dealer,

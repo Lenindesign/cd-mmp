@@ -3,6 +3,7 @@ import {
   type DealerWithScore,
   type VehicleInventoryItem,
 } from './dealerService';
+import { applyLiveInventoryToDealers, type LiveInventoryResponse } from './liveInventoryService';
 import type { Vehicle } from './vehicleService';
 
 export type DealerRadius = 10 | 25 | 50 | 75;
@@ -23,6 +24,8 @@ export interface MarketInventoryMatch {
 
 export interface VehicleMarketInventory {
   condition: VehicleCondition;
+  dataSource: 'live' | 'sample';
+  fetchedAt?: string;
   dealers: DealerWithScore[];
   matches: MarketInventoryMatch[];
   inventoryCount: number;
@@ -200,10 +203,12 @@ export const getVehicleMarketInventory = ({
   vehicle,
   location,
   radiusMiles,
+  liveInventory,
 }: {
   vehicle: Vehicle;
   location: MarketLocation;
   radiusMiles: DealerRadius;
+  liveInventory?: LiveInventoryResponse | null;
 }): VehicleMarketInventory => {
   const condition = getVehicleMarketCondition(vehicle);
   const year = parseInt(vehicle.year, 10);
@@ -219,7 +224,17 @@ export const getVehicleMarketInventory = ({
     year
   );
 
-  const dealers = rawDealers
+  const dealersWithLiveInventory = applyLiveInventoryToDealers(rawDealers, liveInventory ?? null);
+  const localLiveDealers = dealersWithLiveInventory
+    .filter((dealer) => dealer.inventorySource === 'live' && (dealer.distance ?? Infinity) <= radiusMiles)
+    .map((dealer) => ({
+      ...dealer,
+      inventory: dealer.inventory.filter((unit) => unit.isNew === (condition === 'new')),
+    }))
+    .filter((dealer) => dealer.inventory.length > 0);
+  const dataSource = localLiveDealers.length > 0 ? 'live' : 'sample';
+  const sourceDealers = dataSource === 'live' ? localLiveDealers : rawDealers;
+  const dealers = sourceDealers
     .map((dealer) => {
       const inventory = dealer.inventory.filter((unit) => unit.isNew === (condition === 'new'));
       const prices = inventory.map((unit) => unit.price);
@@ -258,21 +273,21 @@ export const getVehicleMarketInventory = ({
   const mileages = matches
     .map(({ unit }) => unit.mileage)
     .filter((value): value is number => value !== undefined);
-  const previousYearCount = getAdjacentYearCount({
+  const previousYearCount = dataSource === 'live' ? 0 : getAdjacentYearCount({
     vehicle,
     location,
     radiusMiles,
     targetYear: year - 1,
     condition,
   });
-  const twoYearsAgoCount = getAdjacentYearCount({
+  const twoYearsAgoCount = dataSource === 'live' ? 0 : getAdjacentYearCount({
     vehicle,
     location,
     radiusMiles,
     targetYear: year - 2,
     condition,
   });
-  const followingYearCount = condition === 'used'
+  const followingYearCount = dataSource === 'live' ? 0 : condition === 'used'
     ? getAdjacentYearCount({
         vehicle,
         location,
@@ -281,7 +296,7 @@ export const getVehicleMarketInventory = ({
         condition,
       })
     : 0;
-  const twoYearsAheadCount = condition === 'used'
+  const twoYearsAheadCount = dataSource === 'live' ? 0 : condition === 'used'
     ? getAdjacentYearCount({
         vehicle,
         location,
@@ -293,6 +308,8 @@ export const getVehicleMarketInventory = ({
 
   return {
     condition,
+    dataSource,
+    fetchedAt: dataSource === 'live' ? liveInventory?.fetchedAt : undefined,
     dealers,
     matches,
     inventoryCount: matches.length,

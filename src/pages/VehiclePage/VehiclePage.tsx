@@ -34,6 +34,7 @@ import {
   MARKET_LOCATION_OPTIONS,
   type DealerRadius,
 } from '../../services/marketIntelligenceService';
+import { fetchLiveInventoryForVehicle, type LiveInventoryResponse } from '../../services/liveInventoryService';
 import './VehiclePage.css';
 
 interface VehiclePageProps {
@@ -109,6 +110,8 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const [isMarketIntelligenceOpen, setIsMarketIntelligenceOpen] = useState(false);
   const [marketLocation, setMarketLocation] = useState(MARKET_LOCATION_OPTIONS[0]);
   const [marketIntelligenceRadius, setMarketIntelligenceRadius] = useState<DealerRadius>(25);
+  const [liveInventory, setLiveInventory] = useState<LiveInventoryResponse | null>(null);
+  const [liveInventoryStatus, setLiveInventoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [calculatorTradeInEstimate, setCalculatorTradeInEstimate] = useState<CalculatorTradeInEstimate | null>(null);
   
   // Use props if provided (for home page), otherwise use URL params
@@ -120,6 +123,30 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const slug = `${year}/${make}/${model}`;
   
   const vehicle = useMemo(() => getVehicleBySlug(slug), [slug]);
+
+  useEffect(() => {
+    if (!vehicle) return undefined;
+    let cancelled = false;
+    setLiveInventory(null);
+    setLiveInventoryStatus('loading');
+    fetchLiveInventoryForVehicle({ make: vehicle.make, model: vehicle.model, year: Number(vehicle.year) })
+      .then((response) => {
+        if (!cancelled) {
+          setLiveInventory(response);
+          setLiveInventoryStatus('ready');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLiveInventory(null);
+          setLiveInventoryStatus('error');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [vehicle]);
 
   // Google One Tap integration for high-intent MMP page
   const { shouldShowOneTap, isAuthenticated } = useGoogleOneTap({
@@ -274,6 +301,8 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
               vehicle={vehicle}
               location={marketLocation}
               radiusMiles={marketIntelligenceRadius}
+              liveInventory={liveInventory}
+              liveInventoryStatus={liveInventoryStatus}
               onLocationChange={setMarketLocation}
               onRadiusChange={setMarketIntelligenceRadius}
               onSeeLocalInventory={() => setIsMarketIntelligenceOpen(true)}
@@ -442,6 +471,8 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         rating={supabaseRating}
         location={marketLocation}
         radiusMiles={marketIntelligenceRadius}
+        liveInventory={liveInventory}
+        liveInventoryStatus={liveInventoryStatus}
         onLocationChange={setMarketLocation}
         onRadiusChange={setMarketIntelligenceRadius}
       />

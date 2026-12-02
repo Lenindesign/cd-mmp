@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import GoogleMapView from '../DealerLocatorMap/GoogleMapView';
 import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { OptimizedImage } from '../OptimizedImage';
@@ -19,8 +20,12 @@ import {
   type MarketInventoryMatch,
   type VehicleMarketStatistics,
 } from '../../services/marketIntelligenceService';
+import type { LiveInventoryResponse } from '../../services/liveInventoryService';
 import type { Vehicle } from '../../services/vehicleService';
 import './MarketIntelligenceSnapshot.css';
+
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+const GOOGLE_MAPS_MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
 
 interface MarketIntelligenceSnapshotProps {
   vehicle: Vehicle;
@@ -29,6 +34,8 @@ interface MarketIntelligenceSnapshotProps {
   onLocationChange: (location: MarketLocation) => void;
   onRadiusChange: (radiusMiles: DealerRadius) => void;
   onSeeLocalInventory: () => void;
+  liveInventory?: LiveInventoryResponse | null;
+  liveInventoryStatus?: 'loading' | 'ready' | 'error';
   showLocalComparison?: boolean;
   /**
    * 'full' shows the four market factor cards above the price comparison.
@@ -45,6 +52,8 @@ export type MarketSnapshotExperience = 'current' | 'decision-support';
 
 const DEALER_RADIUS_OPTIONS: DealerRadius[] = [10, 25, 50, 75];
 type LocalDealSort = 'price' | 'savings' | 'distance';
+type LocalDealPriceFilter = 'any' | 'at-or-under-market' | 'below-target';
+type LocalDealQualityFilter = 'all' | 'one-owner' | 'no-accidents' | 'under-30000-miles';
 
 interface MarketSignalBadge {
   label: string;
@@ -622,6 +631,8 @@ const MarketIntelligenceSnapshot = ({
   onLocationChange,
   onRadiusChange,
   onSeeLocalInventory,
+  liveInventory = null,
+  liveInventoryStatus = 'loading',
   showLocalComparison = true,
   variant = 'full',
   idPrefix = 'market-snapshot',
@@ -638,6 +649,10 @@ const MarketIntelligenceSnapshot = ({
   const [activeLocalDealKey, setActiveLocalDealKey] = useState<string | null>(null);
   const [localDealSort, setLocalDealSort] = useState<LocalDealSort>('price');
   const [localDealTrim, setLocalDealTrim] = useState('all');
+  const [localDealPriceFilter, setLocalDealPriceFilter] = useState<LocalDealPriceFilter>('any');
+  const [localDealQualityFilter, setLocalDealQualityFilter] = useState<LocalDealQualityFilter>('all');
+  const [activeModalView, setActiveModalView] = useState<'overview' | 'listings' | 'map'>('overview');
+  const [selectedMapDealerId, setSelectedMapDealerId] = useState<string | null>(null);
   const [showAllLocalMatches, setShowAllLocalMatches] = useState(false);
   const activeLocalDealTimeoutRef = useRef<number | null>(null);
   const dealsScrollerRef = useRef<HTMLDivElement>(null);
@@ -671,8 +686,8 @@ const MarketIntelligenceSnapshot = ({
   };
 
   const market = useMemo(
-    () => getVehicleMarketInventory({ vehicle, location, radiusMiles }),
-    [location, radiusMiles, vehicle]
+    () => getVehicleMarketInventory({ vehicle, location, radiusMiles, liveInventory }),
+    [location, liveInventory, radiusMiles, vehicle]
   );
   const tooltipGalleryImages = useMemo(() => {
     const images = [vehicle.image, ...(vehicle.galleryImages ?? [])].filter(Boolean);
@@ -681,6 +696,15 @@ const MarketIntelligenceSnapshot = ({
   }, [vehicle.galleryImages, vehicle.image]);
   const { statistics } = market;
   const isUsed = market.condition === 'used';
+  const marketDataSourceCopy = market.dataSource === 'live'
+    ? `Live dealer listings · Updated ${market.fetchedAt ? new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(market.fetchedAt)) : 'recently'}`
+    : liveInventoryStatus === 'loading'
+      ? 'Sample preview · checking available live listings'
+      : liveInventoryStatus === 'error'
+        ? 'Sample preview · live inventory feed unavailable'
+        : isUsed
+          ? 'Sample preview · live used vehicle history is not connected'
+          : 'Sample preview · no live listings returned for this area';
   const prioritizedMatches = getPrioritizedMatches({
     matches: market.matches,
     averagePrice: market.averagePrice,
@@ -893,8 +917,8 @@ const MarketIntelligenceSnapshot = ({
         },
       {
         label: 'Typical Days on Lot',
-      value: `${Math.round(market.averageDaysOnLot)} days`,
-      description: getDaysOnLotSignalCopy(market.averageDaysOnLot),
+      value: market.averageDaysOnLot > 0 ? `${Math.round(market.averageDaysOnLot)} days` : 'Not provided',
+      description: market.averageDaysOnLot > 0 ? getDaysOnLotSignalCopy(market.averageDaysOnLot) : 'Not included in the live feed',
       help: {
         why: isUsed
           ? 'Older inventory can mean the dealer has more reason to make a deal.'
@@ -903,7 +927,7 @@ const MarketIntelligenceSnapshot = ({
           ? 'Use longer days on lot to ask for a better price or added value.'
           : 'Use longer days on lot to ask for a better price, incentives, or added equipment.',
       },
-      indicatorTone: market.averageDaysOnLot >= 45 ? 'success' : market.averageDaysOnLot <= 20 ? 'weak' : 'fair',
+      indicatorTone: market.averageDaysOnLot === 0 ? 'fair' : market.averageDaysOnLot >= 45 ? 'success' : market.averageDaysOnLot <= 20 ? 'weak' : 'fair',
     },
   ];
 
@@ -933,6 +957,13 @@ const MarketIntelligenceSnapshot = ({
   const localDealTrims = Array.from(new Set(market.matches.map((match) => getMatchTrimLabel(match) || match.unit.trim)));
   const sortedLocalMatches = [...market.matches]
     .filter((match) => localDealTrim === 'all' || (getMatchTrimLabel(match) || match.unit.trim) === localDealTrim)
+    .filter((match) => localDealPriceFilter === 'any'
+      || (localDealPriceFilter === 'at-or-under-market' && match.unit.price <= market.averagePrice)
+      || (localDealPriceFilter === 'below-target' && match.unit.price <= targetHigh))
+    .filter((match) => localDealQualityFilter === 'all'
+      || (localDealQualityFilter === 'one-owner' && match.unit.owners === 1)
+      || (localDealQualityFilter === 'no-accidents' && match.unit.accidents === 0)
+      || (localDealQualityFilter === 'under-30000-miles' && (match.unit.mileage ?? Infinity) <= 30000))
     .sort((a, b) => {
       if (localDealSort === 'distance') return (a.dealer.distance ?? radiusMiles) - (b.dealer.distance ?? radiusMiles);
       if (localDealSort === 'savings') {
@@ -944,6 +975,9 @@ const MarketIntelligenceSnapshot = ({
     });
   const visibleLocalMatches = showAllLocalMatches ? sortedLocalMatches : sortedLocalMatches.slice(0, 3);
   const hiddenLocalMatchCount = Math.max(0, sortedLocalMatches.length - visibleLocalMatches.length);
+  const filteredMapDealers = Array.from(
+    new Map(sortedLocalMatches.map((match) => [match.dealer.id, match.dealer])).values()
+  );
 
   const scrollDeals = (direction: -1 | 1) => {
     const scroller = dealsScrollerRef.current;
@@ -963,6 +997,9 @@ const MarketIntelligenceSnapshot = ({
           <div className="market-snapshot__header-copy">
             <p className="market-snapshot__eyebrow">{vehicle.year} {vehicle.make} {vehicle.model}</p>
             <h2 id={`${idPrefix}-title`}>{variant === 'modal' ? 'Local Signals' : 'Local market snapshot'}</h2>
+            <p className={`market-snapshot__data-source${market.dataSource === 'live' ? ' market-snapshot__data-source--live' : ''}`}>
+              {marketDataSourceCopy}
+            </p>
           </div>
 
           <div className="market-snapshot__market-form">
@@ -1024,6 +1061,26 @@ const MarketIntelligenceSnapshot = ({
           </div>
         </header>
 
+        {variant === 'modal' && (
+          <nav className="market-snapshot__modal-views" aria-label="Local market views">
+            {([
+              ['overview', 'Overview'],
+              ['listings', 'Listings'],
+              ['map', 'Map'],
+            ] as const).map(([view, label]) => (
+              <button
+                key={view}
+                type="button"
+                aria-pressed={activeModalView === view}
+                className={activeModalView === view ? 'market-snapshot__modal-view--active' : undefined}
+                onClick={() => setActiveModalView(view)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+
         {variant !== 'modal' && <section
           className={`market-snapshot__buy-panel market-snapshot__buy-panel--${buySignal.level}${limitedLocalInventory ? ' market-snapshot__buy-panel--limited' : ''}`}
           aria-label={limitedLocalInventory ? 'Limited local inventory' : `Buy signal: ${buySignal.label}`}
@@ -1061,7 +1118,7 @@ const MarketIntelligenceSnapshot = ({
           aria-label={`Typical local asking range ${formatPrice(targetLow)} to ${formatPrice(targetHigh)}, ${leadMarkerLabel.toLowerCase()} ${formatPrice(askingPrice)}`}
           style={priceRangeStyle}
         >
-          {variant !== 'full' && marketSnapshotPills.length > 0 && (
+          {activeModalView === 'overview' && variant !== 'full' && marketSnapshotPills.length > 0 && (
             <div className="market-snapshot__evidence-pills" aria-label="Local market evidence">
               {marketSnapshotPills.map((pill) => (
                 <span key={pill} className="market-snapshot__evidence-pill">
@@ -1072,7 +1129,7 @@ const MarketIntelligenceSnapshot = ({
             </div>
           )}
 
-          {showFactorGrid && <div className="market-snapshot__factor-grid" role="group" aria-label="Local market signal summary">
+          {showFactorGrid && (variant !== 'modal' || activeModalView === 'overview') && <div className="market-snapshot__factor-grid" role="group" aria-label="Local market signal summary">
             {factors.map((factor, index) => {
               const factorValueClassName = [
                 'market-snapshot__factor-value',
@@ -1132,7 +1189,7 @@ const MarketIntelligenceSnapshot = ({
             })}
           </div>}
 
-          {variant !== 'full' && showLocalComparison && <div
+          {variant !== 'full' && showLocalComparison && (variant !== 'modal' || activeModalView === 'overview') && <div
             className="market-snapshot__price-visual"
             role="region"
             aria-labelledby={`${idPrefix}-price-comparison-title`}
@@ -1270,7 +1327,7 @@ const MarketIntelligenceSnapshot = ({
             <p className="market-snapshot__price-visual-note">{chartDescription}</p>
           </div>}
 
-          {variant === 'modal' && showLocalComparison && (
+          {variant === 'modal' && showLocalComparison && activeModalView !== 'overview' && (
             <div id={`${idPrefix}-local-matches`} className="market-snapshot__local-deals-panel">
               <div className="market-snapshot__local-deal-toolbar">
                 <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
@@ -1298,8 +1355,46 @@ const MarketIntelligenceSnapshot = ({
                     {localDealTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
                   </select>
                 </label>
+                <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+                  <span>Price</span>
+                  <select value={localDealPriceFilter} onChange={(event) => setLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
+                    <option value="any">Any price</option>
+                    <option value="at-or-under-market">At or under market</option>
+                    <option value="below-target">Below target range</option>
+                  </select>
+                </label>
+                {isUsed && (
+                  <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+                    <span>Quality</span>
+                    <select value={localDealQualityFilter} onChange={(event) => setLocalDealQualityFilter(event.target.value as LocalDealQualityFilter)}>
+                      <option value="all">Any history</option>
+                      <option value="one-owner">One owner</option>
+                      <option value="no-accidents">No reported accidents</option>
+                      <option value="under-30000-miles">Under 30,000 miles</option>
+                    </select>
+                  </label>
+                )}
               </div>
 
+              {activeModalView === 'map' ? (
+                <div className="market-snapshot__map-view">
+                  <div className="market-snapshot__map-summary">
+                    <strong>{sortedLocalMatches.length} matching vehicles</strong>
+                    <span>{filteredMapDealers.length} dealers in the current filters · within {radiusMiles} miles</span>
+                  </div>
+                  <GoogleMapView
+                    dealers={filteredMapDealers}
+                    center={{ lat: location.lat, lng: location.lng }}
+                    selectedDealerId={selectedMapDealerId}
+                    onDealerSelect={(dealer) => setSelectedMapDealerId(dealer.id)}
+                    apiKey={GOOGLE_MAPS_API_KEY}
+                    mapId={GOOGLE_MAPS_MAP_ID}
+                    vehicleImage={vehicle.image}
+                    vehicleImages={vehicle.galleryImages}
+                    vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+                  />
+                </div>
+              ) : (
               <div className="market-snapshot__local-deal-table" role="table" aria-label="Local vehicle matches">
                 <div className="market-snapshot__local-deal-header" role="row">
                   <span role="columnheader">Dealer</span>
@@ -1350,9 +1445,10 @@ const MarketIntelligenceSnapshot = ({
                   </button>
                 )}
                 {visibleLocalMatches.length === 0 && (
-                  <p className="market-snapshot__local-deals-empty">No local matches for this trim. Choose another trim to see nearby listings.</p>
+                  <p className="market-snapshot__local-deals-empty">No listings match these filters. Adjust the trim, price, or history filters to see more vehicles.</p>
                 )}
               </div>
+              )}
             </div>
           )}
 

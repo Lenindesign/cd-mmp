@@ -24,6 +24,7 @@ import {
   type DealerRadius,
   type MarketLocation,
 } from '../../services/marketIntelligenceService';
+import type { LiveInventoryResponse } from '../../services/liveInventoryService';
 import { getCompetitorVehicles, type Vehicle as VehicleRecord } from '../../services/vehicleService';
 import './VehicleMarketIntelligenceModal.css';
 
@@ -41,6 +42,8 @@ interface VehicleMarketIntelligenceModalProps {
   radiusMiles: DealerRadius;
   onLocationChange: (location: MarketLocation) => void;
   onRadiusChange: (radiusMiles: DealerRadius) => void;
+  liveInventory?: LiveInventoryResponse | null;
+  liveInventoryStatus?: 'loading' | 'ready' | 'error';
 }
 
 interface DealerInsight {
@@ -192,6 +195,8 @@ const VehicleMarketIntelligenceModal = ({
   radiusMiles,
   onLocationChange,
   onRadiusChange,
+  liveInventory = null,
+  liveInventoryStatus = 'loading',
 }: VehicleMarketIntelligenceModalProps) => {
   const [marketWindow, setMarketWindow] = useState<MarketWindow>('90d');
   const [dealerSort, setDealerSort] = useState<DealerSort>('deal');
@@ -216,7 +221,7 @@ const VehicleMarketIntelligenceModal = ({
 
   const marketData = useMemo(() => {
     const year = parseInt(vehicle.year, 10);
-    const localMarket = getVehicleMarketInventory({ vehicle, location, radiusMiles });
+    const localMarket = getVehicleMarketInventory({ vehicle, location, radiusMiles, liveInventory });
     const dealers = localMarket.dealers;
     const comparisonYear = localMarket.condition === 'new' ? year - 1 : Math.max(year, 2026);
     const comparisonCondition = localMarket.condition === 'new' ? 'used' : 'new';
@@ -224,7 +229,10 @@ const VehicleMarketIntelligenceModal = ({
       vehicle: { ...vehicle, year: String(comparisonYear), condition: comparisonCondition },
       location,
       radiusMiles,
+      liveInventory,
     });
+    const comparisonUsesSameSource = localMarket.dataSource === 'sample'
+      || comparisonMarket.dataSource === 'live';
 
     const dealerInsights: DealerInsight[] = dealers
       .map((dealer) => {
@@ -327,8 +335,8 @@ const VehicleMarketIntelligenceModal = ({
       },
       {
         label: 'Average days on lot',
-        value: `${avgDaysOnLot} days`,
-        comparison: `${formatPercent(daysTrend)} vs segment`,
+        value: avgDaysOnLot > 0 ? `${avgDaysOnLot} days` : 'Not provided',
+        comparison: avgDaysOnLot > 0 ? `${formatPercent(daysTrend)} vs segment` : 'Not included in the live feed',
       },
       {
         label: 'Demand score',
@@ -404,8 +412,9 @@ const VehicleMarketIntelligenceModal = ({
       conditionComparison: {
         year: comparisonYear,
         condition: comparisonMarket.condition,
-        count: comparisonMarket.inventoryCount,
+        count: comparisonUsesSameSource ? comparisonMarket.inventoryCount : 0,
         averagePrice: comparisonMarket.averagePrice,
+        sourceUnavailable: !comparisonUsesSameSource,
       },
       nationalInventory,
       inventoryTrend,
@@ -429,9 +438,9 @@ const VehicleMarketIntelligenceModal = ({
         inventoryTrend > demandTrend
           ? 'Inventory is growing faster than demand, creating downward pressure on prices.'
           : 'Demand is still supporting pricing, so focus on the few dealers with aged inventory.',
-      sourceNote: `Modeled from ${localInventory} matching listings across ${localMarket.dealerCount} ${localMarket.dealerCount === 1 ? 'dealer' : 'dealers'} within ${radiusMiles} miles of ${location.label}. Taxes, fees, and availability may vary.`,
+      sourceNote: `${localMarket.dataSource === 'live' ? `Live inventory from ${Array.from(new Set(dealers.map((dealer) => dealer.inventorySourceName).filter(Boolean))).join(', ')}; market estimates are modeled from ` : 'Sample preview modeled from '}${localInventory} matching listings across ${localMarket.dealerCount} ${localMarket.dealerCount === 1 ? 'dealer' : 'dealers'} within ${radiusMiles} miles of ${location.label}.${localMarket.fetchedAt ? ` Feed updated ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(localMarket.fetchedAt))}.` : ''} Taxes, fees, and availability may vary.`,
     };
-  }, [location, marketWindow, radiusMiles, rating, vehicle]);
+  }, [liveInventory, location, marketWindow, radiusMiles, rating, vehicle]);
 
   const sortedDealers = useMemo(() => {
     const filtered = marketData.dealerInsights.filter((row) => {
@@ -582,6 +591,8 @@ const VehicleMarketIntelligenceModal = ({
             vehicle={vehicle}
             location={location}
             radiusMiles={radiusMiles}
+            liveInventory={liveInventory}
+            liveInventoryStatus={liveInventoryStatus}
             onLocationChange={onLocationChange}
             onRadiusChange={onRadiusChange}
             onSeeLocalInventory={() => document.getElementById('market-intelligence-modal-local-signals-local-matches')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
@@ -957,8 +968,8 @@ const VehicleMarketIntelligenceModal = ({
               </article>
               <article>
                 <span>{marketData.conditionComparison.year} · {marketData.conditionComparison.condition} · comparison</span>
-                <strong>{marketData.conditionComparison.count ? formatPrice(marketData.conditionComparison.averagePrice) : 'No local listings'}</strong>
-                <p>{marketData.conditionComparison.count} vehicles in the same area. Compare warranty, financing, taxes, fees, and total cost before choosing.</p>
+                <strong>{marketData.conditionComparison.sourceUnavailable ? 'Live data unavailable' : marketData.conditionComparison.count ? formatPrice(marketData.conditionComparison.averagePrice) : 'No local listings'}</strong>
+                <p>{marketData.conditionComparison.sourceUnavailable ? `The live feed did not return ${marketData.conditionComparison.condition} listings for this area.` : `${marketData.conditionComparison.count} vehicles in the same area. Compare warranty, financing, taxes, fees, and total cost before choosing.`}</p>
               </article>
             </div>
           </section>
