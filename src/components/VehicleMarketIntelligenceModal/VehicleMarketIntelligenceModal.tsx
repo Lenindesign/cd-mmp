@@ -196,14 +196,11 @@ const VehicleMarketIntelligenceModal = ({
   const [marketWindow, setMarketWindow] = useState<MarketWindow>('90d');
   const [dealerSort, setDealerSort] = useState<DealerSort>('deal');
   const [dealerFilter, setDealerFilter] = useState<DealerFilter>('all');
-  const [isHeaderCompact, setIsHeaderCompact] = useState(false);
-
   useEffect(() => {
     if (!isOpen) return undefined;
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsHeaderCompact(false);
         onClose();
       }
     };
@@ -499,10 +496,7 @@ const VehicleMarketIntelligenceModal = ({
   return createPortal(
     <div
       className="market-intelligence-modal__overlay"
-      onClick={() => {
-        setIsHeaderCompact(false);
-        onClose();
-      }}
+      onClick={onClose}
     >
       <div
         className="market-intelligence-modal"
@@ -512,7 +506,7 @@ const VehicleMarketIntelligenceModal = ({
         onClick={(event) => event.stopPropagation()}
       >
         <div
-          className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}
+          className="market-intelligence-modal__header"
         >
           <div className="market-intelligence-modal__hero">
             <OptimizedImage
@@ -576,23 +570,14 @@ const VehicleMarketIntelligenceModal = ({
           </div>
           <button
             className="market-intelligence-modal__close"
-            onClick={() => {
-              setIsHeaderCompact(false);
-              onClose();
-            }}
+            onClick={onClose}
             aria-label="Close market intelligence"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div
-          className="market-intelligence-modal__body"
-          onScroll={(event) => {
-            const shouldCompact = event.currentTarget.scrollTop > 24;
-            setIsHeaderCompact((current) => current === shouldCompact ? current : shouldCompact);
-          }}
-        >
+        <div className="market-intelligence-modal__body">
           <MarketIntelligenceSnapshot
             vehicle={vehicle}
             location={location}

@@ -336,6 +336,8 @@
 .market-intelligence-modal__body {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   padding: var(--spacing-8);
   background: var(--color-white);
 }
