@@ -1,10 +1,16 @@
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { OptimizedImage } from '../OptimizedImage';
 import { formatPrice } from '../../services/dealerService';
+import { getVehicleIncentives } from '../../services/incentiveAdapter';
+import buySignalStrongIcon from '../../assets/market-intelligence/buy-signal-strong.svg';
+import buySignalFairIcon from '../../assets/market-intelligence/buy-signal-fair.svg';
+import buySignalWeakIcon from '../../assets/market-intelligence/buy-signal-weak.svg';
+import buySignalLimitedIcon from '../../assets/market-intelligence/buy-signal-limited.svg';
+import factorInfoIcon from '../../assets/market-intelligence/info.svg';
 import {
   getVehicleMarketInventory,
   resolveMarketLocationFromZip,
@@ -52,8 +58,10 @@ interface FactorItem {
     action: string;
   };
   tone?: 'success' | 'dark' | 'link';
+  indicatorTone?: 'success' | 'fair' | 'weak';
   nowrap?: boolean;
   onValueClick?: () => void;
+  onDescriptionClick?: () => void;
 }
 
 interface ZipInputState {
@@ -788,6 +796,8 @@ const MarketIntelligenceSnapshot = ({
     statistics.lowPrice !== undefined && statistics.highPrice !== undefined
       ? `Range ${formatPrice(statistics.lowPrice)} to ${formatPrice(statistics.highPrice)}`
       : 'Based on nearby listings';
+  const currentIncentives = getVehicleIncentives(vehicle.make, vehicle.model).incentives;
+  const leadIncentive = currentIncentives[0];
   const choiceNearbyCopy = getChoiceNearbyCopy({
     statistics,
     inventoryCount: market.inventoryCount,
@@ -803,14 +813,6 @@ const MarketIntelligenceSnapshot = ({
   ].filter(Boolean) as string[];
   const modelYear = parseInt(vehicle.year, 10);
   const getModelYearStatus = (count: number) => count >= 24 ? 'Strong' : count >= 10 ? 'Fair' : 'Weak';
-  const modelYearOptions = [
-    { year: modelYear - 2, count: statistics.twoYearsAgoCount },
-    { year: modelYear - 1, count: statistics.previousYearCount },
-    { year: modelYear, count: statistics.currentYearCount },
-    { year: modelYear + 1, count: statistics.followingYearCount },
-    { year: modelYear + 2, count: statistics.twoYearsAheadCount },
-  ].filter(({ year, count }) => Number.isFinite(year) && (count > 0 || year === modelYear));
-
   const trendOrMileageFactor: FactorItem = isUsed
     ? {
         label: 'Typical Mileage',
@@ -847,11 +849,14 @@ const MarketIntelligenceSnapshot = ({
           ? 'Use it as a benchmark, then confirm condition, mileage, fees, and history.'
           : 'Use it as a benchmark, then compare MSRP, incentives, and dealer fees before deciding.',
       },
+      indicatorTone: priceAssessment.tone === 'opportunity' ? 'success' : priceAssessment.tone === 'market' ? 'fair' : 'weak',
     },
     {
-      label: 'Choice Nearby',
+      label: 'For Sale Nearby',
       value: `${market.inventoryCount} available`,
-      description: choiceNearbyCopy,
+      description: market.statistics.newlyListedCount > 0
+        ? `${market.statistics.newlyListedCount} newly listed`
+        : choiceNearbyCopy,
       help: {
         why: 'How many comparable vehicles are listed near you right now.',
         action: isUsed
@@ -859,9 +864,27 @@ const MarketIntelligenceSnapshot = ({
           : 'More choice means more leverage — compare trims, incentives, and dealers before committing.',
       },
       tone: 'link',
+      indicatorTone: market.inventoryCount >= 10 ? 'success' : 'weak',
       onValueClick: onSeeLocalInventory,
+      onDescriptionClick: onSeeLocalInventory,
     },
-    trendOrMileageFactor,
+    isUsed
+      ? { ...trendOrMileageFactor, indicatorTone: 'success' }
+      : {
+          label: 'Special Offer',
+          value: leadIncentive?.title ?? 'No current offers',
+          description: currentIncentives.length > 1
+            ? `+ ${currentIncentives.length - 1} other active offers`
+            : currentIncentives.length === 1
+              ? 'See current offers for this model'
+              : 'Check back for current offers',
+          help: {
+            why: 'Manufacturer offers can lower the cost of buying or leasing this vehicle.',
+            action: 'Compare the offer terms with the vehicle price and your preferred payment plan.',
+          },
+          tone: 'link',
+          indicatorTone: 'success',
+        },
       {
         label: 'Typical Days on Lot',
       value: `${Math.round(market.averageDaysOnLot)} days`,
@@ -874,8 +897,26 @@ const MarketIntelligenceSnapshot = ({
           ? 'Use longer days on lot to ask for a better price or added value.'
           : 'Use longer days on lot to ask for a better price, incentives, or added equipment.',
       },
+      indicatorTone: market.averageDaysOnLot >= 45 ? 'success' : market.averageDaysOnLot <= 20 ? 'weak' : 'fair',
     },
   ];
+
+  const limitedLocalInventory = market.inventoryCount <= 3;
+  const buySignalIcon = limitedLocalInventory
+    ? buySignalLimitedIcon
+    : buySignal.level === 3
+      ? buySignalStrongIcon
+      : buySignal.level === 2
+        ? buySignalFairIcon
+        : buySignalWeakIcon;
+  const modelYearOptions = Array.from({ length: 5 }, (_, index) => {
+    const year = modelYear - 4 + index;
+    const count = year === modelYear ? statistics.currentYearCount
+      : year === modelYear - 1 ? statistics.previousYearCount
+        : year === modelYear - 2 ? statistics.twoYearsAgoCount
+          : 0;
+    return { year, count };
+  });
 
   const strongDeals = plottedMatches
     .map((match) => ({ match, chips: getDealChips({ match, averageMileage: statistics.averageMileage }) }))
@@ -963,18 +1004,20 @@ const MarketIntelligenceSnapshot = ({
         </header>
 
         <section
-          className={`market-snapshot__buy-panel market-snapshot__buy-panel--${buySignal.level}`}
-          aria-label={`Buy signal: ${buySignal.label}`}
+          className={`market-snapshot__buy-panel market-snapshot__buy-panel--${buySignal.level}${limitedLocalInventory ? ' market-snapshot__buy-panel--limited' : ''}`}
+          aria-label={limitedLocalInventory ? 'Limited local inventory' : `Buy signal: ${buySignal.label}`}
         >
-          <span className="market-snapshot__buy-panel-icon" aria-hidden="true" />
-          <div className="market-snapshot__buy-panel-copy">
-            <h3>{buySignal.level === 3 ? "It's a good time to buy" : buySignal.level === 2 ? 'Take your time and compare' : 'Consider waiting for a better price'}</h3>
+          <img className="market-snapshot__buy-panel-icon" src={buySignalIcon} alt="" />
+          <div className={`market-snapshot__buy-panel-copy${limitedLocalInventory ? ' market-snapshot__buy-panel-copy--limited' : ''}`}>
+            <h3>{limitedLocalInventory ? 'Limited Local Inventory' : buySignal.level === 3 ? "It's a good time to buy" : buySignal.level === 2 ? 'Take your time and negotiate' : 'Better to wait'}</h3>
             <p>
-              {buySignal.level === 3
-                ? <>Buy at or under <strong>{formatPrice(targetLow)}</strong> and you're getting a good price.</>
-                : buySignal.level === 2
-                  ? <>Look for a price near <strong>{formatPriceRange(targetLow, targetHigh)}</strong> and compare your options.</>
-                  : <>Prices are less favorable right now. Try to negotiate below <strong>{formatPrice(targetLow)}</strong>.</>}
+              {limitedLocalInventory
+                ? <>We found only a few matching vehicles nearby, so there isn't enough local data to rate the market confidently. <em><strong>Suggestion:</strong> Expand your search radius to see how buying conditions compare in nearby markets.</em></>
+                : buySignal.level === 3
+                  ? <>Buy at or under <strong>{formatPrice(targetLow)}</strong> and you're getting a good price.</>
+                  : buySignal.level === 2
+                    ? <>Look for a price near <strong>{formatPriceRange(targetLow, targetHigh)}</strong> and compare your options.</>
+                    : <>Prices are less favorable right now. Try to negotiate below <strong>{formatPrice(targetLow)}</strong>.</>}
             </p>
           </div>
           <div
@@ -983,10 +1026,12 @@ const MarketIntelligenceSnapshot = ({
           >
             <span className="market-snapshot__buy-signal-bars" aria-hidden="true">
               {[1, 2, 3].map((bar) => (
-                <span key={bar} className={bar <= buySignal.level ? 'is-active' : undefined} />
+                <span key={bar} className={!limitedLocalInventory && bar === buySignal.level ? 'is-active' : undefined} />
               ))}
             </span>
-            <span>Buy signal: {buySignal.label}</span>
+            <span className="market-snapshot__buy-signal-labels" aria-hidden="true">
+              <span>Weak</span><span>Fair</span><span>Strong</span>
+            </span>
           </div>
         </section>
 
@@ -1018,7 +1063,10 @@ const MarketIntelligenceSnapshot = ({
               return (
                 <div key={factor.label} className="market-snapshot__factor">
                   <div className="market-snapshot__factor-head">
-                    <span className="market-snapshot__factor-label">{factor.label}</span>
+                    <span className="market-snapshot__factor-heading">
+                      {factor.indicatorTone && <span className={`market-snapshot__factor-indicator market-snapshot__factor-indicator--${factor.indicatorTone}`} aria-hidden="true" />}
+                      <span className="market-snapshot__factor-label">{factor.label}</span>
+                    </span>
                     <span className="market-snapshot__factor-help">
                       <button
                         type="button"
@@ -1026,7 +1074,7 @@ const MarketIntelligenceSnapshot = ({
                         aria-label={`What to know about ${factor.label}`}
                         aria-describedby={tooltipId}
                       >
-                        <Info size={13} aria-hidden="true" />
+                        <img src={factorInfoIcon} alt="" aria-hidden="true" />
                       </button>
                       <span id={tooltipId} className="market-snapshot__factor-tooltip" role="tooltip">
                         <span>
@@ -1053,7 +1101,11 @@ const MarketIntelligenceSnapshot = ({
                       {factor.value}
                     </strong>
                   )}
-                  <p>{factor.description}</p>
+                  {factor.onDescriptionClick ? (
+                    <button type="button" className="market-snapshot__factor-description-link" onClick={factor.onDescriptionClick}>
+                      {factor.description}
+                    </button>
+                  ) : <p>{factor.description}</p>}
                 </div>
               );
             })}
@@ -1219,7 +1271,8 @@ const MarketIntelligenceSnapshot = ({
           )}
 
           <nav className="market-snapshot__model-years" aria-label="Other model years">
-            <span className="market-snapshot__model-years-label">Compare model year</span>
+            <span className="market-snapshot__model-years-label">Buying climate by model year</span>
+            <span className="market-snapshot__model-years-description">Select a year to see the local market snapshot for each model year.</span>
             <div className="market-snapshot__model-years-list">
               {modelYearOptions.map(({ year, count }) => {
                 const isCurrentYear = year === modelYear;
