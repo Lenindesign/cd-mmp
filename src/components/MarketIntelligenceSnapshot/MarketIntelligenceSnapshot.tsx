@@ -35,14 +35,16 @@ interface MarketIntelligenceSnapshotProps {
    * 'compact' drops them so the price comparison graphic carries the market read.
    */
   variant?: MarketSnapshotVariant;
+  idPrefix?: string;
   /** Keeps the current presentation as the default while enabling a decision-support comparison in Storybook. */
   experience?: MarketSnapshotExperience;
 }
 
-export type MarketSnapshotVariant = 'full' | 'compact';
+export type MarketSnapshotVariant = 'full' | 'compact' | 'modal';
 export type MarketSnapshotExperience = 'current' | 'decision-support';
 
 const DEALER_RADIUS_OPTIONS: DealerRadius[] = [10, 25, 50, 75];
+type LocalDealSort = 'price' | 'savings' | 'distance';
 
 interface MarketSignalBadge {
   label: string;
@@ -622,8 +624,9 @@ const MarketIntelligenceSnapshot = ({
   onSeeLocalInventory,
   showLocalComparison = true,
   variant = 'full',
+  idPrefix = 'market-snapshot',
 }: MarketIntelligenceSnapshotProps) => {
-  const showFactorGrid = variant === 'full';
+  const showFactorGrid = variant !== 'compact';
   const zipErrorId = useId();
   const factorHelpId = useId();
   const currentLocationZipCode = location.zipCode ?? '';
@@ -633,6 +636,9 @@ const MarketIntelligenceSnapshot = ({
     error: '',
   });
   const [activeLocalDealKey, setActiveLocalDealKey] = useState<string | null>(null);
+  const [localDealSort, setLocalDealSort] = useState<LocalDealSort>('price');
+  const [localDealTrim, setLocalDealTrim] = useState('all');
+  const [showAllLocalMatches, setShowAllLocalMatches] = useState(false);
   const activeLocalDealTimeoutRef = useRef<number | null>(null);
   const dealsScrollerRef = useRef<HTMLDivElement>(null);
   const zipCode = zipInput.sourceZipCode === currentLocationZipCode ? zipInput.value : currentLocationZipCode;
@@ -924,6 +930,21 @@ const MarketIntelligenceSnapshot = ({
     .sort((a, b) => a.match.unit.price - b.match.unit.price)
     .slice(0, 8);
 
+  const localDealTrims = Array.from(new Set(market.matches.map((match) => getMatchTrimLabel(match) || match.unit.trim)));
+  const sortedLocalMatches = [...market.matches]
+    .filter((match) => localDealTrim === 'all' || (getMatchTrimLabel(match) || match.unit.trim) === localDealTrim)
+    .sort((a, b) => {
+      if (localDealSort === 'distance') return (a.dealer.distance ?? radiusMiles) - (b.dealer.distance ?? radiusMiles);
+      if (localDealSort === 'savings') {
+        const aSavings = isUsed ? market.averagePrice - a.unit.price : getDisplayMsrp(a) - a.unit.price;
+        const bSavings = isUsed ? market.averagePrice - b.unit.price : getDisplayMsrp(b) - b.unit.price;
+        return bSavings - aSavings;
+      }
+      return a.unit.price - b.unit.price;
+    });
+  const visibleLocalMatches = showAllLocalMatches ? sortedLocalMatches : sortedLocalMatches.slice(0, 3);
+  const hiddenLocalMatchCount = Math.max(0, sortedLocalMatches.length - visibleLocalMatches.length);
+
   const scrollDeals = (direction: -1 | 1) => {
     const scroller = dealsScrollerRef.current;
     if (!scroller) return;
@@ -933,22 +954,22 @@ const MarketIntelligenceSnapshot = ({
   return (
     <>
     <section
-      id="market-intelligence-snapshot"
+      id={idPrefix === 'market-snapshot' ? 'market-intelligence-snapshot' : `${idPrefix}-section`}
       className={`market-snapshot market-snapshot--${market.condition} market-snapshot--${variant}`}
-      aria-labelledby="market-snapshot-title"
+      aria-labelledby={`${idPrefix}-title`}
     >
       <div className="market-snapshot__inner">
         <header className="market-snapshot__header">
           <div className="market-snapshot__header-copy">
             <p className="market-snapshot__eyebrow">{vehicle.year} {vehicle.make} {vehicle.model}</p>
-            <h2 id="market-snapshot-title">Local market snapshot</h2>
+            <h2 id={`${idPrefix}-title`}>{variant === 'modal' ? 'Local Signals' : 'Local market snapshot'}</h2>
           </div>
 
           <div className="market-snapshot__market-form">
             <div className="market-snapshot__field">
-              <label htmlFor="market-snapshot-zip">ZIP code</label>
+              <label htmlFor={`${idPrefix}-zip`}>ZIP code</label>
               <input
-                id="market-snapshot-zip"
+                id={`${idPrefix}-zip`}
                 value={zipCode}
                 inputMode="numeric"
                 autoComplete="postal-code"
@@ -981,9 +1002,9 @@ const MarketIntelligenceSnapshot = ({
             </div>
 
             <div className="market-snapshot__field">
-              <label htmlFor="market-snapshot-radius">Distance</label>
+              <label htmlFor={`${idPrefix}-radius`}>Distance</label>
               <select
-                id="market-snapshot-radius"
+                id={`${idPrefix}-radius`}
                 value={radiusMiles}
                 onChange={(event) => onRadiusChange(Number(event.target.value) as DealerRadius)}
               >
@@ -1003,7 +1024,7 @@ const MarketIntelligenceSnapshot = ({
           </div>
         </header>
 
-        <section
+        {variant !== 'modal' && <section
           className={`market-snapshot__buy-panel market-snapshot__buy-panel--${buySignal.level}${limitedLocalInventory ? ' market-snapshot__buy-panel--limited' : ''}`}
           aria-label={limitedLocalInventory ? 'Limited local inventory' : `Buy signal: ${buySignal.label}`}
         >
@@ -1033,7 +1054,7 @@ const MarketIntelligenceSnapshot = ({
               <span>Weak</span><span>Fair</span><span>Strong</span>
             </span>
           </div>
-        </section>
+        </section>}
 
         <section
           className="market-snapshot__price-range"
@@ -1114,12 +1135,12 @@ const MarketIntelligenceSnapshot = ({
           {variant !== 'full' && showLocalComparison && <div
             className="market-snapshot__price-visual"
             role="region"
-            aria-labelledby="market-snapshot-price-comparison-title"
+            aria-labelledby={`${idPrefix}-price-comparison-title`}
             aria-label={`Car and Driver price read plotting ${chartMatches.length} representative deals from ${plottedMatches.length} local matches against the typical local asking range`}
           >
             <div className="market-snapshot__price-visual-head">
               <div className="market-snapshot__price-visual-copy">
-                <h3 id="market-snapshot-price-comparison-title">How local asking prices compare</h3>
+                <h3 id={`${idPrefix}-price-comparison-title`}>{variant === 'modal' ? 'Local Price Comparison' : 'How local asking prices compare'}</h3>
                 <p className="market-snapshot__price-visual-prompt">Select a dot to view vehicle details.</p>
               </div>
             </div>
@@ -1249,6 +1270,92 @@ const MarketIntelligenceSnapshot = ({
             <p className="market-snapshot__price-visual-note">{chartDescription}</p>
           </div>}
 
+          {variant === 'modal' && showLocalComparison && (
+            <div id={`${idPrefix}-local-matches`} className="market-snapshot__local-deals-panel">
+              <div className="market-snapshot__local-deal-toolbar">
+                <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
+                  <span>Sort</span>
+                  {([
+                    ['price', 'Price'],
+                    ['savings', 'Savings'],
+                    ['distance', 'Distance'],
+                  ] as const).map(([sort, label]) => (
+                    <button
+                      key={sort}
+                      type="button"
+                      className={localDealSort === sort ? 'market-snapshot__local-deal-sort-button--active' : undefined}
+                      aria-pressed={localDealSort === sort}
+                      onClick={() => setLocalDealSort(sort)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <label className="market-snapshot__local-deal-trim-filter">
+                  <span>Trim</span>
+                  <select value={localDealTrim} onChange={(event) => setLocalDealTrim(event.target.value)}>
+                    <option value="all">All trims</option>
+                    {localDealTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <div className="market-snapshot__local-deal-table" role="table" aria-label="Local vehicle matches">
+                <div className="market-snapshot__local-deal-header" role="row">
+                  <span role="columnheader">Dealer</span>
+                  <span role="columnheader">Trim</span>
+                  <span role="columnheader">Price</span>
+                  <span role="columnheader">{isUsed ? 'Mileage' : 'MSRP'}</span>
+                  <span role="columnheader">{isUsed ? 'Vs. market' : 'Vs. MSRP'}</span>
+                </div>
+                {visibleLocalMatches.map((match) => {
+                  const priceTone = getPriceBandTone({ price: match.unit.price, targetLow, targetHigh });
+                  const savings = isUsed ? market.averagePrice - match.unit.price : getDisplayMsrp(match) - match.unit.price;
+                  const trim = getMatchTrimLabel(match) || match.unit.trim;
+                  const listingUrl = getListingUrl(match);
+
+                  return (
+                    <a
+                      key={`${getLocalDealKey(match)}-row`}
+                      className={`market-snapshot__local-deal-row market-snapshot__local-deal-row--${priceTone}`}
+                      href={listingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      role="row"
+                    >
+                      <span className="market-snapshot__local-deal-dealer" role="cell">
+                        <strong>{match.dealer.name}</strong>
+                        <em>{match.dealer.distance !== undefined ? `${match.dealer.distance.toFixed(1)} mi` : 'Distance unavailable'}</em>
+                      </span>
+                      <span className="market-snapshot__local-deal-trim" role="cell">{trim}</span>
+                      <strong className="market-snapshot__local-deal-price" role="cell">{formatPrice(match.unit.price)}</strong>
+                      <span className="market-snapshot__local-deal-msrp" role="cell">
+                        {isUsed ? formatMileageValue(match.unit.mileage) : formatPrice(getDisplayMsrp(match))}
+                      </span>
+                      <strong className={`market-snapshot__local-deal-discount${savings < 0 ? ' market-snapshot__local-deal-discount--over' : ''}`} role="cell">
+                        {savings >= 0 ? `${formatPrice(savings)} off` : `${formatPrice(Math.abs(savings))} over`}
+                      </strong>
+                    </a>
+                  );
+                })}
+                {hiddenLocalMatchCount > 0 && (
+                  <button
+                    type="button"
+                    className="market-snapshot__local-deals-more"
+                    aria-expanded={showAllLocalMatches}
+                    onClick={() => setShowAllLocalMatches((current) => !current)}
+                  >
+                    {showAllLocalMatches ? 'Show fewer local matches' : `Show ${hiddenLocalMatchCount} more local matches`}
+                    {showAllLocalMatches ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                  </button>
+                )}
+                {visibleLocalMatches.length === 0 && (
+                  <p className="market-snapshot__local-deals-empty">No local matches for this trim. Choose another trim to see nearby listings.</p>
+                )}
+              </div>
+            </div>
+          )}
+
           {variant === 'full' && (
             <div className="market-snapshot__actions">
               <Button
@@ -1270,7 +1377,7 @@ const MarketIntelligenceSnapshot = ({
             </div>
           )}
 
-          <nav className="market-snapshot__model-years" aria-label="Other model years">
+          {variant !== 'modal' && <nav className="market-snapshot__model-years" aria-label="Other model years">
             <span className="market-snapshot__model-years-label">Buying climate by model year</span>
             <span className="market-snapshot__model-years-description">Select a year to see the local market snapshot for each model year.</span>
             <div className="market-snapshot__model-years-list">
@@ -1291,7 +1398,18 @@ const MarketIntelligenceSnapshot = ({
                 );
               })}
             </div>
-          </nav>
+          </nav>}
+
+          {variant === 'full' && (
+            <button
+              type="button"
+              className="market-snapshot__opportunities-link"
+              aria-haspopup="dialog"
+              onClick={onSeeLocalInventory}
+            >
+              See more local market opportunities
+            </button>
+          )}
         </section>
 
         <div className="market-snapshot__details-content" hidden>
@@ -1305,11 +1423,11 @@ const MarketIntelligenceSnapshot = ({
             </summary>
 
           <div className="market-snapshot__details-content">
-            <section className="market-snapshot__expert-tips" aria-labelledby="market-snapshot-expert-tips-title">
+            <section className="market-snapshot__expert-tips" aria-labelledby={`${idPrefix}-expert-tips-title`}>
               <div className="market-snapshot__expert-tips-intro">
                 <div className="market-snapshot__expert-tips-header">
                   <span className="market-snapshot__expert-tips-seal" aria-hidden="true" />
-                  <h3 id="market-snapshot-expert-tips-title">C/D Expert Tips</h3>
+                  <h3 id={`${idPrefix}-expert-tips-title`}>C/D Expert Tips</h3>
                 </div>
               </div>
 
@@ -1361,9 +1479,9 @@ const MarketIntelligenceSnapshot = ({
             </div>
 
             {prioritizedMatches.length > 0 ? (
-              <section className="market-snapshot__matches" aria-labelledby="market-snapshot-matches-title">
+              <section className="market-snapshot__matches" aria-labelledby={`${idPrefix}-matches-title`}>
                 <div className="market-snapshot__matches-head">
-                  <h3 id="market-snapshot-matches-title">Closest comparable listings</h3>
+                  <h3 id={`${idPrefix}-matches-title`}>Closest comparable listings</h3>
                   <p>
                     {comparablePriceSummary} {leadRecommendationCopy}
                   </p>
@@ -1489,7 +1607,7 @@ const MarketIntelligenceSnapshot = ({
       </div>
     </section>
 
-    {strongDeals.length > 0 && (
+    {variant !== 'modal' && strongDeals.length > 0 && (
       <section id="market-snapshot-deals" className="market-snapshot-deals" aria-labelledby="market-snapshot-deals-title">
         <div className="market-snapshot-deals__head">
           <h2 id="market-snapshot-deals-title">Strongest Deals Nearby</h2>

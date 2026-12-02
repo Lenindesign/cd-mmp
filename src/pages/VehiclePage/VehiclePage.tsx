@@ -442,6 +442,8 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         rating={supabaseRating}
         location={marketLocation}
         radiusMiles={marketIntelligenceRadius}
+        onLocationChange={setMarketLocation}
+        onRadiusChange={setMarketIntelligenceRadius}
       />
       <TradeInEstimateModal
         isOpen={isTradeInModalOpen}
