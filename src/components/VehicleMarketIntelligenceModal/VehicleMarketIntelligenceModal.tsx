@@ -458,8 +458,6 @@ const VehicleMarketIntelligenceModal = ({
       : marketData.marketStatus === 'Compare Offers'
         ? 'info'
         : 'neutral';
-  const heroGalleryImages = (vehicle.galleryImages ?? []).filter(Boolean).slice(0, 3);
-
   if (!isOpen) return null;
 
   return createPortal(
@@ -539,40 +537,6 @@ const VehicleMarketIntelligenceModal = ({
             <X size={20} />
           </button>
           </div>
-          <div className={`market-intelligence-modal__vehicle-gallery${heroGalleryImages.length ? ' market-intelligence-modal__vehicle-gallery--with-thumbnails' : ''}`}>
-            <div className="market-intelligence-modal__vehicle-gallery-main">
-              <OptimizedImage
-                src={vehicle.image}
-                alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-                aspectRatio="16 / 10"
-                className="market-intelligence-modal__vehicle-gallery-image"
-                wrapperClassName="market-intelligence-modal__vehicle-gallery-image-wrapper"
-                loading="eager"
-              />
-            </div>
-            {heroGalleryImages.length > 0 && (
-              <div className={`market-intelligence-modal__vehicle-gallery-thumbnails market-intelligence-modal__vehicle-gallery-thumbnails--${heroGalleryImages.length}`}>
-                {heroGalleryImages.map((image, index) => (
-                  <div className="market-intelligence-modal__vehicle-gallery-thumbnail" key={`${image}-${index}`}>
-                    <OptimizedImage
-                      src={image}
-                      alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}, view ${index + 1}`}
-                      aspectRatio="16 / 10"
-                      className="market-intelligence-modal__vehicle-gallery-image"
-                      wrapperClassName="market-intelligence-modal__vehicle-gallery-image-wrapper"
-                    />
-                    {index === heroGalleryImages.length - 1 && (
-                      <div className="market-intelligence-modal__vehicle-gallery-overlay" aria-hidden="true">
-                        <span>View Photos</span>
-                        <ArrowUpRight size={16} />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <p className="market-intelligence-modal__vehicle-credit">CAR AND DRIVER <span aria-hidden="true">|</span> CAR AND DRIVER</p>
         </div>
 
         <div className="market-intelligence-modal__body">

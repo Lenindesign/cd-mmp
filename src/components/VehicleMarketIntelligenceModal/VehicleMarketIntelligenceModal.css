@@ -45,13 +45,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-4);
-  padding: var(--spacing-6) var(--spacing-8);
+  padding: var(--spacing-6) max(var(--spacing-6), calc((100vw - var(--max-width-container)) / 2));
   border-bottom: 1px solid var(--color-gray-200);
 }
 
 .market-intelligence-modal__header-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(14rem, auto) auto;
+  width: 100%;
+  max-width: var(--max-width-container);
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 6fr) auto minmax(16rem, 4fr) auto;
   gap: var(--spacing-5);
   align-items: center;
 }
@@ -436,7 +439,7 @@
   overflow: auto;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  padding: var(--spacing-8);
+  padding: var(--spacing-8) max(var(--spacing-6), calc((100vw - var(--max-width-container)) / 2));
   background: var(--color-white);
 }
 
@@ -901,7 +904,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-4);
-  padding: var(--spacing-4) var(--spacing-6);
+  padding: var(--spacing-4) max(var(--spacing-6), calc((100vw - var(--max-width-container)) / 2));
   border-top: 1px solid var(--color-gray-200);
   box-shadow: var(--shadow-sm);
 }
