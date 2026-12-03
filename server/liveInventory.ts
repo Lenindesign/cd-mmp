@@ -13,6 +13,10 @@ export interface LiveInventoryVehicle {
   mileage?: number;
   daysOnLot?: number;
   recentPriceDropAmount?: number;
+  pricingHistory?: Array<{ date: string; price: number }>;
+  dealIndicator?: string;
+  isNewlyListed?: boolean;
+  isReducedPrice?: boolean;
   owners?: number;
   accidents?: number;
   serviceRecords?: number;
@@ -163,12 +167,12 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     firstRecord: '0',
     sortBy: 'distanceASC',
   });
-  if (request.year) {
-    params.set('startYear', String(request.year));
-    params.set('endYear', String(request.year));
-  }
-  params.append('listingType', request.year && request.year < 2026 ? 'USED' : 'NEW');
-  if (request.year && request.year < 2026) params.append('listingType', 'CERTIFIED');
+  const selectedYear = request.year ?? new Date().getFullYear();
+  params.set('startYear', String(Math.max(1990, selectedYear - 2)));
+  params.set('endYear', String(selectedYear + 2));
+  params.append('listingType', 'NEW');
+  params.append('listingType', 'USED');
+  params.append('listingType', 'CERTIFIED');
 
   const cookie = process.env.AUTOTRADER_COOKIE;
   const response = await fetch(`https://autotrader.com/rest/lsc/listing/car-and-driver?${params}`, {
@@ -203,7 +207,15 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     const mileageObject = asRecord(listing.mileage);
     const vhr = JSON.stringify(listing.vhrPreview ?? '').toUpperCase();
     const history = Array.isArray(listing.pricingHistory) ? listing.pricingHistory : [];
-    const priorPrices = history.map(entry => numericValue(asRecord(entry)?.price)).filter((n): n is number => n !== undefined);
+    const pricingHistory = history.flatMap(entry => {
+      const record = asRecord(entry);
+      const historyPrice = numericValue(record?.price);
+      const date = textValue(record?.date);
+      return historyPrice !== undefined && date && Number.isFinite(Date.parse(date))
+        ? [{ date, price: historyPrice }]
+        : [];
+    });
+    const priorPrices = pricingHistory.map(entry => entry.price);
     const ownerName = textValue(asRecord(location)?.name);
     const website = `https://www.autotrader.com/cars-for-sale/vehicle/${encodeURIComponent(textValue(listing.vin, listing.id))}`;
     const vehicle: LiveInventoryVehicle = {
@@ -220,6 +232,10 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       mileage: numericValue(mileageObject?.value),
       daysOnLot: numericValue(listing.daysOnSite),
       recentPriceDropAmount: priorPrices.length ? Math.max(0, Math.max(...priorPrices) - price) : undefined,
+      pricingHistory,
+      dealIndicator: textValue(listing.dealIndicator) || undefined,
+      isNewlyListed: listing.isNewlyListed === true,
+      isReducedPrice: listing.isReducedPrice === true,
       owners: vhr.includes('ONE_OWNER') ? 1 : undefined,
       accidents: vhr.includes('NO_ACCIDENTS_REPORTED') ? 0 : undefined,
       titleStatus: vhr.includes('NO_SALVAGE_TITLE') ? 'Clean' : undefined,
@@ -741,7 +757,7 @@ const fetchSourceInventory = (
 export const fetchLiveInventory = async (
   request: InventoryRequest
 ): Promise<LiveInventoryResponse> => {
-  if (process.env.AUTOTRADER_LIVE_INVENTORY === 'true') {
+  if (process.env.AUTOTRADER_LIVE_INVENTORY !== 'false') {
     return getAutotraderInventory(request);
   }
 

@@ -15,6 +15,10 @@ export interface LiveInventoryVehicle {
   mileage?: number;
   daysOnLot?: number;
   recentPriceDropAmount?: number;
+  pricingHistory?: Array<{ date: string; price: number }>;
+  dealIndicator?: string;
+  isNewlyListed?: boolean;
+  isReducedPrice?: boolean;
   owners?: number;
   accidents?: number;
   serviceRecords?: number;
@@ -106,6 +110,10 @@ const toVehicleInventoryItem = (
   mileage: vehicle.mileage,
   daysOnLot: vehicle.daysOnLot,
   recentPriceDropAmount: vehicle.recentPriceDropAmount,
+  pricingHistory: vehicle.pricingHistory,
+  dealIndicator: vehicle.dealIndicator,
+  isNewlyListed: vehicle.isNewlyListed,
+  isReducedPrice: vehicle.isReducedPrice,
   owners: vehicle.owners,
   accidents: vehicle.accidents,
   serviceRecords: vehicle.serviceRecords,

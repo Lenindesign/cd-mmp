@@ -19,6 +19,10 @@ export interface VehicleInventoryItem {
   interiorColor?: string;
   daysOnLot?: number;
   recentPriceDropAmount?: number;
+  pricingHistory?: Array<{ date: string; price: number }>;
+  dealIndicator?: string;
+  isNewlyListed?: boolean;
+  isReducedPrice?: boolean;
   owners?: number;
   accidents?: number;
   serviceRecords?: number;

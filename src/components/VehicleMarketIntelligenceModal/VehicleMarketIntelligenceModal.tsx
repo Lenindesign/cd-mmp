@@ -25,10 +25,10 @@ import {
   type MarketLocation,
 } from '../../services/marketIntelligenceService';
 import type { LiveInventoryResponse } from '../../services/liveInventoryService';
-import { getCompetitorVehicles, type Vehicle as VehicleRecord } from '../../services/vehicleService';
+import type { Vehicle as VehicleRecord } from '../../services/vehicleService';
 import './VehicleMarketIntelligenceModal.css';
 
-type TrendDirection = 'up' | 'down' | 'flat';
+type TrendDirection = 'up' | 'down' | 'flat' | 'unavailable';
 type MarketWindow = '30d' | '90d' | '12m';
 type DealerSort = 'deal' | 'price' | 'distance' | 'inventory' | 'days' | 'negotiation';
 type DealerFilter = 'all' | 'best' | 'price' | 'negotiation';
@@ -37,7 +37,6 @@ interface VehicleMarketIntelligenceModalProps {
   isOpen: boolean;
   onClose: () => void;
   vehicle: VehicleRecord;
-  rating: number;
   location: MarketLocation;
   radiusMiles: DealerRadius;
   onLocationChange: (location: MarketLocation) => void;
@@ -64,6 +63,7 @@ interface KpiCardData {
 interface TimelineMetric {
   label: string;
   trend: TrendDirection;
+  trendLabel?: string;
   insight: string;
 }
 
@@ -155,13 +155,6 @@ const getBuyerPowerLabel = (score: number) => {
   return 'Weak';
 };
 
-const getMarketStatus = (score: number, inventoryTrend: number, demandTrend: number) => {
-  if (score >= 82 && inventoryTrend >= 6) return 'Buy Now';
-  if (demandTrend >= 7 && inventoryTrend < 0) return 'High Demand';
-  if (inventoryTrend >= 10) return 'Inventory Rising';
-  return 'Wait';
-};
-
 const getTrendDirection = (value: number): TrendDirection => {
   if (value > 0.75) return 'up';
   if (value < -0.75) return 'down';
@@ -190,7 +183,6 @@ const VehicleMarketIntelligenceModal = ({
   isOpen,
   onClose,
   vehicle,
-  rating,
   location,
   radiusMiles,
   onLocationChange,
@@ -231,27 +223,23 @@ const VehicleMarketIntelligenceModal = ({
       radiusMiles,
       liveInventory,
     });
-    const comparisonUsesSameSource = localMarket.dataSource === 'sample'
-      || comparisonMarket.dataSource === 'live';
+    const comparisonUsesSameSource = localMarket.dataSource === 'sample' || comparisonMarket.dataSource === 'live';
 
     const dealerInsights: DealerInsight[] = dealers
       .map((dealer) => {
         const unit = getBestInventoryUnit(dealer, year, vehicle.make, vehicle.model);
         if (!unit) return null;
-
-        const marketAverage = localMarket.averagePrice;
-        const savingsVsMarket = Math.round(marketAverage - unit.price);
+        const savingsVsMarket = Math.round(localMarket.averagePrice - unit.price);
         const daysOnLot = unit.daysOnLot ?? 0;
         const negotiationPotential = clamp(
-          Math.round(42 + daysOnLot * 0.32 + Math.max(0, savingsVsMarket) / 180 + dealer.inventoryCount * 1.8),
+          Math.round(40 + daysOnLot * 0.28 + Math.max(0, savingsVsMarket) / 180 + dealer.inventoryCount * 1.5),
           24,
           96
         );
         const sharedValueScore = localMarket.matches
           .filter((match) => match.dealer.id === dealer.id)
           .reduce((score, match) => Math.max(score, match.valueScore), 0);
-        const dealScore = clamp(Math.round(58 + sharedValueScore), 38, 100);
-
+        const dealScore = clamp(Math.round(50 + sharedValueScore * 0.5), 35, 100);
         return {
           dealer,
           vehicle: unit,
@@ -266,142 +254,118 @@ const VehicleMarketIntelligenceModal = ({
     const sortedByPrice = [...dealerInsights].sort((a, b) => a.vehicle.price - b.vehicle.price);
     const sortedByDeal = [...dealerInsights].sort((a, b) => b.dealScore - a.dealScore);
     const sortedByNegotiation = [...dealerInsights].sort((a, b) => b.negotiationPotential - a.negotiationPotential);
-    const bestDeal = sortedByDeal[0];
-    const bestPrice = sortedByPrice[0];
-    const bestNegotiation = sortedByNegotiation[0];
+    const bestDeal = sortedByDeal[0]!;
+    const bestPrice = sortedByPrice[0]!;
+    const bestNegotiation = sortedByNegotiation[0]!;
     const averageAskingPrice = localMarket.averagePrice;
     const avgDaysOnLot = localMarket.averageDaysOnLot;
     const localInventory = localMarket.inventoryCount;
+    const prices = localMarket.matches.map(({ unit }) => unit.price).sort((a, b) => a - b);
+    const med = prices.length ? prices[Math.floor((prices.length - 1) / 2)] : averageAskingPrice;
     const qualityMatches = localMarket.matches.filter(({ unit }) =>
       unit.owners === 1 && unit.accidents === 0 && (unit.mileage ?? Infinity) < 30000
     );
-    const nationalInventory = Math.round(localInventory * 26.5);
-    const inventoryTrend = clamp(Math.round((localInventory / Math.max(dealerInsights.length, 1)) * 1.8), -2, 18);
-    const demandTrend = clamp(Math.round((rating - 7.6) * 7.5), -4, 12);
-    const priceTrend = Number((-(Math.max(0, averageAskingPrice - vehicle.priceMin) / vehicle.priceMin) * 5.8).toFixed(1));
-    const daysTrend = Number((avgDaysOnLot / 60 - 1.2).toFixed(1));
-    const fairPurchasePrice = Math.round((averageAskingPrice + bestPrice.vehicle.price) / 2);
-    const targetNegotiationPrice = Math.max(bestPrice.vehicle.price - 650, fairPurchasePrice - 900);
-    const invoicePrice = Math.round(vehicle.priceMin * 0.94);
-    const dealScore = clamp(
-      Math.round(
-        58 +
-          Math.max(0, averageAskingPrice - bestPrice.vehicle.price) / 150 +
-          inventoryTrend * 1.6 -
-          demandTrend * 0.7 +
-          avgDaysOnLot * 0.18
-      ),
-      44,
-      99
-    );
-    const opportunityScore = clamp(Math.round((dealScore + bestNegotiation.negotiationPotential + rating * 9) / 3), 46, 98);
-    const confidenceScore = clamp(Math.round((dealScore * 0.45 + rating * 8 + inventoryTrend * 1.5) / 1.35), 52, 96);
-    const expectedNegotiationLow = Math.max(400, Math.round((averageAskingPrice - targetNegotiationPrice) * 0.7));
-    const expectedNegotiationHigh = Math.max(expectedNegotiationLow + 600, Math.round((averageAskingPrice - targetNegotiationPrice) * 1.3));
-    const buyerPower = getBuyerPowerLabel(bestNegotiation.negotiationPotential);
-    const marketStatus = getMarketStatus(opportunityScore, inventoryTrend, demandTrend);
+    const reductions = localMarket.matches
+      .map(({ unit }) => unit.recentPriceDropAmount ?? 0)
+      .filter((amount) => amount > 0);
+    const averageReduction = reductions.length ? Math.round(reductions.reduce((sum, amount) => sum + amount, 0) / reductions.length) : 0;
+    const averageMsrpValues = localMarket.matches
+      .map(({ unit }) => unit.msrp)
+      .filter((value): value is number => value !== undefined && value > 0);
+    const averageMsrp = averageMsrpValues.length
+      ? Math.round(averageMsrpValues.reduce((sum, value) => sum + value, 0) / averageMsrpValues.length)
+      : undefined;
+
+    const windowDays = marketWindow === '30d' ? 30 : marketWindow === '90d' ? 90 : 365;
+    const windowStart = Date.now() - windowDays * 24 * 60 * 60 * 1000;
+    const historicalPriceChanges = localMarket.matches.flatMap(({ unit }) => {
+      const points = (unit.pricingHistory ?? [])
+        .filter((point) => Date.parse(point.date) >= windowStart && Date.parse(point.date) <= Date.now() && point.price > 0)
+        .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+      const firstObserved = points[0];
+      if (!firstObserved || firstObserved.price === unit.price) return [];
+      return [((unit.price - firstObserved.price) / firstObserved.price) * 100];
+    });
+    const priceTrend = historicalPriceChanges.length
+      ? Number((historicalPriceChanges.reduce((sum, value) => sum + value, 0) / historicalPriceChanges.length).toFixed(1))
+      : undefined;
+    const priceTrendDirection = priceTrend === undefined ? 'unavailable' : getTrendDirection(priceTrend);
+    const avgDiscount = Math.max(0, averageAskingPrice - (bestPrice?.vehicle.price ?? averageAskingPrice));
+    const dealScore = clamp(Math.round(
+      45 + Math.min(24, (avgDiscount / Math.max(averageAskingPrice, 1)) * 600) +
+      Math.min(15, avgDaysOnLot / 6) + Math.min(16, localMarket.statistics.priceDropCount * 2)
+    ), 35, 98);
+    const inventoryPerDealer = localMarket.dealerCount ? localInventory / localMarket.dealerCount : 0;
+    const opportunityScore = clamp(Math.round(
+      dealScore * 0.62 + Math.min(100, inventoryPerDealer * 9) * 0.18 + Math.min(100, avgDaysOnLot * 1.25) * 0.2
+    ), 35, 98);
+    const historyCoverage = localMarket.matches.length
+      ? localMarket.matches.filter(({ unit }) => unit.owners !== undefined || unit.accidents !== undefined).length / localMarket.matches.length
+      : 0;
+    const confidenceScore = clamp(Math.round(
+      35 + Math.min(35, localInventory * 1.75) + Math.min(18, localMarket.dealerCount * 3) + historyCoverage * 12
+    ), 35, 96);
+    const fairPurchasePrice = bestPrice
+      ? Math.round((averageAskingPrice + bestPrice.vehicle.price) / 2)
+      : averageAskingPrice;
+    const targetNegotiationPrice = bestPrice
+      ? Math.max(bestPrice.vehicle.price, Math.round(fairPurchasePrice - Math.max(0, avgDiscount * 0.25)))
+      : averageAskingPrice;
+    const negotiationSpread = Math.max(0, averageAskingPrice - targetNegotiationPrice);
+    const expectedNegotiationLow = Math.round(negotiationSpread * 0.5);
+    const expectedNegotiationHigh = Math.round(negotiationSpread);
+    const buyerPower = bestNegotiation ? getBuyerPowerLabel(bestNegotiation.negotiationPotential) : 'Unknown';
+    const marketStatus = dealScore >= 75 ? 'Buy Now' : dealScore >= 55 ? 'Compare Offers' : 'Wait';
     const selectedWindowLabel = windowOptions.find((option) => option.value === marketWindow)?.label ?? '90 days';
+    const priceRangeLabel = prices.length ? `${formatPrice(prices[0])}–${formatPrice(prices[prices.length - 1])}` : 'Not available';
+    const currentAskingMedian = prices.length % 2 === 0 && prices.length > 1
+      ? Math.round((prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2)
+      : med;
 
     const kpiCards: KpiCardData[] = [
-      {
-        label: localMarket.condition === 'used' ? 'Vehicle asking price' : 'Base MSRP',
-        value: formatPrice(vehicle.priceMin),
-        comparison: localMarket.condition === 'used' ? 'Price shown for this used vehicle' : 'Manufacturer starting price',
-      },
-      {
-        label: 'Current market price',
-        value: formatPrice(averageAskingPrice),
-        comparison: `${formatPercent(priceTrend)} in the modeled ${selectedWindowLabel.toLowerCase()} scenario`,
-      },
-      {
-        label: 'Fair purchase price',
-        value: formatPrice(fairPurchasePrice),
-        comparison: `${formatPrice(Math.max(0, averageAskingPrice - fairPurchasePrice))} under the local average`,
-      },
-      {
-        label: 'Average transaction',
-        value: formatPrice(Math.round((fairPurchasePrice + targetNegotiationPrice) / 2)),
-        comparison: 'Below current ask',
-      },
-      {
-        label: 'Best available deal',
-        value: formatPrice(bestPrice.vehicle.price),
-        comparison: `${formatSignedCurrency(bestPrice.savingsVsMarket)} vs market`,
-      },
-      {
-        label: 'Local inventory',
-        value: `${localInventory} units`,
-        comparison: `${formatPercent(inventoryTrend)} in view`,
-      },
-      {
-        label: 'Average days on lot',
-        value: avgDaysOnLot > 0 ? `${avgDaysOnLot} days` : 'Not provided',
-        comparison: avgDaysOnLot > 0 ? `${formatPercent(daysTrend)} vs segment` : 'Not included in the live feed',
-      },
-      {
-        label: 'Demand score',
-        value: `${clamp(Math.round(60 + demandTrend * 2.4 + rating * 2), 44, 94)}`,
-        comparison: demandTrend > 0 ? 'Demand remains active' : 'Demand softening',
-      },
+      { label: 'Average asking price', value: formatPrice(averageAskingPrice), comparison: `${localInventory} Autotrader listings in range` },
+      { label: 'Median asking price', value: formatPrice(currentAskingMedian), comparison: `Across ${localMarket.dealerCount} nearby dealers` },
+      { label: 'Local asking range', value: priceRangeLabel, comparison: 'Lowest to highest listed price' },
+      { label: 'Best available deal', value: bestPrice ? formatPrice(bestPrice.vehicle.price) : 'Not available', comparison: bestPrice ? `${formatSignedCurrency(bestPrice.savingsVsMarket)} vs. local average` : 'No matching listings' },
+      { label: 'Average listing MSRP', value: averageMsrp ? formatPrice(averageMsrp) : 'Not provided', comparison: averageMsrp ? 'From Autotrader listing records' : 'MSRP is not in the returned feed' },
+      { label: 'Local inventory', value: `${localInventory} listings`, comparison: `${localMarket.dealerCount} dealers within ${radiusMiles} miles` },
+      { label: 'Average days on lot', value: avgDaysOnLot > 0 ? `${avgDaysOnLot} days` : 'Not provided', comparison: avgDaysOnLot > 0 ? 'From current listing age' : 'Not included in the returned feed' },
+      { label: 'Price reductions', value: `${localMarket.statistics.priceDropCount} listings`, comparison: averageReduction ? `Average reported reduction ${formatPrice(averageReduction)}` : 'From listing price history' },
     ];
 
     const timelineMetrics: TimelineMetric[] = [
-      {
-        label: 'Inventory trend',
-        trend: 'up',
-        insight: 'Inventory is building faster than typical for this nameplate.',
-      },
-      {
-        label: 'Demand trend',
-        trend: getTrendDirection(demandTrend),
-        insight: demandTrend > 0 ? 'Demand is still healthy, but not outrunning supply.' : 'Demand has cooled enough to create better pricing pressure.',
-      },
-      {
-        label: 'Price trend',
-        trend: 'down',
-        insight: 'Transaction pricing is drifting down as listings age.',
-      },
-      {
-        label: 'Days on lot trend',
-        trend: 'up',
-        insight: 'More inventory is lingering, which helps buyers push on price.',
-      },
+      { label: 'Local inventory', trend: 'unavailable', trendLabel: 'Current', insight: `${localInventory} matching listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles.` },
+      { label: 'Typical days on lot', trend: 'unavailable', trendLabel: avgDaysOnLot > 0 ? 'Current' : 'Not reported', insight: avgDaysOnLot > 0 ? `Listings average ${avgDaysOnLot} days on lot.` : 'The current feed does not include listing age.' },
+      { label: `Asking price movement · ${selectedWindowLabel}`, trend: priceTrendDirection, trendLabel: priceTrend === undefined ? 'Not reported' : `${formatPercent(priceTrend)}`, insight: priceTrend === undefined ? `Autotrader returned no dated price changes in the selected ${selectedWindowLabel.toLowerCase()} window.` : `Average change in listed prices across listings with dated price history; this is not transaction-price history.` },
+      { label: 'Price reductions', trend: 'unavailable', trendLabel: 'Current', insight: `${localMarket.statistics.priceDropCount} listings report a price reduction${averageReduction ? `, averaging ${formatPrice(averageReduction)} off the prior ask` : ''}.` },
     ];
 
-    const competitorVehicles = getCompetitorVehicles(vehicle, 5);
-    const competitorOwnershipCosts = competitorVehicles.map((candidate, index) => Math.round(candidate.priceMin * 0.17 + 4200 + index * 350));
-    const lowestOwnershipCost = Math.min(...competitorOwnershipCosts);
-
-    const alternatives = competitorVehicles.map((candidate, index) => {
-      const valueScore = clamp(Math.round(candidate.staffRating * 8.4 + Math.max(0, vehicle.priceMin - candidate.priceMin) / 900), 52, 96);
-      const ownershipCost = competitorOwnershipCosts[index];
-      return {
-        vehicle: candidate,
-        dealScore: clamp(Math.round(candidate.staffRating * 9.2 - index * 3), 60, 94),
-        valueScore,
-        ownershipCost,
-        highlight:
-          index === 0
-            ? 'Best Alternative'
-            : index === 1
-              ? 'Best Value'
-              : ownershipCost === lowestOwnershipCost
-                ? 'Lowest Ownership Cost'
-                : undefined,
-      };
-    });
+    const alternatives = [...dealerInsights]
+      .sort((a, b) => b.dealScore - a.dealScore || a.vehicle.price - b.vehicle.price)
+      .slice(0, 5);
+    const conditionCompareHasLiveData = comparisonMarket.dataSource === 'live';
+    const recommendation = !bestPrice
+      ? 'No matching Autotrader listings were returned for this location and model year.'
+      : `${marketStatus === 'Buy Now' ? 'Several listings offer room to compare' : 'Compare the available local asks'} across ${localInventory} listings. ${localMarket.statistics.priceDropCount} report a price reduction and average lot age is ${avgDaysOnLot > 0 ? `${avgDaysOnLot} days` : 'not reported'}.`;
+    const rationale = priceTrend === undefined
+      ? `This read uses current Autotrader asking prices, dealer distance, and listing age. Historical market demand is not included in the feed.`
+      : `Dated Autotrader listing histories show an average asking-price change of ${formatPercent(priceTrend)} over ${selectedWindowLabel.toLowerCase()}. This is listing history, not sale-price history.`;
 
     return {
       dealerInsights,
-      bestDeal,
-      bestPrice,
-      bestNegotiation,
+      bestDeal: bestDeal ?? dealerInsights[0],
+      bestPrice: bestPrice ?? dealerInsights[0],
+      bestNegotiation: bestNegotiation ?? dealerInsights[0],
       averageAskingPrice,
       avgDaysOnLot,
       localInventory,
       condition: localMarket.condition,
       statistics: localMarket.statistics,
       qualityMatchCount: qualityMatches.length,
+      averageReduction,
+      averageMsrp,
+      priceTrend,
+      heroImageUrl: localMarket.matches.find(({ unit }) => unit.imageUrl)?.unit.imageUrl,
       modelYearCounts: [
         { year: year - 2, count: localMarket.statistics.twoYearsAgoCount },
         { year: year - 1, count: localMarket.statistics.previousYearCount },
@@ -412,17 +376,12 @@ const VehicleMarketIntelligenceModal = ({
       conditionComparison: {
         year: comparisonYear,
         condition: comparisonMarket.condition,
-        count: comparisonUsesSameSource ? comparisonMarket.inventoryCount : 0,
+        count: conditionCompareHasLiveData ? comparisonMarket.inventoryCount : 0,
         averagePrice: comparisonMarket.averagePrice,
         sourceUnavailable: !comparisonUsesSameSource,
       },
-      nationalInventory,
-      inventoryTrend,
-      demandTrend,
-      priceTrend,
       fairPurchasePrice,
       targetNegotiationPrice,
-      invoicePrice,
       dealScore,
       opportunityScore,
       confidenceScore,
@@ -433,14 +392,13 @@ const VehicleMarketIntelligenceModal = ({
       kpiCards,
       timelineMetrics,
       alternatives,
-      recommendation: `Buy ${marketStatus === 'Wait' ? 'selectively' : 'now'}. Inventory is ${inventoryTrend > 0 ? 'up' : 'flat'}, average asking prices are ${priceTrend < 0 ? 'sliding lower' : 'holding firm'}, and buyers currently have ${buyerPower.toLowerCase()} negotiating leverage.`,
-      rationale:
-        inventoryTrend > demandTrend
-          ? 'Inventory is growing faster than demand, creating downward pressure on prices.'
-          : 'Demand is still supporting pricing, so focus on the few dealers with aged inventory.',
-      sourceNote: `${localMarket.dataSource === 'live' ? `Live inventory from ${Array.from(new Set(dealers.map((dealer) => dealer.inventorySourceName).filter(Boolean))).join(', ')}; market estimates are modeled from ` : 'Sample preview modeled from '}${localInventory} matching listings across ${localMarket.dealerCount} ${localMarket.dealerCount === 1 ? 'dealer' : 'dealers'} within ${radiusMiles} miles of ${location.label}.${localMarket.fetchedAt ? ` Feed updated ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(localMarket.fetchedAt))}.` : ''} Taxes, fees, and availability may vary.`,
+      recommendation,
+      rationale,
+      sourceNote: localMarket.dataSource === 'live'
+        ? `Autotrader returned ${localInventory} matching ${localMarket.condition} listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles of ${location.label}.${localMarket.fetchedAt ? ` Feed updated ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(localMarket.fetchedAt))}.` : ''} Asking prices and availability can change; taxes and fees are not included.`
+        : `Sample preview modeled from ${localInventory} listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles of ${location.label}. Live Autotrader data is not available in this session.`,
     };
-  }, [liveInventory, location, marketWindow, radiusMiles, rating, vehicle]);
+  }, [liveInventory, location, marketWindow, radiusMiles, vehicle]);
 
   const sortedDealers = useMemo(() => {
     const filtered = marketData.dealerInsights.filter((row) => {
@@ -471,17 +429,17 @@ const VehicleMarketIntelligenceModal = ({
 
   const benchmarkRows = useMemo(
     () => [
-      { label: 'Invoice price', value: marketData.invoicePrice, comparison: 'Estimated dealer cost reference' },
+      ...(marketData.averageMsrp ? [{ label: 'Average listing MSRP', value: marketData.averageMsrp, comparison: 'Reported in Autotrader listing records' }] : []),
       {
         label: 'Fair purchase price',
         value: marketData.fairPurchasePrice,
-        comparison: `${formatPrice(marketData.averageAskingPrice - marketData.fairPurchasePrice)} below the local average`,
+        comparison: 'Midpoint between local average and lowest current ask',
       },
       { label: 'Market average', value: marketData.averageAskingPrice, comparison: `Average asking price within ${radiusMiles} miles` },
       {
-        label: 'Current asking price',
+        label: 'Highest local ask',
         value: Math.max(...marketData.dealerInsights.map((row) => row.vehicle.price)),
-        comparison: 'Highest asking price in the local comparison set',
+        comparison: 'Highest price among the returned listings',
       },
       {
         label: 'Best local deal',
@@ -489,14 +447,14 @@ const VehicleMarketIntelligenceModal = ({
         comparison: `${formatPrice(marketData.bestPrice.savingsVsMarket)} below the local average`,
         emphasis: true,
       },
-      { label: 'Target negotiation price', value: marketData.targetNegotiationPrice, comparison: 'Suggested opening offer' },
+      { label: 'Target negotiation price', value: marketData.targetNegotiationPrice, comparison: 'Suggested target from current local asking prices' },
     ],
     [marketData, radiusMiles]
   );
   const recommendationBadgeVariant =
     marketData.marketStatus === 'Buy Now'
       ? 'success'
-      : marketData.marketStatus === 'High Demand'
+      : marketData.marketStatus === 'Compare Offers'
         ? 'info'
         : 'neutral';
 
@@ -519,7 +477,7 @@ const VehicleMarketIntelligenceModal = ({
         >
           <div className="market-intelligence-modal__hero">
             <OptimizedImage
-              src={vehicle.image}
+              src={marketData.heroImageUrl ?? (liveInventory?.source === 'autotrader' ? '' : vehicle.image)}
               alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
               aspectRatio="4 / 3"
               className="market-intelligence-modal__hero-image"
@@ -545,13 +503,13 @@ const VehicleMarketIntelligenceModal = ({
                     id="market-opportunity-score-tooltip"
                     label={`Explain market opportunity grade ${scoreToGrade(marketData.opportunityScore)}`}
                     title={`Why ${scoreToGrade(marketData.opportunityScore)}`}
-                    intro="This grade averages three equally weighted signals:"
+                    intro="This score is calculated from the current local listing set:"
                     factors={[
                       `Overall deal score: ${marketData.dealScore}/100`,
                       `Best local negotiation potential: ${marketData.bestNegotiation.negotiationPotential}/100`,
-                      `C/D rating: ${rating.toFixed(1)}/10`,
+                      `${marketData.localInventory} matching listings across ${marketData.dealerInsights.length} dealers`,
                     ]}
-                    summary={`${marketData.opportunityScore}/100 maps to ${scoreToGrade(marketData.opportunityScore)}. Higher grades mean stronger conditions for buyers.`}
+                    summary={`${marketData.opportunityScore}/100 maps to ${scoreToGrade(marketData.opportunityScore)}. It uses current Autotrader asking prices, listing age, and reported price reductions.`}
                   />
                 </span>
                 <strong>{scoreToGrade(marketData.opportunityScore)}</strong>
@@ -563,14 +521,14 @@ const VehicleMarketIntelligenceModal = ({
                     id="deal-score-tooltip"
                     label={`Explain deal score ${marketData.dealScore} out of 100`}
                     title={`Why ${marketData.dealScore}/100`}
-                    intro="This modeled score starts from a neutral baseline and adjusts for:"
+                    intro="This listing score is derived from:"
                     factors={[
                       `${formatPrice(Math.max(0, marketData.averageAskingPrice - marketData.bestPrice.vehicle.price))} savings versus the local average`,
-                      `${marketData.localInventory} matching listings and a ${formatPercent(marketData.inventoryTrend)} supply signal`,
+                      `${marketData.localInventory} matching listings across ${marketData.dealerInsights.length} dealers`,
                       `${marketData.avgDaysOnLot} average days on lot`,
-                      'Current demand based on the vehicle rating',
+                      `${marketData.statistics.priceDropCount} listings with reported price reductions`,
                     ]}
-                    summary="Lower prices, more supply, and older inventory raise the score. Strong demand lowers it."
+                    summary="The score reflects the returned local listings. Autotrader does not provide transaction prices or a market demand index in this feed."
                   />
                 </span>
                 <strong>{marketData.dealScore}/100</strong>
@@ -754,8 +712,8 @@ const VehicleMarketIntelligenceModal = ({
                       </td>
                       <td>{formatPrice(row.vehicle.price)}</td>
                       <td>{marketData.condition === 'new' ? 'New vehicle' : row.vehicle.mileage != null ? `${row.vehicle.mileage.toLocaleString()} mi` : 'Not reported'}</td>
-                      <td>{row.vehicle.daysOnLot ?? 0} days</td>
-                      <td>{row.dealer.id === marketData.bestDeal.dealer.id ? 'Best overall starting point' : row.dealer.id === marketData.bestPrice.dealer.id ? 'Lowest local ask' : row.dealer.id === marketData.bestNegotiation.dealer.id ? 'More time on lot to ask about' : 'Compare price and equipment'}</td>
+                      <td>{row.vehicle.daysOnLot != null ? `${row.vehicle.daysOnLot} days` : 'Not reported'}</td>
+                      <td>{row.vehicle.dealIndicator || (row.vehicle.recentPriceDropAmount ? `Reduced ${formatPrice(row.vehicle.recentPriceDropAmount)}` : row.dealer.id === marketData.bestPrice.dealer.id ? 'Lowest local ask' : 'Compare price and listing details')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -769,7 +727,7 @@ const VehicleMarketIntelligenceModal = ({
                 <p className="market-intelligence-modal__section-kicker">Market movement</p>
                 <h3 className="market-intelligence-modal__section-title">Signals to keep in view.</h3>
                 <p className="market-intelligence-modal__source-note">
-                  Illustrative scenarios from the local sample, not historical transaction data or a forecast.
+                  Current Autotrader listings and dated listing price changes. The feed does not include historical inventory or transaction prices.
                 </p>
               </div>
               <Tabs
@@ -787,7 +745,7 @@ const VehicleMarketIntelligenceModal = ({
                   <div className="market-intelligence-modal__timeline-head">
                     <strong>{metric.label}</strong>
                     <Badge variant={metric.trend === 'up' ? 'success' : metric.trend === 'down' ? 'info' : 'neutral'}>
-                      {metric.trend === 'up' ? 'Rising' : metric.trend === 'down' ? 'Falling' : 'Flat'}
+                      {metric.trendLabel ?? (metric.trend === 'up' ? 'Rising' : metric.trend === 'down' ? 'Falling' : metric.trend === 'flat' ? 'Flat' : 'Not reported')}
                     </Badge>
                   </div>
                   <p>{metric.insight}</p>
@@ -809,28 +767,28 @@ const VehicleMarketIntelligenceModal = ({
             </div>
             <div className="market-intelligence-modal__strategy-grid">
               <article className="market-intelligence-modal__strategy-card">
-                <strong>Best time to buy</strong>
-                <p>Buy within the next 2-4 weeks while average lot age remains above {marketData.avgDaysOnLot} days.</p>
+                <strong>Current listing signal</strong>
+                <p>{marketData.statistics.priceDropCount} local listings report a price reduction; average time on lot is {marketData.avgDaysOnLot > 0 ? `${marketData.avgDaysOnLot} days` : 'not reported'}.</p>
               </article>
               <article className="market-intelligence-modal__strategy-card">
-                <strong>Best dealer to contact</strong>
-                <p>{marketData.bestDeal.dealer.name} balances the strongest deal score with close-in inventory.</p>
+                <strong>Best listing to compare</strong>
+                <p>{marketData.bestPrice.dealer.name} has the lowest current asking price at {formatPrice(marketData.bestPrice.vehicle.price)}.</p>
               </article>
               <article className="market-intelligence-modal__strategy-card">
                 <strong>Suggested opening offer</strong>
                 <p>Open at {formatPrice(marketData.targetNegotiationPrice)} and anchor against the cheapest aged comp.</p>
               </article>
               <article className="market-intelligence-modal__strategy-card">
-                <strong>Expected discount range</strong>
-                <p>{formatPrice(marketData.expectedNegotiationLow)} to {formatPrice(marketData.expectedNegotiationHigh)} based on current aging and supply.</p>
+                <strong>Observed price gap</strong>
+                <p>The local average ask is {formatPrice(marketData.averageAskingPrice - marketData.bestPrice.vehicle.price) } above the lowest returned listing.</p>
               </article>
               <article className="market-intelligence-modal__strategy-card">
-                <strong>Lease vs finance</strong>
-                <p>{marketData.marketStatus === 'Buy Now' ? 'Finance is the stronger move while transaction pricing is softening.' : 'Lease if monthly payment matters more than locking in full value.'}</p>
+                <strong>Compare before choosing</strong>
+                <p>Use matching year, trim, mileage, and reported vehicle history when comparing listings.</p>
               </article>
               <article className="market-intelligence-modal__strategy-card">
-                <strong>Trade-in timing</strong>
-                <p>Negotiate the purchase first, then bring trade-in numbers in once the selling price is locked.</p>
+                <strong>Listing history</strong>
+                <p>{marketData.priceTrend === undefined ? 'No dated price changes were returned for this search.' : `Listed prices changed ${formatPercent(marketData.priceTrend)} over the selected window.`}</p>
               </article>
             </div>
           </section>
@@ -849,12 +807,12 @@ const VehicleMarketIntelligenceModal = ({
                   <dd>{formatPrice(marketData.targetNegotiationPrice)}</dd>
                 </div>
                 <div>
-                  <dt>Walk-away price</dt>
-                  <dd>{formatPrice(marketData.fairPurchasePrice + 350)}</dd>
+                  <dt>Highest local ask</dt>
+                  <dd>{formatPrice(Math.max(...marketData.dealerInsights.map((row) => row.vehicle.price)))}</dd>
                 </div>
                 <div>
-                  <dt>Estimated dealer margin</dt>
-                  <dd>{formatPrice(Math.max(500, marketData.bestDeal.vehicle.price - marketData.invoicePrice))}</dd>
+                  <dt>Average reported price reduction</dt>
+                  <dd>{marketData.averageReduction ? formatPrice(marketData.averageReduction) : 'Not provided'}</dd>
                 </div>
                 <div>
                   <dt>Leverage score</dt>
@@ -864,7 +822,7 @@ const VehicleMarketIntelligenceModal = ({
               <div className="market-intelligence-modal__toolkit-notes">
                 <article>
                   <h4>Why you have leverage</h4>
-                  <p>This vehicle has averaged {marketData.avgDaysOnLot} days on dealer lots, which increases buyer negotiating power.</p>
+                  <p>Returned listings average {marketData.avgDaysOnLot > 0 ? `${marketData.avgDaysOnLot} days on lot` : 'an unreported number of days on lot'}; longer lot age can support a pricing conversation.</p>
                 </article>
                 <article>
                   <h4>Opening line</h4>
@@ -872,7 +830,7 @@ const VehicleMarketIntelligenceModal = ({
                 </article>
                 <article>
                   <h4>Fallback move</h4>
-                  <p>If price does not move, ask for dealer-installed add-ons, rate support, or fee reductions tied to current inventory pressure.</p>
+                  <p>Ask each dealer for a current out-the-door quote and verify that the Autotrader listing is still available.</p>
                 </article>
               </div>
             </div>
@@ -881,40 +839,41 @@ const VehicleMarketIntelligenceModal = ({
           <section className="market-intelligence-modal__section" id="market-intelligence-alternatives">
             <div className="market-intelligence-modal__section-head">
               <div>
-                <p className="market-intelligence-modal__section-kicker">Could a similar vehicle be smarter?</p>
-                <h3 className="market-intelligence-modal__section-title">Keep this one on your list. Put these beside it.</h3>
+                <p className="market-intelligence-modal__section-kicker">Autotrader local matches</p>
+                <h3 className="market-intelligence-modal__section-title">Compare the listings behind this market read.</h3>
               </div>
             </div>
             <div className="market-intelligence-modal__alternatives-row">
               {marketData.alternatives.map((item) => (
-                <article key={item.vehicle.id} className="market-intelligence-modal__alternative-card">
+                <article key={`${item.dealer.id}-${item.vehicle.vin ?? item.vehicle.price}`} className="market-intelligence-modal__alternative-card">
                   <OptimizedImage
-                    src={item.vehicle.image}
-                    alt={`${item.vehicle.year} ${item.vehicle.make} ${item.vehicle.model}`}
+                    src={item.vehicle.imageUrl ?? ''}
+                    alt={`${item.vehicle.year} ${item.vehicle.make} ${item.vehicle.model} listing`}
                     aspectRatio="16 / 10"
                     className="market-intelligence-modal__alternative-image"
                     wrapperClassName="market-intelligence-modal__alternative-media"
                   />
                   <div className="market-intelligence-modal__alternative-body">
                     <div className="market-intelligence-modal__alternative-head">
-                      <strong>{item.vehicle.year} {item.vehicle.make} {item.vehicle.model}</strong>
-                      {item.highlight && <Badge variant="primary">{item.highlight}</Badge>}
+                      <strong>{item.dealer.name}</strong>
+                      {item.dealer.id === marketData.bestPrice.dealer.id && <Badge variant="success">Lowest ask</Badge>}
                     </div>
                     <div className="market-intelligence-modal__alternative-metrics">
-                      <span>Deal score {item.dealScore}</span>
-                      <span>Value score {item.valueScore}</span>
-                      <span>C/D {item.vehicle.staffRating.toFixed(1)}</span>
+                      <span>{item.vehicle.trim || 'Trim not reported'}</span>
+                      <span>{item.vehicle.mileage != null ? `${item.vehicle.mileage.toLocaleString()} mi` : 'Mileage not reported'}</span>
+                      <span>{item.vehicle.daysOnLot != null ? `${item.vehicle.daysOnLot} days on lot` : 'Lot age not reported'}</span>
                     </div>
                     <dl>
                       <div>
-                        <dt>Market price</dt>
-                        <dd>{item.vehicle.priceRange}</dd>
+                        <dt>Asking price</dt>
+                        <dd>{formatPrice(item.vehicle.price)}</dd>
                       </div>
                       <div>
-                        <dt>Ownership cost</dt>
-                        <dd>{formatPrice(item.ownershipCost)}</dd>
+                        <dt>Distance</dt>
+                        <dd>{formatDistance(item.dealer.distance ?? 0)}</dd>
                       </div>
                     </dl>
+                    {item.vehicle.dealerUrl && <a href={item.vehicle.dealerUrl} target="_blank" rel="noreferrer">View Autotrader listing</a>}
                   </div>
                 </article>
               ))}

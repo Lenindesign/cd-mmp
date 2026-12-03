@@ -157,10 +157,12 @@ const DealerCard = ({
         </div>
         
         <div className="dealer-card__meta-row">
-          <span className="dealer-card__rating">
-            {renderStars(dealer.rating)}
-            <span className="dealer-card__review-count">({dealer.reviewCount})</span>
-          </span>
+          {dealer.rating > 0 && (
+            <span className="dealer-card__rating">
+              {renderStars(dealer.rating)}
+              <span className="dealer-card__review-count">({dealer.reviewCount})</span>
+            </span>
+          )}
           <span className="dealer-card__distance">
             <MapPin size={14} />
             {formatDistance(dealer.distance || 0)}

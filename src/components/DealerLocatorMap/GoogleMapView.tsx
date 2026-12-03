@@ -29,6 +29,7 @@ interface GoogleMapViewProps {
   vehicleName?: string;
   sidebarContent?: ReactNode;
   sidebarTitle?: string;
+  showInlineSidebar?: boolean;
   dealerDetailContent?: ReactNode;
   isDealerDetailOpen?: boolean;
   onCloseDealerDetail?: () => void;
@@ -135,11 +136,19 @@ const GoogleMapView = ({
   dealerDetailContent,
   isDealerDetailOpen = false,
   onCloseDealerDetail,
+  showInlineSidebar = false,
 }: GoogleMapViewProps) => {
   const [mapError, setMapError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const resolvedMapId = mapId?.trim() || 'DEMO_MAP_ID';
+  const inlineSidebar = showInlineSidebar && sidebarContent ? (
+    <aside className="google-map-view__sidebar" aria-label={sidebarTitle}>
+      <div className="google-map-view__sidebar-heading">{sidebarTitle}</div>
+      <div className="google-map-view__sidebar-content">{sidebarContent}</div>
+    </aside>
+  ) : null;
+  const inlineClass = inlineSidebar ? ' google-map-view--with-sidebar' : '';
 
   // Track fullscreen state
   useEffect(() => {
@@ -196,19 +205,22 @@ const GoogleMapView = ({
   if (!apiKey) {
     return (
       <div
-        className="google-map-view google-map-view--static google-map-view--no-key"
+        className={`google-map-view google-map-view--static google-map-view--no-key${inlineClass}`}
         role="region"
         aria-label="Dealer map unavailable"
       >
-        <iframe
-          className="google-map-view__osm-fallback"
-          src={`https://www.openstreetmap.org/export/embed.html?bbox=${center.lng - 0.15},${center.lat - 0.1},${center.lng + 0.15},${center.lat + 0.1}&layer=mapnik&marker=${center.lat},${center.lng}`}
-          style={{ border: 0, width: '100%', height: '100%' }}
-          title="Map preview"
-        />
-        <div className="google-map-view__fallback-notice">
-          <strong>Map unavailable right now</strong>
-          <span>Dealer listings are still available on the left.</span>
+        {inlineSidebar}
+        <div className="google-map-view__map-area">
+          <iframe
+            className="google-map-view__osm-fallback"
+            src={`https://www.openstreetmap.org/export/embed.html?bbox=${center.lng - 0.15},${center.lat - 0.1},${center.lng + 0.15},${center.lat + 0.1}&layer=mapnik&marker=${center.lat},${center.lng}`}
+            style={{ border: 0, width: '100%', height: '100%' }}
+            title="Map preview"
+          />
+          <div className="google-map-view__fallback-notice">
+            <strong>Map unavailable right now</strong>
+            <span>Dealer listings are available in the panel.</span>
+          </div>
         </div>
       </div>
     );
@@ -216,15 +228,20 @@ const GoogleMapView = ({
 
   if (mapError) {
     return (
-      <div className="google-map-view google-map-view--error">
-        <p>Unable to load map</p>
-        <p className="google-map-view__error-detail">{mapError}</p>
+      <div className={`google-map-view google-map-view--error${inlineClass}`}>
+        {inlineSidebar}
+        <div className="google-map-view__map-area">
+          <p>Unable to load map</p>
+          <p className="google-map-view__error-detail">{mapError}</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="google-map-view">
+    <div className={`google-map-view${inlineClass}`}>
+      {inlineSidebar}
+      <div className="google-map-view__map-area">
       <APIProvider 
         apiKey={apiKey}
         libraries={['places', 'marker']}
@@ -260,9 +277,10 @@ const GoogleMapView = ({
           />
         </Map>
       </APIProvider>
+      </div>
 
       {/* Floating Sidebar for Fullscreen Mode */}
-      {isFullscreen && sidebarContent && (
+      {isFullscreen && sidebarContent && !showInlineSidebar && (
         <>
           {/* Toggle Button (shown when sidebar is closed) */}
           <button

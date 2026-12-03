@@ -2,11 +2,11 @@ import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import GoogleMapView from '../DealerLocatorMap/GoogleMapView';
+import DealerCard from '../DealerLocatorMap/DealerCard';
 import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { OptimizedImage } from '../OptimizedImage';
 import { formatPrice } from '../../services/dealerService';
-import { getVehicleIncentives } from '../../services/incentiveAdapter';
 import buySignalStrongIcon from '../../assets/market-intelligence/buy-signal-strong.svg';
 import buySignalFairIcon from '../../assets/market-intelligence/buy-signal-fair.svg';
 import buySignalWeakIcon from '../../assets/market-intelligence/buy-signal-weak.svg';
@@ -103,6 +103,15 @@ const formatPriceDelta = (amount: number) =>
 
 const formatPriceRange = (low: number, high: number) =>
   low === high ? formatPrice(low) : `${formatPrice(low)}-${formatPrice(high)}`;
+
+const getPriceQuantile = (prices: number[], quantile: number, fallback: number) => {
+  const sorted = prices.filter(Number.isFinite).sort((a, b) => a - b);
+  if (sorted.length === 0) return fallback;
+  const index = (sorted.length - 1) * quantile;
+  const lower = Math.floor(index);
+  const upper = Math.ceil(index);
+  return Math.round(sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower));
+};
 
 const normalizeTrim = (trim?: string) =>
   (trim ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -724,8 +733,9 @@ const MarketIntelligenceSnapshot = ({
   const plottedMatches = leadMatch && !plottedMatchesBase.some((match) => getLocalDealKey(match) === getLocalDealKey(leadMatch))
     ? [leadMatch, ...plottedMatchesBase].slice(0, 10)
     : plottedMatchesBase;
-  const targetLow = Math.round((market.averagePrice * 0.94) / 100) * 100;
-  const targetHigh = Math.round((market.averagePrice * 0.975) / 100) * 100;
+  const currentAskingPrices = market.matches.map(({ unit }) => unit.price);
+  const targetLow = getPriceQuantile(currentAskingPrices, 0.25, market.averagePrice);
+  const targetHigh = getPriceQuantile(currentAskingPrices, 0.75, market.averagePrice);
   const askingPrice = leadMatch ? leadMatch.unit.price : market.averagePrice;
   const chartMatches = getRepresentativeChartMatches({
     matches: plottedMatches,
@@ -754,7 +764,12 @@ const MarketIntelligenceSnapshot = ({
     '--target-center': `${targetCenter}%`,
     '--asking-position': `${askingPosition}%`,
   } as CSSProperties;
-  const priceTrend = '3.8% (30d)';
+  const priceDropMatches = market.matches.filter(({ unit }) =>
+    unit.isReducedPrice === true || (unit.recentPriceDropAmount ?? 0) > 0
+  );
+  const averagePriceReduction = priceDropMatches.length
+    ? Math.round(priceDropMatches.reduce((sum, { unit }) => sum + (unit.recentPriceDropAmount ?? 0), 0) / priceDropMatches.length)
+    : 0;
   const inventoryLabel = market.inventoryCount >= 24 ? 'High Supply' : market.inventoryCount >= 10 ? 'Moderate' : 'Limited';
   const demandLabel = market.averageDaysOnLot <= 22 ? 'High' : market.averageDaysOnLot >= 45 ? 'Soft' : 'Moderate';
   const priceAssessment = getPriceAssessment({ askingPrice, targetLow, targetHigh });
@@ -826,8 +841,6 @@ const MarketIntelligenceSnapshot = ({
     statistics.lowPrice !== undefined && statistics.highPrice !== undefined
       ? `Range ${formatPrice(statistics.lowPrice)} to ${formatPrice(statistics.highPrice)}`
       : 'Based on nearby listings';
-  const currentIncentives = getVehicleIncentives(vehicle.make, vehicle.model).incentives;
-  const leadIncentive = currentIncentives[0];
   const choiceNearbyCopy = getChoiceNearbyCopy({
     statistics,
     inventoryCount: market.inventoryCount,
@@ -858,14 +871,16 @@ const MarketIntelligenceSnapshot = ({
         },
       }
     : {
-        label: 'Price Trend',
-        value: `Down ${priceTrend}`,
-        description: 'Prices moving lower',
+        label: 'Recent Price Cuts',
+        value: `${statistics.priceDropCount} listings`,
+        description: averagePriceReduction > 0
+          ? `Average reduction ${formatPrice(averagePriceReduction)}`
+          : 'Reported by local listings',
         help: {
-          why: 'Recent movement shows whether sellers are adjusting prices.',
-          action: 'If prices are falling, ask dealers to compete with the latest local offers.',
+          why: 'Autotrader reports price reductions and may include previous asking prices for a listing.',
+          action: 'Compare the current ask with the previous listing price, then request the current out-the-door price.',
         },
-        tone: 'success',
+        indicatorTone: statistics.priceDropCount > 0 ? 'success' : 'fair',
       };
 
   const factors: FactorItem[] = [
@@ -900,21 +915,7 @@ const MarketIntelligenceSnapshot = ({
     },
     isUsed
       ? { ...trendOrMileageFactor, indicatorTone: 'success' }
-      : {
-          label: 'Special Offer',
-          value: leadIncentive?.title ?? 'No current offers',
-          description: currentIncentives.length > 1
-            ? `+ ${currentIncentives.length - 1} other active offers`
-            : currentIncentives.length === 1
-              ? 'See current offers for this model'
-              : 'Check back for current offers',
-          help: {
-            why: 'Manufacturer offers can lower the cost of buying or leasing this vehicle.',
-            action: 'Compare the offer terms with the vehicle price and your preferred payment plan.',
-          },
-          tone: 'link',
-          indicatorTone: 'success',
-        },
+      : trendOrMileageFactor,
       {
         label: 'Typical Days on Lot',
       value: market.averageDaysOnLot > 0 ? `${Math.round(market.averageDaysOnLot)} days` : 'Not provided',
@@ -1392,6 +1393,26 @@ const MarketIntelligenceSnapshot = ({
                     vehicleImage={vehicle.image}
                     vehicleImages={vehicle.galleryImages}
                     vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+                    showInlineSidebar
+                    sidebarTitle={`${filteredMapDealers.length} dealers near you`}
+                    sidebarContent={filteredMapDealers.length === 0 ? (
+                      <div className="dealer-locator__empty"><p>No dealers match the current filters.</p></div>
+                    ) : (
+                      <ul className="dealer-locator__dealers market-snapshot__map-dealers" role="list">
+                        {filteredMapDealers.map((dealer, index) => (
+                          <li key={dealer.id}>
+                            <DealerCard
+                              dealer={dealer}
+                              vehicleModel={vehicle.model}
+                              index={index + 1}
+                              isSelected={selectedMapDealerId === dealer.id}
+                              variant="full"
+                              onSelect={(selected) => setSelectedMapDealerId(selected.id)}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   />
                 </div>
               ) : (

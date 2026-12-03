@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { InfoWindow, Marker, useMarkerRef } from '@vis.gl/react-google-maps';
 import { Award, Star, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { DealerWithScore } from '../../services/dealerService';
@@ -31,13 +31,29 @@ const DealerMarker = ({
   const [markerRef, marker] = useMarkerRef();
   const [showInfoWindow, setShowInfoWindow] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [hasImageError, setHasImageError] = useState(false);
 
-  // Combine single image with images array, removing duplicates
-  const allImages = vehicleImages.length > 0 
-    ? vehicleImages 
-    : vehicleImage 
-      ? [vehicleImage] 
-      : [];
+  const autotraderImages = dealer.inventorySourceName === 'Autotrader'
+    ? Array.from(new Set(dealer.inventory.map((item) => item.imageUrl).filter((image): image is string => Boolean(image))))
+    : [];
+  const allImages = autotraderImages.length > 0
+    ? autotraderImages
+    : dealer.inventorySourceName === 'Autotrader'
+      ? []
+      : vehicleImages.length > 0
+        ? vehicleImages
+        : vehicleImage
+          ? [vehicleImage]
+          : [];
+  const imageSignature = allImages.join('|');
+
+  useEffect(() => {
+    setCurrentImageIndex(0);
+  }, [imageSignature]);
+
+  useEffect(() => {
+    setHasImageError(false);
+  }, [allImages[currentImageIndex], imageSignature]);
 
   const handlePrevImage = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -136,19 +152,13 @@ const DealerMarker = ({
         >
           <div className="dealer-info-window__content">
             {/* Vehicle Image Slideshow */}
-            {allImages.length > 0 && (
+            {allImages.length > 0 && !hasImageError && (
               <div className="dealer-info-window__slideshow">
-                <img 
+                <img
                   src={allImages[currentImageIndex]} 
                   alt={`${vehicleName || 'Vehicle'} - Photo ${currentImageIndex + 1}`} 
                   className="dealer-info-window__slide-image"
-                  onError={(e) => {
-                    // Fallback to first image if current fails
-                    const target = e.target as HTMLImageElement;
-                    if (currentImageIndex !== 0 && allImages[0]) {
-                      target.src = allImages[0];
-                    }
-                  }}
+                  onError={() => setHasImageError(true)}
                 />
                 {allImages.length > 1 && (
                   <>
@@ -183,6 +193,11 @@ const DealerMarker = ({
                 )}
               </div>
             )}
+            {allImages.length > 0 && hasImageError && (
+              <div className="dealer-info-window__image-missing" role="img" aria-label="Vehicle photo unavailable">
+                Vehicle photo unavailable
+              </div>
+            )}
             
             <div className="dealer-info-window__body">
               {dealer.dealScore.isBestDeal && (
@@ -195,11 +210,13 @@ const DealerMarker = ({
               <h3 className="dealer-info-window__name">{dealer.name}</h3>
               
               <div className="dealer-info-window__meta">
-                <div className="dealer-info-window__rating">
-                  <Star size={14} fill="var(--color-gold)" stroke="var(--color-gold)" />
-                  <span className="dealer-info-window__rating-value">{dealer.rating.toFixed(1)}</span>
-                  <span className="dealer-info-window__rating-count">({dealer.reviewCount} reviews)</span>
-                </div>
+                {dealer.rating > 0 && (
+                  <div className="dealer-info-window__rating">
+                    <Star size={14} fill="var(--color-gold)" stroke="var(--color-gold)" />
+                    <span className="dealer-info-window__rating-value">{dealer.rating.toFixed(1)}</span>
+                    <span className="dealer-info-window__rating-count">({dealer.reviewCount} reviews)</span>
+                  </div>
+                )}
                 <span className="dealer-info-window__distance">
                   {formatDistance(dealer.distance || 0)}
                 </span>

@@ -474,7 +474,6 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         isOpen={isMarketIntelligenceOpen}
         onClose={() => setIsMarketIntelligenceOpen(false)}
         vehicle={vehicle}
-        rating={supabaseRating}
         location={marketLocation}
         radiusMiles={marketIntelligenceRadius}
         liveInventory={liveInventory}
