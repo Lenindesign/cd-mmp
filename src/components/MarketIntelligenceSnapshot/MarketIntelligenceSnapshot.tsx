@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import GoogleMapView from '../DealerLocatorMap/GoogleMapView';
 import DealerCard from '../DealerLocatorMap/DealerCard';
+import { DealerDetailContent } from '../DealerLocatorMap/DealerBottomSheet';
 import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { OptimizedImage } from '../OptimizedImage';
@@ -979,6 +980,15 @@ const MarketIntelligenceSnapshot = ({
   const filteredMapDealers = Array.from(
     new Map(sortedLocalMatches.map((match) => [match.dealer.id, match.dealer])).values()
   );
+  const selectedMapDealer = filteredMapDealers.find((dealer) => dealer.id === selectedMapDealerId) ?? null;
+
+  useEffect(() => {
+    if (!selectedMapDealerId) return;
+    const sidebar = document
+      .getElementById(`${idPrefix}-local-matches`)
+      ?.querySelector<HTMLElement>('.google-map-view__sidebar-content');
+    if (sidebar) sidebar.scrollTop = 0;
+  }, [idPrefix, selectedMapDealerId]);
 
   const scrollDeals = (direction: -1 | 1) => {
     const scroller = dealsScrollerRef.current;
@@ -1396,7 +1406,21 @@ const MarketIntelligenceSnapshot = ({
                     listingPhotosOnly
                     showInlineSidebar
                     sidebarTitle={`${filteredMapDealers.length} dealers near you`}
-                    sidebarContent={filteredMapDealers.length === 0 ? (
+                    sidebarContent={selectedMapDealer ? (
+                      <div className="market-snapshot__map-dealer-detail">
+                        <button
+                          type="button"
+                          className="market-snapshot__map-dealer-back"
+                          onClick={() => setSelectedMapDealerId(null)}
+                        >
+                          <ChevronLeft size={16} aria-hidden="true" />
+                          Back to dealers
+                        </button>
+                        <div className="bottom-sheet__content">
+                          <DealerDetailContent dealer={selectedMapDealer} vehicleModel={vehicle.model} />
+                        </div>
+                      </div>
+                    ) : filteredMapDealers.length === 0 ? (
                       <div className="dealer-locator__empty"><p>No dealers match the current filters.</p></div>
                     ) : (
                       <ul className="dealer-locator__dealers market-snapshot__map-dealers" role="list">

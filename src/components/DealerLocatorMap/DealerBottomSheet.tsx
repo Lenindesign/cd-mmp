@@ -163,12 +163,14 @@ export const DealerDetailContent = ({
                       View Details
                     </a>
                   )}
-                  <button
-                    className="bottom-sheet__inventory-offer"
-                    onClick={() => onMakeOffer?.(dealer, item)}
-                  >
-                    Make an Offer
-                  </button>
+                  {onMakeOffer && (
+                    <button
+                      className="bottom-sheet__inventory-offer"
+                      onClick={() => onMakeOffer(dealer, item)}
+                    >
+                      Make an Offer
+                    </button>
+                  )}
                   <button
                     className={`bottom-sheet__inventory-save ${saved ? 'bottom-sheet__inventory-save--saved' : ''}`}
                     onClick={() => handleSaveClick(item)}
