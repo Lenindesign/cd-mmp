@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
+  BadgeCheck,
   ChevronDown,
   Info,
   LineChart,
@@ -457,6 +458,7 @@ const VehicleMarketIntelligenceModal = ({
       : marketData.marketStatus === 'Compare Offers'
         ? 'info'
         : 'neutral';
+  const heroGalleryImages = (vehicle.galleryImages ?? []).filter(Boolean).slice(0, 3);
 
   if (!isOpen) return null;
 
@@ -472,28 +474,22 @@ const VehicleMarketIntelligenceModal = ({
         aria-labelledby="market-intelligence-modal-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <div
-          className="market-intelligence-modal__header"
-        >
-          <div className="market-intelligence-modal__hero">
-            <OptimizedImage
-              src={marketData.heroImageUrl ?? (liveInventory?.source === 'autotrader' ? '' : vehicle.image)}
-              alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-              aspectRatio="4 / 3"
-              className="market-intelligence-modal__hero-image"
-              wrapperClassName="market-intelligence-modal__hero-media"
-            />
+        <div className="market-intelligence-modal__header">
+          <div className="market-intelligence-modal__header-main">
             <div className="market-intelligence-modal__hero-copy">
               <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
               <h2 id="market-intelligence-modal-title" className="market-intelligence-modal__title">
-                Your next {vehicle.make} {vehicle.model}. The whole local picture.
+                {vehicle.year} {vehicle.make} {vehicle.model}
               </h2>
               <p className="market-intelligence-modal__subhead">
-                Know what to pay, which nearby vehicles stand out, and what else is worth a look. {vehicle.year} {vehicle.trim || vehicle.bodyStyle} · {radiusMiles} mi radius.
+                Your next {vehicle.make} {vehicle.model}. The whole local picture. {vehicle.bodyStyle} · {radiusMiles} mi radius.
               </p>
               <p className="market-intelligence-modal__source-note">{marketData.sourceNote}</p>
             </div>
-          </div>
+            <div className="market-intelligence-modal__vehicle-rating" aria-label={`Car and Driver rating ${vehicle.staffRating} out of 10`}>
+              <strong><span>{vehicle.staffRating}</span><small>/10</small></strong>
+              <span><BadgeCheck size={14} aria-hidden="true" /> C/D rating</span>
+            </div>
           <div className="market-intelligence-modal__header-actions">
             <div className="market-intelligence-modal__header-metrics">
               <div className="market-intelligence-modal__header-metric market-intelligence-modal__header-metric--opportunity">
@@ -542,6 +538,41 @@ const VehicleMarketIntelligenceModal = ({
           >
             <X size={20} />
           </button>
+          </div>
+          <div className={`market-intelligence-modal__vehicle-gallery${heroGalleryImages.length ? ' market-intelligence-modal__vehicle-gallery--with-thumbnails' : ''}`}>
+            <div className="market-intelligence-modal__vehicle-gallery-main">
+              <OptimizedImage
+                src={vehicle.image}
+                alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+                aspectRatio="16 / 10"
+                className="market-intelligence-modal__vehicle-gallery-image"
+                wrapperClassName="market-intelligence-modal__vehicle-gallery-image-wrapper"
+                loading="eager"
+              />
+            </div>
+            {heroGalleryImages.length > 0 && (
+              <div className={`market-intelligence-modal__vehicle-gallery-thumbnails market-intelligence-modal__vehicle-gallery-thumbnails--${heroGalleryImages.length}`}>
+                {heroGalleryImages.map((image, index) => (
+                  <div className="market-intelligence-modal__vehicle-gallery-thumbnail" key={`${image}-${index}`}>
+                    <OptimizedImage
+                      src={image}
+                      alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}, view ${index + 1}`}
+                      aspectRatio="16 / 10"
+                      className="market-intelligence-modal__vehicle-gallery-image"
+                      wrapperClassName="market-intelligence-modal__vehicle-gallery-image-wrapper"
+                    />
+                    {index === heroGalleryImages.length - 1 && (
+                      <div className="market-intelligence-modal__vehicle-gallery-overlay" aria-hidden="true">
+                        <span>View Photos</span>
+                        <ArrowUpRight size={16} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <p className="market-intelligence-modal__vehicle-credit">CAR AND DRIVER <span aria-hidden="true">|</span> CAR AND DRIVER</p>
         </div>
 
         <div className="market-intelligence-modal__body">
