@@ -32,6 +32,7 @@ export interface Listing {
   mileage: number;
   image: string;
   slug: string;
+  dealerUrl?: string;
   bodyStyle: string;
   features: string[];
   dealerName: string;

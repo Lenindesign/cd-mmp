@@ -9,10 +9,11 @@ import {
 } from 'lucide-react';
 import { Badge } from '../Badge';
 import { Button } from '../Button';
-import { OptimizedImage } from '../OptimizedImage';
 import { Select } from '../TextField';
 import { Tabs, type TabItem } from '../Tabs';
 import MarketIntelligenceSnapshot from '../MarketIntelligenceSnapshot';
+import ForSaleNearYou from '../ForSaleNearYou';
+import type { Listing } from '../../services/listingsService';
 import {
   formatDistance,
   formatPrice,
@@ -343,6 +344,7 @@ const VehicleMarketIntelligenceModal = ({
     const alternatives = [...dealerInsights]
       .sort((a, b) => b.dealScore - a.dealScore || a.vehicle.price - b.vehicle.price)
       .slice(0, 5);
+    const listings = [...localMarket.matches].sort((a, b) => a.unit.price - b.unit.price);
     const conditionCompareHasLiveData = comparisonMarket.dataSource === 'live';
     const recommendation = !bestPrice
       ? 'No matching Autotrader listings were returned for this location and model year.'
@@ -392,6 +394,7 @@ const VehicleMarketIntelligenceModal = ({
       kpiCards,
       timelineMetrics,
       alternatives,
+      listings,
       recommendation,
       rationale,
       sourceNote: localMarket.dataSource === 'live'
@@ -399,6 +402,33 @@ const VehicleMarketIntelligenceModal = ({
         : `Sample preview modeled from ${localInventory} listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles of ${location.label}. Live Autotrader data is not available in this session.`,
     };
   }, [liveInventory, location, marketWindow, radiusMiles, vehicle]);
+
+  const forSaleListings = useMemo<Listing[]>(() => marketData.listings.map(({ dealer, unit }) => ({
+    id: unit.vin ?? unit.stockNumber ?? `${dealer.id}-${unit.year}-${unit.trim}-${unit.price}`,
+    year: unit.year,
+    make: unit.make,
+    model: unit.model,
+    trim: unit.trim,
+    price: unit.price,
+    mileage: unit.mileage ?? 0,
+    image: unit.imageUrl ?? unit.imageUrls?.[0] ?? '',
+    slug: `${unit.year}/${unit.make}/${unit.model}`,
+    dealerUrl: unit.dealerUrl,
+    bodyStyle: vehicle.bodyStyle,
+    features: [
+      ...(unit.owners === 1 ? ['One owner'] : []),
+      ...(unit.accidents === 0 ? ['No accidents reported'] : []),
+      ...(unit.exteriorColor ? [unit.exteriorColor] : []),
+    ],
+    dealerName: dealer.name,
+    dealerPhone: dealer.phone,
+    dealerAddress: `${dealer.address}, ${dealer.city}, ${dealer.state} ${dealer.zipCode}`,
+    dealerRating: dealer.rating,
+    distance: dealer.distance ?? 0,
+    isNew: unit.isNewlyListed,
+    isCertified: unit.isCertified,
+    priceReduced: unit.isReducedPrice,
+  })), [marketData.listings, vehicle.bodyStyle]);
 
   const sortedDealers = useMemo(() => {
     const filtered = marketData.dealerInsights.filter((row) => {
@@ -824,47 +854,16 @@ const VehicleMarketIntelligenceModal = ({
           </section>
 
           <section className="market-intelligence-modal__section" id="market-intelligence-alternatives">
-            <div className="market-intelligence-modal__section-head">
-              <div>
-                <p className="market-intelligence-modal__section-kicker">Autotrader local matches</p>
-                <h3 className="market-intelligence-modal__section-title">Compare the listings behind this market read.</h3>
-              </div>
-            </div>
-            <div className="market-intelligence-modal__alternatives-row">
-              {marketData.alternatives.map((item) => (
-                <article key={`${item.dealer.id}-${item.vehicle.vin ?? item.vehicle.price}`} className="market-intelligence-modal__alternative-card">
-                  <OptimizedImage
-                    src={item.vehicle.imageUrl ?? ''}
-                    alt={`${item.vehicle.year} ${item.vehicle.make} ${item.vehicle.model} listing`}
-                    aspectRatio="16 / 10"
-                    className="market-intelligence-modal__alternative-image"
-                    wrapperClassName="market-intelligence-modal__alternative-media"
-                  />
-                  <div className="market-intelligence-modal__alternative-body">
-                    <div className="market-intelligence-modal__alternative-head">
-                      <strong>{item.dealer.name}</strong>
-                      {item.dealer.id === marketData.bestPrice.dealer.id && <Badge variant="success">Lowest ask</Badge>}
-                    </div>
-                    <div className="market-intelligence-modal__alternative-metrics">
-                      <span>{item.vehicle.trim || 'Trim not reported'}</span>
-                      <span>{item.vehicle.mileage != null ? `${item.vehicle.mileage.toLocaleString()} mi` : 'Mileage not reported'}</span>
-                      <span>{item.vehicle.daysOnLot != null ? `${item.vehicle.daysOnLot} days on lot` : 'Lot age not reported'}</span>
-                    </div>
-                    <dl>
-                      <div>
-                        <dt>Asking price</dt>
-                        <dd>{formatPrice(item.vehicle.price)}</dd>
-                      </div>
-                      <div>
-                        <dt>Distance</dt>
-                        <dd>{formatDistance(item.dealer.distance ?? 0)}</dd>
-                      </div>
-                    </dl>
-                    {item.vehicle.dealerUrl && <a href={item.vehicle.dealerUrl} target="_blank" rel="noreferrer">View Autotrader listing</a>}
-                  </div>
-                </article>
-              ))}
-            </div>
+            <ForSaleNearYou
+              vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+              make={vehicle.make}
+              model={vehicle.model}
+              bodyStyle={vehicle.bodyStyle}
+              maxPrice={Number.MAX_SAFE_INTEGER}
+              location={location.label}
+              listings={forSaleListings}
+              modalVariant
+            />
           </section>
 
           <section className="market-intelligence-modal__section">

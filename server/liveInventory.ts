@@ -141,7 +141,7 @@ const getAutotraderCodes = async (make: string, model: string) => {
 
 const readListingImages = (listing: JsonRecord): string[] => {
   const candidates: string[] = [];
-  const imageKeys = /^(images?|photos?|vehicleimages?|primaryimage(url)?|imageurl|photourl|thumbnailurl)$/i;
+  const imageKeys = /(image|photo|picture|thumbnail)/i;
 
   const visit = (value: unknown, insideImageField = false): void => {
     if (typeof value === 'string') {
@@ -156,7 +156,7 @@ const readListingImages = (listing: JsonRecord): string[] => {
     if (!record) return;
 
     for (const [key, item] of Object.entries(record)) {
-      const imageField = insideImageField || imageKeys.test(key) || /^(src|url|href)$/i.test(key) && insideImageField;
+      const imageField = insideImageField || imageKeys.test(key);
       visit(item, imageField);
     }
   };

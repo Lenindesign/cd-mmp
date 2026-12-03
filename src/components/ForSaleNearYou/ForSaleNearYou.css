@@ -8,6 +8,43 @@
   padding: 0 var(--spacing-6);
 }
 
+.for-sale--modal {
+  padding: 0;
+  background: transparent;
+}
+
+.for-sale--modal > .container {
+  max-width: none;
+  padding: 0;
+}
+
+.for-sale--modal .for-sale__header {
+  margin-bottom: var(--spacing-4);
+}
+
+.for-sale--modal .for-sale__title {
+  font-size: var(--font-size-24);
+  letter-spacing: 0;
+}
+
+.for-sale--modal .for-sale__subtitle {
+  margin: var(--spacing-1) 0 0;
+}
+
+.for-sale--modal .for-sale__location,
+.for-sale--modal .for-sale__footer {
+  display: none;
+}
+
+.for-sale--modal .for-sale__carousel-wrapper {
+  margin-bottom: 0;
+}
+
+.for-sale--modal .for-sale__card {
+  flex-basis: calc((100% - 3 * var(--spacing-5)) / 4);
+  min-width: 220px;
+}
+
 /* Header */
 .for-sale__header {
   margin-bottom: var(--spacing-8);

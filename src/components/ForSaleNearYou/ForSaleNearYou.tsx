@@ -15,6 +15,8 @@ interface ForSaleNearYouProps {
   maxPrice?: number;
   location?: string;
   title?: string;
+  listings?: Listing[];
+  modalVariant?: boolean;
 }
 
 const ForSaleNearYou = ({ 
@@ -24,7 +26,9 @@ const ForSaleNearYou = ({
   bodyStyle = "SUV",
   maxPrice = 35000,
   location = "Miami, FL",
-  title = "For Sale Near You"
+  title = "For Sale Near You",
+  listings: suppliedListings,
+  modalVariant = false
 }: ForSaleNearYouProps) => {
   const carouselRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -33,8 +37,9 @@ const ForSaleNearYou = ({
 
   // Get listings from service
   const listings = useMemo<Listing[]>(() => {
+    if (suppliedListings) return suppliedListings;
     return getListingsNearYou({ make, model, bodyStyle, maxPrice, location });
-  }, [make, model, bodyStyle, maxPrice, location]);
+  }, [make, model, bodyStyle, maxPrice, location, suppliedListings]);
 
   const checkScrollPosition = () => {
     if (carouselRef.current) {
@@ -84,12 +89,12 @@ const ForSaleNearYou = ({
   };
 
   return (
-    <section className="for-sale">
+    <section className={`for-sale${modalVariant ? ' for-sale--modal' : ''}`}>
       <div className="container">
         <div className="for-sale__header">
           <h2 className="for-sale__title">{title}</h2>
           <p className="for-sale__subtitle">
-            Browse {vehicleName} listings available in your area
+            {modalVariant ? `See all results for ${vehicleName} for sale near ${location} →` : `Browse ${vehicleName} listings available in your area`}
           </p>
           <div className="for-sale__location">
             <MapPin size={16} />
@@ -145,9 +150,15 @@ const ForSaleNearYou = ({
                 <div className="for-sale__card-content">
                   {/* Title */}
                   <h3 className="for-sale__card-title">
-                    <Link to={`/${listing.slug}`}>
-                      {listing.year} {listing.make} {listing.model}
-                    </Link>
+                    {listing.dealerUrl ? (
+                      <a href={listing.dealerUrl} target="_blank" rel="noreferrer">
+                        {listing.year} {listing.make} {listing.model}
+                      </a>
+                    ) : (
+                      <Link to={`/${listing.slug}`}>
+                        {listing.year} {listing.make} {listing.model}
+                      </Link>
+                    )}
                   </h3>
                   <span className="for-sale__card-trim">{listing.trim}</span>
 
@@ -163,7 +174,7 @@ const ForSaleNearYou = ({
                   <div className="for-sale__card-specs">
                     <div className="for-sale__card-spec">
                       <Gauge size={14} />
-                      <span>{formatMileage(listing.mileage)} mi</span>
+                      <span>{listing.mileage ? `${formatMileage(listing.mileage)} mi` : 'Mileage not reported'}</span>
                     </div>
                     <div className="for-sale__card-spec">
                       <Calendar size={14} />
@@ -172,11 +183,11 @@ const ForSaleNearYou = ({
                   </div>
 
                   {/* Features */}
-                  <div className="for-sale__card-features">
+                  {!!listing.features.length && <div className="for-sale__card-features">
                     {listing.features.slice(0, 3).map((feature, index) => (
                       <span key={index} className="for-sale__card-feature">{feature}</span>
                     ))}
-                  </div>
+                  </div>}
 
                   {/* Dealer Info */}
                   <div className="for-sale__card-dealer">
@@ -223,20 +234,21 @@ const ForSaleNearYou = ({
                   <div className="for-sale__card-actions">
                     <Button 
                       as="a" 
-                      href={`/${listing.slug}`} 
+                      href={listing.dealerUrl || `/${listing.slug}`}
                       variant="primary"
                       size="small"
                       className="for-sale__card-btn"
+                      {...(listing.dealerUrl ? { target: '_blank', rel: 'noreferrer' } : {})}
                     >
                       View Details
                     </Button>
-                    <Button 
+                    {!modalVariant && <Button
                       variant="outline"
                       size="small"
                       className="for-sale__card-btn"
                     >
                       Check Availability
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
               </div>
@@ -256,9 +268,9 @@ const ForSaleNearYou = ({
         
         <div className="for-sale__footer">
           <div className="for-sale__results-count">
-            Showing {listings.length} of {listings.length + 150}+ listings near {location}
+            {suppliedListings ? `${listings.length} matching listings near ${location}` : `Showing ${listings.length} of ${listings.length + 150}+ listings near ${location}`}
           </div>
-          <Button 
+          {!modalVariant && <Button
             as="a" 
             href="#" 
             variant="primary"
@@ -266,7 +278,7 @@ const ForSaleNearYou = ({
             className="for-sale__cta-btn"
           >
             See All {vehicleName} Listings
-          </Button>
+          </Button>}
         </div>
       </div>
     </section>
