@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   BadgeCheck,
-  ChevronDown,
   Info,
   LineChart,
   X,
@@ -554,14 +553,7 @@ const VehicleMarketIntelligenceModal = ({
             idPrefix="market-intelligence-modal-local-signals"
           />
 
-          <details className="market-intelligence-modal__more-details">
-            <summary>
-              <span>
-                <strong>More market details</strong>
-                <em>Buying guidance, price details, and comparable listings</em>
-              </span>
-              <ChevronDown size={18} aria-hidden="true" />
-            </summary>
+          <div className="market-intelligence-modal__more-details">
             <div className="market-intelligence-modal__more-details-body">
           <section className="market-intelligence-modal__section">
             <div className="market-intelligence-modal__section-head">
@@ -951,7 +943,7 @@ const VehicleMarketIntelligenceModal = ({
             </div>
           </section>
             </div>
-          </details>
+          </div>
         </div>
 
         <div className="market-intelligence-modal__footer">

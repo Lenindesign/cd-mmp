@@ -1291,53 +1291,6 @@
   border-top: 1px solid var(--color-gray-200);
 }
 
-.market-intelligence-modal__more-details > summary {
-  min-height: 4.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-4);
-  padding: var(--spacing-3) 0;
-  color: var(--color-black);
-  cursor: pointer;
-  list-style: none;
-}
-
-.market-intelligence-modal__more-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.market-intelligence-modal__more-details > summary span {
-  display: grid;
-  gap: var(--spacing-1);
-}
-
-.market-intelligence-modal__more-details > summary strong {
-  font-family: var(--font-heading);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-bold);
-}
-
-.market-intelligence-modal__more-details > summary em {
-  color: var(--color-gray-600);
-  font-size: var(--font-size-sm);
-  font-style: normal;
-}
-
-.market-intelligence-modal__more-details > summary svg {
-  flex: 0 0 auto;
-  transition: transform 160ms ease;
-}
-
-.market-intelligence-modal__more-details[open] > summary svg {
-  transform: rotate(180deg);
-}
-
-.market-intelligence-modal__more-details > summary:focus-visible {
-  outline: 2px solid var(--color-blue-cobalt);
-  outline-offset: 3px;
-}
-
 .market-intelligence-modal__more-details-body {
   padding: var(--spacing-2) 0 var(--spacing-6);
 }
