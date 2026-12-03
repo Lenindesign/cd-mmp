@@ -5758,6 +5758,13 @@ label.aio-payment__light-loan-step__label {
   color: var(--color-blue-dark);
 }
 
+.aio-payment__light-elot-source-note {
+  margin: 0;
+  color: var(--color-gray-600);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+}
+
 .aio-payment__light-elot-carousel-wrap {
   position: relative;
   min-width: 0;

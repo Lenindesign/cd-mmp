@@ -17,6 +17,7 @@ import TradeInEstimateModal from '../../components/TradeInEstimateModal';
 import { estimateTradeInValue } from '../../utils/tradeInEstimate';
 import { getVehicleOffers, type VehicleOfferSummary } from '../../utils/dealCalculations';
 import { getListingsNearYou, type Listing } from '../../services/listingsService';
+import { fetchLiveInventoryForVehicle, type LiveInventoryResponse } from '../../services/liveInventoryService';
 import { getRangeInputStyle } from '../../utils/rangeInputStyle';
 import { getPurchasePaymentSummary, getVehicleCoverageEstimates, getVehiclePriceAfterTradeAndIncentives } from '../../utils/financeBudgetFit';
 import { toTitleCase } from '../../utils/textCase';
@@ -1836,6 +1837,8 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
   const lightWizardStripRef = useRef<HTMLDivElement>(null);
   const lightWizardPanelRef = useRef<HTMLDivElement>(null);
   const [affordableCarouselState, setAffordableCarouselState] = useState({ canScrollPrevious: false, canScrollNext: false });
+  const [lightELotLiveInventory, setLightELotLiveInventory] = useState<LiveInventoryResponse | null>(null);
+  const [lightELotLiveInventoryStatus, setLightELotLiveInventoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [lightBodyStyleCarouselState, setLightBodyStyleCarouselState] = useState({ canScrollPrevious: false, canScrollNext: false });
   const [showMobileSummary, setShowMobileSummary] = useState(false);
   const [isLightWizardStuck, setIsLightWizardStuck] = useState(false);
@@ -2241,6 +2244,36 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
   const lightTradeVehicleImage = lightTradeVehicleMatch?.image;
   const lightHasVehicleSelection = !isLightVariant || lightVehicleStepMode === 'browsing' || lightKnownVehicleSelected;
   const lightHasSpecificVehicleSelection = !isLightVariant || lightKnownVehicleSelected;
+  useEffect(() => {
+    if (!isLightStepsVariant || lightWizardStep !== 5 || !lightHasSpecificVehicleSelection) return undefined;
+
+    let cancelled = false;
+    setLightELotLiveInventory(null);
+    setLightELotLiveInventoryStatus('loading');
+    const zip = user?.location?.match(/\b\d{5}\b/)?.[0];
+
+    fetchLiveInventoryForVehicle({
+      make: selectedVehicle.make,
+      model: selectedVehicle.model,
+      year: Number(selectedYear),
+      zip,
+      radius: 25,
+    })
+      .then((inventory) => {
+        if (!cancelled) {
+          setLightELotLiveInventory(inventory);
+          setLightELotLiveInventoryStatus('ready');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLightELotLiveInventory(null);
+          setLightELotLiveInventoryStatus('error');
+        }
+      });
+
+    return () => { cancelled = true; };
+  }, [isLightStepsVariant, lightHasSpecificVehicleSelection, lightWizardStep, selectedVehicle.make, selectedVehicle.model, selectedYear, user?.location]);
   const availableTrimStyleOptions = useMemo<LightTrimStyleOption[]>(() => {
     if (isLightVariant && lightVehicleStepMode === 'known' && !lightKnownVehicleSelected) {
       return [];
@@ -3413,6 +3446,46 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
       ? lightBrowseBodyStyle
       : undefined;
   const lightELotListings = useMemo<LightELotListing[]>(() => {
+    const liveListings = lightELotLiveInventory?.source === 'autotrader'
+      ? lightELotLiveInventory.dealers.flatMap((dealer) => dealer.inventory.map((vehicle): Listing => ({
+          id: vehicle.vin ?? vehicle.stockNumber ?? `${dealer.dealerId}-${vehicle.year}-${vehicle.trim}-${vehicle.price}`,
+          year: vehicle.year,
+          make: vehicle.make,
+          model: vehicle.model,
+          trim: vehicle.trim,
+          price: vehicle.price,
+          originalPrice: vehicle.recentPriceDropAmount ? vehicle.price + vehicle.recentPriceDropAmount : undefined,
+          mileage: vehicle.mileage ?? 0,
+          image: vehicle.imageUrl ?? vehicle.imageUrls?.[0] ?? '',
+          slug: `${vehicle.year}/${vehicle.make}/${vehicle.model}`,
+          dealerUrl: vehicle.dealerUrl,
+          bodyStyle: selectedVehicle.bodyStyle,
+          features: [
+            ...(vehicle.owners === 1 ? ['One owner'] : []),
+            ...(vehicle.accidents === 0 ? ['No accidents reported'] : []),
+            ...(vehicle.exteriorColor ? [vehicle.exteriorColor] : []),
+          ],
+          dealerName: dealer.name,
+          dealerPhone: dealer.phone,
+          dealerAddress: `${dealer.address}, ${dealer.city}, ${dealer.state} ${dealer.zipCode}`,
+          dealerRating: dealer.rating,
+          distance: dealer.distance ?? 0,
+          isNew: vehicle.isNew,
+          isCertified: vehicle.isCertified,
+          priceReduced: vehicle.isReducedPrice,
+        })))
+          .filter((listing) => normalizeVehicleMatch(`${listing.make} ${listing.model}`) === normalizeVehicleMatch(`${selectedVehicle.make} ${selectedVehicle.model}`))
+          .filter((listing) => !listing.isNew && Math.abs(listing.year - Number(selectedYear)) <= 2)
+          .sort((a, b) => a.price - b.price)
+      : [];
+
+    if (liveListings.length > 0) {
+      return liveListings.slice(0, 8).map((listing) => ({
+        ...listing,
+        priceBadge: listing.price <= lightVehiclePriceRangeTarget ? 'Great Price' : 'Good Price',
+      }));
+    }
+
     const listings = getListingsNearYou({
       make: lightHasSpecificVehicleSelection ? selectedVehicle.make : undefined,
       model: lightHasSpecificVehicleSelection ? selectedVehicle.model : undefined,
@@ -3440,10 +3513,12 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
 
     return uniqueListings.slice(0, 8).map((listing) => ({
       ...listing,
+      image: '',
       priceBadge: listing.price <= lightVehiclePriceRangeTarget ? 'Great Price' : 'Good Price',
     }));
   }, [
     lightELotLocation,
+    lightELotLiveInventory,
     lightHasSpecificVehicleSelection,
     lightVehiclePriceRangeMax,
     lightVehiclePriceRangeTarget,
@@ -3451,6 +3526,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
     selectedVehicle.bodyStyle,
     selectedVehicle.make,
     selectedVehicle.model,
+    selectedYear,
   ]);
   const showLightAffordableDealCards = canUseCatalogPrice && lightAffordableDealCards.length > 0;
   const showLightELotSection =
@@ -4756,6 +4832,15 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
               <span>See all results for <u>{lightELotSearchLabel} for sale</u> near {lightELotLocation}</span>
               <ArrowRight size={18} aria-hidden="true" />
             </a>
+            {lightELotLiveInventoryStatus !== 'ready' || lightELotLiveInventory?.source !== 'autotrader' || lightELotListings.every((listing) => !listing.image) ? (
+              <p className="aio-payment__light-elot-source-note">
+                {lightELotLiveInventoryStatus === 'loading'
+                  ? 'Loading local listings…'
+                  : lightELotLiveInventoryStatus === 'error' || lightELotLiveInventory?.source !== 'autotrader'
+                    ? 'Sample preview · live Autotrader listings are unavailable'
+                    : 'Live listings returned without photos'}
+              </p>
+            ) : null}
           </div>
 
           <div className="aio-payment__light-elot-carousel-wrap">
