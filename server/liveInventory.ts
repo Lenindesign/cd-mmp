@@ -8,6 +8,7 @@ export interface LiveInventoryVehicle {
   vin?: string;
   stockNumber?: string;
   imageUrl?: string;
+  imageUrls?: string[];
   exteriorColor?: string;
   interiorColor?: string;
   mileage?: number;
@@ -138,19 +139,30 @@ const getAutotraderCodes = async (make: string, model: string) => {
   return { makeCode, modelCode };
 };
 
-const readListingImages = (listing: JsonRecord): string | undefined => {
-  const imageContainer = asRecord(listing.images);
-  const images = Array.isArray(listing.images) ? listing.images : imageContainer ? [imageContainer] : [];
-  for (const image of images) {
-    const sources = asRecord(image)?.sources;
-    if (Array.isArray(sources)) {
-      for (const source of sources) {
-        const src = textValue(asRecord(source)?.src);
-        if (src) return src;
-      }
+const readListingImages = (listing: JsonRecord): string[] => {
+  const candidates: string[] = [];
+  const imageKeys = /^(images?|photos?|vehicleimages?|primaryimage(url)?|imageurl|photourl|thumbnailurl)$/i;
+
+  const visit = (value: unknown, insideImageField = false): void => {
+    if (typeof value === 'string') {
+      if (insideImageField && /^https?:\/\//i.test(value.trim())) candidates.push(value.trim());
+      return;
     }
-  }
-  return undefined;
+    if (Array.isArray(value)) {
+      value.forEach((item) => visit(item, insideImageField));
+      return;
+    }
+    const record = asRecord(value);
+    if (!record) return;
+
+    for (const [key, item] of Object.entries(record)) {
+      const imageField = insideImageField || imageKeys.test(key) || /^(src|url|href)$/i.test(key) && insideImageField;
+      visit(item, imageField);
+    }
+  };
+
+  visit(listing);
+  return Array.from(new Set(candidates));
 };
 
 const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveInventoryResponse> => {
@@ -218,6 +230,7 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     const priorPrices = pricingHistory.map(entry => entry.price);
     const ownerName = textValue(asRecord(location)?.name);
     const website = `https://www.autotrader.com/cars-for-sale/vehicle/${encodeURIComponent(textValue(listing.vin, listing.id))}`;
+    const imageUrls = readListingImages(listing);
     const vehicle: LiveInventoryVehicle = {
       year: numericValue(listing.year) ?? request.year ?? 0,
       make: textValue(asRecord(listing.make)?.name) || request.make,
@@ -226,7 +239,8 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       price,
       msrp,
       vin: textValue(listing.vin) || undefined,
-      imageUrl: readListingImages(listing),
+      imageUrls,
+      imageUrl: imageUrls[0],
       exteriorColor: textValue(listing.exteriorColor) || undefined,
       interiorColor: textValue(listing.interiorColor) || undefined,
       mileage: numericValue(mileageObject?.value),

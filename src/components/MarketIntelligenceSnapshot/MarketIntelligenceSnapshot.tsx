@@ -1393,6 +1393,7 @@ const MarketIntelligenceSnapshot = ({
                     vehicleImage={vehicle.image}
                     vehicleImages={vehicle.galleryImages}
                     vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+                    listingPhotosOnly
                     showInlineSidebar
                     sidebarTitle={`${filteredMapDealers.length} dealers near you`}
                     sidebarContent={filteredMapDealers.length === 0 ? (

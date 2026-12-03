@@ -10,6 +10,7 @@ export interface LiveInventoryVehicle {
   vin?: string;
   stockNumber?: string;
   imageUrl?: string;
+  imageUrls?: string[];
   exteriorColor?: string;
   interiorColor?: string;
   mileage?: number;
@@ -105,6 +106,7 @@ const toVehicleInventoryItem = (
   vin: vehicle.vin,
   stockNumber: vehicle.stockNumber,
   imageUrl: vehicle.imageUrl,
+  imageUrls: vehicle.imageUrls,
   exteriorColor: vehicle.exteriorColor,
   interiorColor: vehicle.interiorColor,
   mileage: vehicle.mileage,

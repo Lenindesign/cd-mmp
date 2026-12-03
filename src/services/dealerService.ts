@@ -15,6 +15,7 @@ export interface VehicleInventoryItem {
   vin?: string;
   stockNumber?: string;
   imageUrl?: string;
+  imageUrls?: string[];
   exteriorColor?: string;
   interiorColor?: string;
   daysOnLot?: number;

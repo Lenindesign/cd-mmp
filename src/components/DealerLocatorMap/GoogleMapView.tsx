@@ -27,6 +27,7 @@ interface GoogleMapViewProps {
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
   vehicleName?: string;
+  listingPhotosOnly?: boolean;
   sidebarContent?: ReactNode;
   sidebarTitle?: string;
   showInlineSidebar?: boolean;
@@ -46,6 +47,7 @@ const MapContent = ({
   vehicleImage,
   vehicleImages,
   vehicleName,
+  listingPhotosOnly,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
   const map = useMap();
   const [mapDealers, setMapDealers] = useState(() => dealers.filter(dealer =>
@@ -113,6 +115,7 @@ const MapContent = ({
           vehicleImage={vehicleImage}
           vehicleImages={vehicleImages}
           vehicleName={vehicleName}
+          listingPhotosOnly={listingPhotosOnly}
         />
       ))}
     </>
@@ -131,6 +134,7 @@ const GoogleMapView = ({
   vehicleImage,
   vehicleImages,
   vehicleName,
+  listingPhotosOnly,
   sidebarContent,
   sidebarTitle = 'Dealers',
   dealerDetailContent,
@@ -274,6 +278,7 @@ const GoogleMapView = ({
             vehicleImage={vehicleImage}
             vehicleImages={vehicleImages}
             vehicleName={vehicleName}
+            listingPhotosOnly={listingPhotosOnly}
           />
         </Map>
       </APIProvider>

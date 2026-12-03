@@ -15,6 +15,7 @@ interface DealerMarkerProps {
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
   vehicleName?: string;
+  listingPhotosOnly?: boolean;
 }
 
 const DealerMarker = ({
@@ -27,6 +28,7 @@ const DealerMarker = ({
   vehicleImage,
   vehicleImages = [],
   vehicleName,
+  listingPhotosOnly = false,
 }: DealerMarkerProps) => {
   const [markerRef, marker] = useMarkerRef();
   const [showInfoWindow, setShowInfoWindow] = useState(false);
@@ -34,13 +36,15 @@ const DealerMarker = ({
   const [hasImageError, setHasImageError] = useState(false);
 
   const autotraderImages = dealer.inventorySourceName === 'Autotrader'
-    ? Array.from(new Set(dealer.inventory.map((item) => item.imageUrl).filter((image): image is string => Boolean(image))))
+    ? Array.from(new Set(dealer.inventory.flatMap((item) => [...(item.imageUrls ?? []), item.imageUrl].filter((image): image is string => Boolean(image)))))
     : [];
   const allImages = autotraderImages.length > 0
     ? autotraderImages
     : dealer.inventorySourceName === 'Autotrader'
       ? []
-      : vehicleImages.length > 0
+      : listingPhotosOnly
+        ? []
+        : vehicleImages.length > 0
         ? vehicleImages
         : vehicleImage
           ? [vehicleImage]
@@ -195,7 +199,12 @@ const DealerMarker = ({
             )}
             {allImages.length > 0 && hasImageError && (
               <div className="dealer-info-window__image-missing" role="img" aria-label="Vehicle photo unavailable">
-                Vehicle photo unavailable
+                {listingPhotosOnly ? 'Listing photo unavailable' : 'Vehicle photo unavailable'}
+              </div>
+            )}
+            {listingPhotosOnly && allImages.length === 0 && (
+              <div className="dealer-info-window__image-missing" role="img" aria-label="Listing photo unavailable">
+                Listing photo unavailable
               </div>
             )}
             
