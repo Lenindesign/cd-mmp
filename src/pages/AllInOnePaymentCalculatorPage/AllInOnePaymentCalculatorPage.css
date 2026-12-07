@@ -2269,19 +2269,10 @@ label.aio-payment__light-loan-step__label {
   align-items: flex-start;
   gap: var(--spacing-2);
   margin: var(--spacing-3) 0 0;
-  padding: var(--spacing-3);
-  border: 1px solid color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
-  border-radius: var(--border-radius-md);
-  background: color-mix(in srgb, var(--color-warning-light) 80%, var(--color-white) 20%);
-  color: var(--color-dark);
-  font-family: var(--font-body);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
 }
 
 .aio-payment__light-loan-warning svg {
   flex: 0 0 auto;
-  color: var(--color-warning-dark);
 }
 
 .aio-payment__light-loan-mode-note {
@@ -4288,43 +4279,25 @@ label.aio-payment__light-loan-step__label {
 
 .aio-payment__light-trade-value-alert {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--spacing-3);
-  padding: var(--spacing-4);
-  border: 1px solid color-mix(in srgb, var(--color-error) 32%, var(--color-gray-200));
-  border-radius: var(--border-radius-lg);
-  background: var(--color-error-50);
-  color: var(--color-dark);
 }
 
 .aio-payment__light-trade-value-alert-icon {
-  display: grid;
-  width: var(--spacing-12);
-  height: var(--spacing-12);
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--color-error) 28%, var(--color-white));
-  border-radius: var(--border-radius-full);
-  background: var(--color-white);
-  color: var(--color-error-dark);
+  display: flex;
+  flex: 0 0 auto;
+  color: var(--color-warning-dark);
 }
 
 .aio-payment__light-trade-value-alert-copy {
-  display: grid;
-  gap: var(--spacing-1);
   min-width: 0;
-  font-family: var(--font-body);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
 }
 
 .aio-payment__light-trade-value-alert-label {
-  color: var(--color-gray-700);
-  font-size: var(--font-size-xs);
+  display: block;
+  margin-bottom: var(--spacing-1);
+  color: var(--color-dark);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .aio-payment__light-trade-value-alert-copy strong {
@@ -4333,11 +4306,12 @@ label.aio-payment__light-loan-step__label {
 }
 
 .aio-payment__light-trade-value-alert-copy p {
-  margin: 0;
-  color: var(--color-gray-700);
+  margin: var(--spacing-1) 0 0;
 }
 
 .aio-payment__light-trade-value-alert-action {
+  flex: 0 0 auto;
+  margin-left: auto;
   min-height: var(--spacing-10);
   padding: 0 var(--spacing-3);
   border: 1px solid var(--color-blue-cobalt);
@@ -9769,13 +9743,15 @@ label.aio-payment__light-loan-step__label {
   }
 
   .aio-payment--light-steps .aio-payment__light-trade-value-alert {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: var(--spacing-3);
+    flex-wrap: wrap;
+  }
+
+  .aio-payment--light-steps .aio-payment__light-trade-value-alert-copy {
+    flex: 1 1 calc(100% - 32px);
   }
 
   .aio-payment--light-steps .aio-payment__light-trade-value-alert-action {
-    grid-column: 2;
-    justify-self: start;
+    margin-left: calc(20px + var(--spacing-2));
   }
 
   .aio-payment--light-steps .aio-payment__light-result-stack.payment-calc__aside {
@@ -9933,11 +9909,11 @@ label.aio-payment__light-loan-step__label {
     text-align: center;
   }
 
-  .aio-payment--light-steps .aio-payment__light-sticky-budget-alert--over {
+  .aio-payment--light-steps .aio-payment__light-sticky-budget-alert--over:not(.aio-payment__light-trade-value-summary-alert) {
     background: var(--color-error-50);
   }
 
-  .aio-payment--light-steps .aio-payment__light-sticky-budget-alert--over .aio-payment__light-sticky-budget-alert-icon {
+  .aio-payment--light-steps .aio-payment__light-sticky-budget-alert--over:not(.aio-payment__light-trade-value-summary-alert) .aio-payment__light-sticky-budget-alert-icon {
     flex: 0 0 auto;
     color: var(--color-error-dark);
   }
@@ -11030,40 +11006,62 @@ label.aio-payment__light-loan-step__label {
   font-size: var(--font-size-sm);
 }
 
-.aio-payment--light-steps .aio-payment__qa-apr-guidance,
+.aio-payment--light-steps .aio-payment__light-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
+  border-radius: var(--border-radius-md);
+  background: color-mix(in srgb, var(--color-warning) 8%, var(--color-white));
+  color: var(--color-gray-800);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.aio-payment--light-steps .aio-payment__light-sticky-budget-alert.aio-payment__light-alert {
+  align-items: flex-start;
+  justify-content: flex-start;
+  margin-top: 0;
+  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
+  background: color-mix(in srgb, var(--color-warning) 8%, var(--color-white));
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.45;
+  text-align: left;
+}
+
+.aio-payment--light-steps .aio-payment__light-alert > svg,
+.aio-payment--light-steps .aio-payment__light-alert .aio-payment__light-trade-value-alert-icon > svg {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  color: var(--color-warning-dark);
+}
+
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target,
 .aio-payment--light-steps-feedback .aio-payment__qa-amortization-guidance {
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-3);
-  margin-top: var(--spacing-3);
-  padding: var(--spacing-3) var(--spacing-4);
-  border: 1px solid var(--color-gray-200);
-  border-radius: var(--border-radius-md);
-  background: var(--color-gray-50);
-  color: var(--color-gray-800);
-  line-height: 1.45;
 }
 
-.aio-payment--light-steps .aio-payment__qa-apr-guidance > svg,
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target > svg {
   flex: 0 0 auto;
   margin-top: 0.15rem;
 }
 
 .aio-payment--light-steps .aio-payment__qa-apr-guidance--elevated {
-  background: #fff9e9;
-  border-color: #ead8a8;
+  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
 }
 
 .aio-payment--light-steps .aio-payment__qa-apr-guidance--high {
-  background: #fff3e8;
-  border-color: #e8c7a6;
+  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
 }
 
 .aio-payment--light-steps .aio-payment__qa-apr-guidance--very-high {
-  background: #fff0ef;
-  border-color: #e7bfbc;
+  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
 }
 
 .aio-payment--light-steps .aio-payment__qa-apr-guidance p,

@@ -45,7 +45,7 @@ const DesignSystem = () => {
     ],
     semantic: [
       { name: 'Success', var: '--color-success', hex: '#2e7d32', usage: 'Success states' },
-      { name: 'Warning', var: '--color-warning', hex: '#ed6c02', usage: 'Warning states' },
+      { name: 'Warning', var: '--color-warning', hex: '#f59e0b', usage: 'Warning states' },
       { name: 'Info', var: '--color-info', hex: '#0288d1', usage: 'Informational' },
     ],
   };

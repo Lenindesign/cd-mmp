@@ -1470,7 +1470,7 @@ function LightLoanTermsStepPanel({
               <span>20%</span>
             </div>
             {customApr >= 10 ? (
-              <div className={`aio-payment__qa-apr-guidance aio-payment__qa-apr-guidance--${aprConcernLevel}`} role="status" aria-live="polite">
+              <div className={`aio-payment__light-alert aio-payment__qa-apr-guidance aio-payment__qa-apr-guidance--${aprConcernLevel}`} role="status" aria-live="polite">
                 <AlertTriangle size={17} strokeWidth={2.25} aria-hidden="true" />
                 <div>
                   <strong>{customApr >= 20 ? 'Very high borrowing cost' : customApr >= 15 ? 'High borrowing cost' : 'Rate to review'}</strong>
@@ -1525,7 +1525,7 @@ function LightLoanTermsStepPanel({
           ))}
         </div>
         {loanTermWarning ? (
-          <p className="aio-payment__light-loan-warning" role="status">
+          <p className="aio-payment__light-alert aio-payment__light-loan-warning" role="status">
             <AlertTriangle size={18} strokeWidth={2.25} aria-hidden="true" />
             <span>{loanTermWarning}</span>
           </p>
@@ -3317,7 +3317,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
 
     if (showTradeInValueValidation) {
       return (
-        <p className="aio-payment__light-sticky-budget-alert aio-payment__light-sticky-budget-alert--over aio-payment__light-trade-value-summary-alert" role="alert" aria-live="polite">
+        <p className="aio-payment__light-alert aio-payment__light-sticky-budget-alert aio-payment__light-sticky-budget-alert--over aio-payment__light-trade-value-summary-alert" role="alert" aria-live="polite">
           <AlertTriangle className="aio-payment__light-sticky-budget-alert-icon" size={14} strokeWidth={2.25} aria-hidden="true" />
           <span>Trade-in value must be below estimated total paid</span>
         </p>
@@ -5964,7 +5964,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                         {showTradeInValueValidation ? (
                           <aside
                             id="aio-payment-light-trade-value-validation"
-                            className="aio-payment__light-trade-value-alert"
+                            className="aio-payment__light-alert aio-payment__light-trade-value-alert"
                             role="alert"
                             aria-live="assertive"
                           >
