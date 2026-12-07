@@ -1258,11 +1258,11 @@ const LIGHT_APR_GUIDANCE_TIERS = [
 
 const getLightLoanTermWarning = (loanTerm: number) => {
   if (loanTerm >= 84) {
-    return '84-month loans can lower the monthly payment, but they usually keep you in debt longer and raise the chance of owing more than the vehicle is worth.';
+    return '84-month loans can lower the monthly payment, but they usually keep you in debt longer and raise the chance of owing more than the vehicle is worth. For used cars, longer terms may also be unavailable for older or higher-mileage vehicles.';
   }
 
   if (loanTerm >= 72) {
-    return 'Longer loans lower the monthly payment, but they can increase total interest and negative-equity risk.';
+    return 'Longer loans lower the monthly payment, but they can increase total interest and negative-equity risk. With a used car, consider its age and mileage too—some lenders may limit loan terms for older vehicles.';
   }
 
   return null;
@@ -1271,7 +1271,6 @@ const getLightLoanTermWarning = (loanTerm: number) => {
 interface LightLoanTermsStepPanelProps {
   downPayment: number;
   onDownPaymentChange: (next: number) => void;
-  principal: number;
   activeApr: number;
   customApr: number;
   onCustomAprChange: (next: number) => void;
@@ -1280,13 +1279,11 @@ interface LightLoanTermsStepPanelProps {
   onLoanTermChange: (next: number) => void;
   termChipOptions: number[];
   usesMonthlyBudgetMode: boolean;
-  qaGuidance?: boolean;
 }
 
 function LightLoanTermsStepPanel({
   downPayment,
   onDownPaymentChange,
-  principal,
   activeApr,
   customApr,
   onCustomAprChange,
@@ -1295,7 +1292,6 @@ function LightLoanTermsStepPanel({
   onLoanTermChange,
   termChipOptions,
   usesMonthlyBudgetMode,
-  qaGuidance = false,
 }: LightLoanTermsStepPanelProps) {
   const downId = useId();
   const aprId = useId();
@@ -1311,10 +1307,6 @@ function LightLoanTermsStepPanel({
   const [aprInputDraft, setAprInputDraft] = useState<string | null>(null);
   const aprInputValue = aprInputDraft ?? customAprDisplayValue;
   const loanTermWarning = getLightLoanTermWarning(loanTerm);
-  const customAprInterest = Math.max(0, monthlyPayment(principal, customApr, loanTerm) * loanTerm - principal);
-  const onePointLowerApr = Math.max(0, customApr - 1);
-  const onePointLowerInterest = Math.max(0, monthlyPayment(principal, onePointLowerApr, loanTerm) * loanTerm - principal);
-  const onePointAprSavings = Math.max(0, customAprInterest - onePointLowerInterest);
   const aprConcernLevel = customApr >= 20 ? 'very-high' : customApr >= 15 ? 'high' : 'elevated';
 
   const handleDownPaymentInputChange = (value: string) => {
@@ -1477,15 +1469,13 @@ function LightLoanTermsStepPanel({
               <span>0%</span>
               <span>20%</span>
             </div>
-            {qaGuidance && customApr >= 10 ? (
-              <div className={`aio-payment__qa-apr-guidance aio-payment__qa-apr-guidance--${aprConcernLevel}`}>
+            {customApr >= 10 ? (
+              <div className={`aio-payment__qa-apr-guidance aio-payment__qa-apr-guidance--${aprConcernLevel}`} role="status" aria-live="polite">
                 <AlertTriangle size={17} strokeWidth={2.25} aria-hidden="true" />
                 <div>
                   <strong>{customApr >= 20 ? 'Very high borrowing cost' : customApr >= 15 ? 'High borrowing cost' : 'Rate to review'}</strong>
                   <p>
-                    At {formatAprPercent(customApr)} APR, estimated interest is about {currency(customAprInterest)} over {loanTerm} months.
-                    {onePointAprSavings > 0 ? ` A rate 1 point lower could save about ${currency(onePointAprSavings)} in interest.` : ''}
-                    {' '}Compare offers from more than one lender.
+                    A 10%+ APR can make a vehicle much more expensive over time. Before committing, compare lenders and consider whether a lower rate or shorter term could reduce your total cost.
                   </p>
                 </div>
               </div>
@@ -5187,7 +5177,6 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                   <LightLoanTermsStepPanel
                     downPayment={downPayment}
                     onDownPaymentChange={handleLightDownPaymentChange}
-                    principal={totalLoanAmount}
                     activeApr={activeApr}
                     customApr={customApr}
                     onCustomAprChange={handleLightCustomAprChange}
@@ -5196,7 +5185,6 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                     onLoanTermChange={setLoanTerm}
                     termChipOptions={lightLoanTermChips}
                     usesMonthlyBudgetMode={startMode === 'monthly'}
-                    qaGuidance={isLightStepsFeedbackVariant}
                   />
                 )}
                 {!isLightStepsVariant && (

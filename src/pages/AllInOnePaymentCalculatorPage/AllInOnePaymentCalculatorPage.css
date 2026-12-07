@@ -11030,7 +11030,7 @@ label.aio-payment__light-loan-step__label {
   font-size: var(--font-size-sm);
 }
 
-.aio-payment--light-steps-feedback .aio-payment__qa-apr-guidance,
+.aio-payment--light-steps .aio-payment__qa-apr-guidance,
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target,
 .aio-payment--light-steps-feedback .aio-payment__qa-amortization-guidance {
   display: flex;
@@ -11045,28 +11045,28 @@ label.aio-payment__light-loan-step__label {
   line-height: 1.45;
 }
 
-.aio-payment--light-steps-feedback .aio-payment__qa-apr-guidance > svg,
+.aio-payment--light-steps .aio-payment__qa-apr-guidance > svg,
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target > svg {
   flex: 0 0 auto;
   margin-top: 0.15rem;
 }
 
-.aio-payment--light-steps-feedback .aio-payment__qa-apr-guidance--elevated {
+.aio-payment--light-steps .aio-payment__qa-apr-guidance--elevated {
   background: #fff9e9;
   border-color: #ead8a8;
 }
 
-.aio-payment--light-steps-feedback .aio-payment__qa-apr-guidance--high {
+.aio-payment--light-steps .aio-payment__qa-apr-guidance--high {
   background: #fff3e8;
   border-color: #e8c7a6;
 }
 
-.aio-payment--light-steps-feedback .aio-payment__qa-apr-guidance--very-high {
+.aio-payment--light-steps .aio-payment__qa-apr-guidance--very-high {
   background: #fff0ef;
   border-color: #e7bfbc;
 }
 
-.aio-payment--light-steps-feedback .aio-payment__qa-apr-guidance p,
+.aio-payment--light-steps .aio-payment__qa-apr-guidance p,
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target p,
 .aio-payment--light-steps-feedback .aio-payment__qa-amortization-guidance p {
   margin: 0.25rem 0 0;
