@@ -1,0 +1,729 @@
+.autotrader-test-page {
+  min-height: 100vh;
+  padding-bottom: 64px;
+  background: #f3f6f8;
+  color: #14191f;
+}
+
+.autotrader-test-page__banner {
+  background: #102d43;
+  color: #fff;
+}
+
+.autotrader-test-page__banner-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.autotrader-test-page__tag {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #1d6590;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.autotrader-test {
+  width: min(1240px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.autotrader-test__header {
+  padding: 38px 0 28px;
+}
+
+.autotrader-test__eyebrow {
+  margin: 0 0 8px;
+  color: #1e6590;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.autotrader-test__header h1 {
+  margin: 0;
+  font-family: var(--font-heading, Arial, sans-serif);
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.08;
+}
+
+.autotrader-test__header > p:last-child {
+  max-width: 760px;
+  margin: 12px 0 0;
+  color: #5b6269;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.autotrader-test__panel {
+  margin: 0 0 20px;
+  padding: 24px;
+  border: 1px solid #d7dfe5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgb(16 45 67 / 5%);
+}
+
+.autotrader-test__panel-heading,
+.autotrader-test__results-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.autotrader-test__panel-heading h2,
+.autotrader-test__error h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.autotrader-test__panel-heading p {
+  margin: 6px 0 0;
+  color: #626a71;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.autotrader-test__secure-note {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid #c9e6d8;
+  border-radius: 100px;
+  background: #eff8f3;
+  color: #167750;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.autotrader-test__form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.autotrader-test__form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #343b41;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.autotrader-test__form input:not([type='checkbox']),
+.autotrader-test__form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #c8d1d8;
+  border-radius: 6px;
+  background: #fff;
+  color: #171c20;
+  font: inherit;
+  font-size: 14px;
+}
+
+.autotrader-test__form input:focus-visible,
+.autotrader-test__form select:focus-visible,
+.autotrader-test__listing-types input:focus-visible {
+  outline: 2px solid #1e6590;
+  outline-offset: 2px;
+}
+
+.autotrader-test__listing-types {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid #d7dfe5;
+  border-radius: 6px;
+}
+
+.autotrader-test__listing-types legend {
+  padding: 0 5px;
+  color: #343b41;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.autotrader-test__listing-types label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #454c52;
+  font-size: 13px;
+}
+
+.autotrader-test__listing-types input {
+  width: 16px;
+  height: 16px;
+  accent-color: #1e6590;
+}
+
+.autotrader-test__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #1c628d;
+  border-radius: 6px;
+  background: #1e6590;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.autotrader-test__submit:hover:not(:disabled) {
+  background: #174d70;
+}
+
+.autotrader-test__submit:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.autotrader-test__spinner {
+  animation: autotrader-test-spin 0.9s linear infinite;
+}
+
+@keyframes autotrader-test-spin {
+  to { transform: rotate(360deg); }
+}
+
+.autotrader-test__flow-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.autotrader-test__flow-grid article {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #dce3e8;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.autotrader-test__flow-number {
+  display: inline-block;
+  margin-bottom: 11px;
+  color: #1e6590;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.autotrader-test__flow-grid h3,
+.autotrader-test__request-grid h3 {
+  margin: 0 0 9px;
+  font-size: 14px;
+}
+
+.autotrader-test__flow-grid > article > code,
+.autotrader-test__request-grid code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 9px;
+  border-radius: 4px;
+  background: #eaf0f4;
+  color: #20394b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.autotrader-test__flow-grid p {
+  margin: 10px 0 0;
+  color: #5d666d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.autotrader-test__flow-grid p code,
+.autotrader-test__privacy-note code {
+  color: #23475f;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.95em;
+}
+
+.autotrader-test__privacy-note {
+  margin: 17px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid #e2e7eb;
+  color: #626a71;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.autotrader-test__status,
+.autotrader-test__idle,
+.autotrader-test__empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 20px;
+  padding: 20px;
+  border: 1px solid #d7dfe5;
+  border-radius: 10px;
+  background: #fff;
+  color: #4d565d;
+}
+
+.autotrader-test__idle {
+  color: #53636d;
+}
+
+.autotrader-test__idle > svg {
+  flex: 0 0 auto;
+  color: #1e6590;
+}
+
+.autotrader-test__idle div {
+  display: grid;
+  gap: 4px;
+}
+
+.autotrader-test__idle strong {
+  color: #20272d;
+  font-size: 14px;
+}
+
+.autotrader-test__idle span {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.autotrader-test__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin: 0 0 22px;
+  padding: 18px;
+  border: 1px solid #e4baba;
+  border-radius: 9px;
+  background: #fff4f3;
+  color: #6a2724;
+}
+
+.autotrader-test__error > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.autotrader-test__error > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.autotrader-test__error h2 {
+  color: #4e1e1c;
+  font-size: 16px;
+}
+
+.autotrader-test__error p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.autotrader-test__http-status {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #f6dedc;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.autotrader-test__results {
+  padding: 24px;
+  border: 1px solid #d7dfe5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgb(16 45 67 / 5%);
+}
+
+.autotrader-test__results-heading {
+  align-items: center;
+}
+
+.autotrader-test__results-heading .autotrader-test__eyebrow {
+  margin-bottom: 6px;
+}
+
+.autotrader-test__results-heading h2 {
+  margin: 0;
+  font-size: 25px;
+}
+
+.autotrader-test__results-heading > div > p:last-child {
+  margin: 5px 0 0;
+  color: #687178;
+  font-size: 13px;
+}
+
+.autotrader-test__source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid #e7c98e;
+  border-radius: 100px;
+  background: #fff9eb;
+  color: #7b5711;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.autotrader-test__source-badge--live {
+  border-color: #b9dfc8;
+  background: #eff8f3;
+  color: #13734b;
+}
+
+.autotrader-test__stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 20px 0;
+  border: 1px solid #dce3e8;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.autotrader-test__stats > div {
+  display: grid;
+  gap: 6px;
+  padding: 13px 15px;
+  border-right: 1px solid #dce3e8;
+}
+
+.autotrader-test__stats > div:last-child {
+  border-right: 0;
+}
+
+.autotrader-test__stats span {
+  color: #656e75;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.autotrader-test__stats strong {
+  color: #17212a;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.autotrader-test__fallback-note {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #e7c98e;
+  border-radius: 7px;
+  background: #fff9eb;
+  color: #6f5116;
+  font-size: 13px;
+}
+
+.autotrader-test__request-details,
+.autotrader-test__json-details {
+  margin: 0 0 20px;
+  border: 1px solid #dce3e8;
+  border-radius: 7px;
+}
+
+.autotrader-test__request-details > summary,
+.autotrader-test__json-details > summary {
+  padding: 12px 14px;
+  color: #244b66;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.autotrader-test__request-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+
+.autotrader-test__json-details {
+  margin: 0 14px 14px;
+}
+
+.autotrader-test__json-details pre {
+  max-height: 460px;
+  overflow: auto;
+  margin: 0;
+  padding: 14px;
+  border-top: 1px solid #dce3e8;
+  background: #101c26;
+  color: #e4edf4;
+  font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre;
+}
+
+.autotrader-test__listing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.autotrader-test__listing-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d9e0e5;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.autotrader-test__photo-wrap,
+.autotrader-test__photo-missing {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  place-items: center;
+  overflow: hidden;
+  background: #edf1f3;
+}
+
+.autotrader-test__photo-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.autotrader-test__photo-loaded {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: rgb(28 37 44 / 82%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.autotrader-test__photo-loaded--ready {
+  background: rgb(22 119 80 / 92%);
+}
+
+.autotrader-test__photo-missing {
+  padding: 12px;
+  color: #657078;
+  font-size: 13px;
+  text-align: center;
+}
+
+.autotrader-test__listing-content {
+  padding: 14px;
+}
+
+.autotrader-test__listing-eyebrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #687178;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.autotrader-test__listing-card h3 {
+  margin: 7px 0 0;
+  color: #18222a;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.autotrader-test__listing-price {
+  margin: 10px 0 0;
+  color: #1e6590;
+  font-size: 21px;
+  font-weight: 850;
+}
+
+.autotrader-test__dealer-name {
+  margin: 10px 0 0;
+  color: #242c32;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.autotrader-test__listing-meta {
+  margin: 4px 0 0;
+  color: #687178;
+  font-size: 12px;
+}
+
+.autotrader-test__photo-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: #58646c;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.autotrader-test__photo-count svg {
+  color: #1e6590;
+}
+
+.autotrader-test__additional-photos {
+  margin-top: 10px;
+  border-top: 1px solid #e6ebee;
+}
+
+.autotrader-test__additional-photos summary {
+  padding: 10px 0 2px;
+  color: #1e6590;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.autotrader-test__additional-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding-top: 10px;
+}
+
+.autotrader-test__additional-grid .autotrader-test__photo-wrap,
+.autotrader-test__additional-grid .autotrader-test__photo-missing {
+  aspect-ratio: 4 / 3;
+}
+
+.autotrader-test__additional-grid .autotrader-test__photo-loaded {
+  display: none;
+}
+
+.autotrader-test__listing-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  color: #1e6590;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.autotrader-test__listing-link:hover {
+  text-decoration: underline;
+}
+
+.autotrader-test__limit-note {
+  margin: 16px 0 0;
+  color: #69737a;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .autotrader-test__flow-grid,
+  .autotrader-test__listing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .autotrader-test__stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .autotrader-test__stats > div:nth-child(3) {
+    border-right: 0;
+  }
+
+  .autotrader-test__stats > div:nth-child(n + 4) {
+    border-top: 1px solid #dce3e8;
+  }
+}
+
+@media (max-width: 640px) {
+  .autotrader-test {
+    width: min(100% - 28px, 520px);
+  }
+
+  .autotrader-test-page__banner-inner {
+    padding: 10px 14px;
+  }
+
+  .autotrader-test__header {
+    padding: 28px 0 20px;
+  }
+
+  .autotrader-test__panel,
+  .autotrader-test__results {
+    padding: 17px;
+  }
+
+  .autotrader-test__panel-heading,
+  .autotrader-test__results-heading {
+    flex-direction: column;
+  }
+
+  .autotrader-test__form,
+  .autotrader-test__flow-grid,
+  .autotrader-test__listing-grid,
+  .autotrader-test__request-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .autotrader-test__listing-types {
+    flex-wrap: wrap;
+  }
+
+  .autotrader-test__submit {
+    width: 100%;
+  }
+
+  .autotrader-test__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .autotrader-test__stats > div,
+  .autotrader-test__stats > div:nth-child(3) {
+    border-top: 1px solid #dce3e8;
+    border-right: 1px solid #dce3e8;
+  }
+
+  .autotrader-test__stats > div:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .autotrader-test__stats > div:nth-child(even) {
+    border-right: 0;
+  }
+
+  .autotrader-test__stats > div:last-child {
+    border-right: 0;
+  }
+
+  .autotrader-test__http-status {
+    margin-left: 34px;
+  }
+}

@@ -2633,6 +2633,9 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
   const showTradeCreditAppliedBreakdown = tradeEquityApplied > 0 && hasRemainingTradeEquity;
   const isLoanCoveredByTradeEquity = totalLoanAmount <= 0 && tradeEquityApplied > 0;
   const showNoLoanPaymentState = isLoanCoveredByTradeEquity && monthlyInsuranceAmount <= 0;
+  const isTradeEquityEqualToVehicleTarget = showNoLoanPaymentState
+    && !hasRemainingTradeEquity
+    && Math.round(tradeEquity) === Math.round(workingPrice);
   const showTotalIncludingTradeCredit = tradeEquityApplied > 0;
   const cashLoanPaymentsLabel = monthlyInsuranceAmount > 0 ? 'Cash + Loan + Insurance' : 'Cash + Loan Payments';
   const estimatedTotalLabel = showTotalIncludingTradeCredit
@@ -2696,9 +2699,11 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
   ] as Array<LightReviewFormulaPart | null>).filter((part): part is LightReviewFormulaPart => Boolean(part));
   const monthlyLoanPaymentDisplay = isLoanCoveredByTradeEquity ? `${currency(0)}/mo` : `${currency(estimatedMonthly)}/mo`;
   const currentMonthlyCostDisplay = showNoLoanPaymentState ? `${currency(0)}/mo` : `${currency(estimatedMonthlyWithInsurance)}/mo`;
-  const lightEstimateSummaryCopy = isLoanCoveredByTradeEquity
-    ? `${currency(tradeEquityApplied)} in net trade equity covers the amount financed${hasRemainingTradeEquity ? `, with ${currency(remainingTradeEquity)} remaining outside this loan estimate` : ''}.`
-    : `Based on a ${currency(workingPrice)} ${workingPriceDescriptor}, ${loanTerm} months, and ${formatAprPercent(activeApr)} APR.`;
+  const lightEstimateSummaryCopy = isTradeEquityEqualToVehicleTarget
+    ? `Your ${currency(tradeEquity)} in net trade equity covers your estimated vehicle cost, resulting in a $0 monthly payment. Taxes and fees may still apply.`
+    : isLoanCoveredByTradeEquity
+      ? `${currency(tradeEquityApplied)} in net trade equity covers the amount financed${hasRemainingTradeEquity ? `, with ${currency(remainingTradeEquity)} remaining outside this loan estimate` : ''}.`
+      : `Based on a ${currency(workingPrice)} ${workingPriceDescriptor}, ${loanTerm} months, and ${formatAprPercent(activeApr)} APR.`;
   const lightSavedEstimateId = `auto-loan-${[
     selectedVehicle.slug,
     selectedYear,
@@ -3326,7 +3331,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
 
     if (isLoanCoveredByTradeEquity) {
       return (
-        <p className="aio-payment__light-sticky-budget-alert aio-payment__light-trade-coverage-alert" role="status" aria-live="polite">
+        <p className="aio-payment__light-alert aio-payment__light-sticky-budget-alert aio-payment__light-trade-coverage-alert" role="status" aria-live="polite">
           <Check className="aio-payment__light-sticky-budget-alert-icon" size={14} strokeWidth={3} aria-hidden="true" />
           <span>Trade-in credit covers the amount financed</span>
         </p>
@@ -3338,7 +3343,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
     }
 
     return (
-      <p className={`aio-payment__light-sticky-budget-alert aio-payment__light-sticky-budget-alert--${summaryBudgetFitStatus}`} role="status" aria-live="polite">
+      <p className={`aio-payment__light-alert aio-payment__light-sticky-budget-alert aio-payment__light-sticky-budget-alert--${summaryBudgetFitStatus}`} role="status" aria-live="polite">
         {summaryBudgetFitStatus === 'over' ? (
           <AlertTriangle className="aio-payment__light-sticky-budget-alert-icon" size={14} strokeWidth={2.25} aria-hidden="true" />
         ) : (
@@ -5919,7 +5924,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                   <div className="aio-payment__light-trade-step">
                     <div className="aio-payment__light-trade-step__grid">
                       <div className="aio-payment__light-trade-step__row aio-payment__light-trade-step__row--2">
-                        <div className="aio-payment__light-field-with-action aio-payment__light-trade-step__field-with-action">
+                        <div className="aio-payment__light-trade-step__field-with-action">
                           <TextField
                             label="Trade-in value"
                             labelHelp={renderLightGuidanceTooltip({
@@ -5940,9 +5945,6 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                             onFocus={selectCalculatorInputValueOnFocus}
                             onChange={(event) => setTradeInValue(currencyInput(event.target.value))}
                           />
-                          <button type="button" className="aio-payment__light-inline-action" onClick={() => setShowTradeTool(true)}>
-                            Want a trade-in estimate?
-                          </button>
                         </div>
                         <TextField
                           label="Amount owed on trade"
@@ -5962,6 +5964,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                           wrapperClassName="aio-payment__light-trade-step__field-with-action"
                         />
                         {showTradeInValueValidation ? (
+                          <>
                           <aside
                             id="aio-payment-light-trade-value-validation"
                             className="aio-payment__light-alert aio-payment__light-trade-value-alert"
@@ -5978,6 +5981,7 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                               </strong>
                               <p>Check the trade-in estimate and amount owed. Enter a lower value to continue with a loan estimate.</p>
                             </div>
+                            <div className="aio-payment__light-trade-value-alert-action-row">
                             <button
                               type="button"
                               className="aio-payment__light-trade-value-alert-action"
@@ -5985,7 +5989,9 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                             >
                               Review trade-in value
                             </button>
+                          </div>
                           </aside>
+                          </>
                         ) : null}
                         {showLightTradeEstimateCard ? (
                           <aside
@@ -6019,10 +6025,12 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                       </div>
 
                       {tradeEquity > 0 && !showTradeInValueValidation ? (
-                        <p className={`aio-payment__light-trade-step__equity-note${isLightStepsFeedbackVariant ? ' aio-payment__light-trade-step__equity-note--feedback' : ''}`} role="status">
+                        <p className={`aio-payment__light-alert aio-payment__light-trade-step__equity-note${isLightStepsFeedbackVariant ? ' aio-payment__light-trade-step__equity-note--feedback' : ''}`} role="status">
                           <Check size={18} strokeWidth={2.25} aria-hidden="true" />
                           <span>
-                            {isLightStepsFeedbackVariant && hasRemainingTradeEquity ? (
+                            {isTradeEquityEqualToVehicleTarget ? (
+                              <>Your {currency(tradeEquity)} in net trade equity covers your estimated vehicle cost, resulting in a $0 monthly payment. Taxes and fees may still apply.</>
+                            ) : isLightStepsFeedbackVariant && hasRemainingTradeEquity ? (
                               <><strong>{currency(tradeEquityApplied)} of your net trade equity is applied to this estimate.</strong>{' '}{currency(remainingTradeEquity)} remains outside the estimate because it exceeds the amount needed to cover the purchase.</>
                             ) : isLoanCoveredByTradeEquity ? (
                               <><strong>{currency(tradeEquityApplied)} in net trade equity covers the amount financed.</strong>{hasRemainingTradeEquity ? ` ${currency(remainingTradeEquity)} remains outside this estimate.` : ' The estimate shows a $0 monthly loan payment.'}</>
@@ -6033,8 +6041,12 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                         </p>
                       ) : null}
 
+                      <button type="button" className="aio-payment__light-inline-action" onClick={() => setShowTradeTool(true)}>
+                        Want a trade-in estimate?
+                      </button>
+
                       {negativeTradeBalance > 0 ? (
-                        <p className="aio-payment__light-trade-step__negative-equity" role="status">
+                        <p className="aio-payment__light-alert aio-payment__light-trade-step__negative-equity" role="status">
                           <AlertTriangle size={18} strokeWidth={2.25} aria-hidden="true" />
                           <span>
                             <strong>You may still owe {currency(negativeTradeBalance)} after trade-in.</strong>{' '}

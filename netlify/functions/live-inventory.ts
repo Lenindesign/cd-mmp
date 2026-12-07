@@ -28,9 +28,18 @@ export const handler: Handler = async (event) => {
   }
 
   try {
-    const make = event.queryStringParameters?.make || '';
-    const model = event.queryStringParameters?.model || '';
-    const year = Number(event.queryStringParameters?.year || '');
+    const query = new URLSearchParams(event.rawQuery || '');
+    const make = query.get('make') || event.queryStringParameters?.make || '';
+    const model = query.get('model') || event.queryStringParameters?.model || '';
+    const year = Number(query.get('year') || event.queryStringParameters?.year || '');
+    const radiusParameter = query.get('radius') ?? event.queryStringParameters?.radius;
+    const radius = radiusParameter !== null && radiusParameter !== undefined && radiusParameter !== ''
+      ? Number(radiusParameter)
+      : undefined;
+    const allowedListingTypes = new Set(['NEW', 'USED', 'CERTIFIED']);
+    const listingTypes = query.getAll('listingType')
+      .map(value => value.toUpperCase())
+      .filter((value): value is 'NEW' | 'USED' | 'CERTIFIED' => allowedListingTypes.has(value));
 
     if (!make || !model) {
       return {
@@ -47,8 +56,13 @@ export const handler: Handler = async (event) => {
       make,
       model,
       year: Number.isFinite(year) ? year : undefined,
-      zip: event.queryStringParameters?.zip,
-      radius: Number(event.queryStringParameters?.radius || '') || undefined,
+      zip: query.get('zip') || event.queryStringParameters?.zip,
+      radius: radius !== undefined && Number.isFinite(radius) ? radius : undefined,
+      startYear: Number(query.get('startYear')) || undefined,
+      endYear: Number(query.get('endYear')) || undefined,
+      listingTypes: listingTypes.length ? listingTypes : undefined,
+      numRecords: Number(query.get('numRecords')) || undefined,
+      firstRecord: query.has('firstRecord') ? Number(query.get('firstRecord')) : undefined,
     });
 
     return {

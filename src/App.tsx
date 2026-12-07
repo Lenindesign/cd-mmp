@@ -28,6 +28,7 @@ const LocalSignals2Page = lazy(() => import('./pages/LocalSignals2Page/LocalSign
 const EvIncentivesExperiencePage = lazy(() => import('./pages/EvIncentivesExperiencePage/EvIncentivesExperiencePage'));
 const EvIncentiveCardSamplesPage = lazy(() => import('./pages/EvIncentiveCardSamplesPage/EvIncentiveCardSamplesPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage/NotFoundPage'));
+const AutotraderInventoryTestPage = lazy(() => import('./pages/AutotraderInventoryTestPage/AutotraderInventoryTestPage'));
 
 // Onboarding pages - lazy loaded as a group (2-step flow)
 // Step 1: What describes you best (OnboardingStep2 component)
@@ -251,6 +252,7 @@ const internalRoutes = (
     <Route path="/local-signals-v2" element={<LocalSignals2Page />} />
     <Route path="/ev-incentives-experience" element={<EvIncentivesExperiencePage />} />
     <Route path="/cpo-integration" element={<CpoIntegrationPage />} />
+    <Route path="/autotrader-inventory-test" element={<AutotraderInventoryTestPage />} />
     <Route path={EV_INCENTIVE_SAMPLES_PATH} element={<EvIncentiveCardSamplesPage />} />
     <Route path="/admin/vehicle-ratings" element={<VehicleRatingEditor />} />
     <Route path="/admin/feedback" element={<FeedbackAdmin />} />

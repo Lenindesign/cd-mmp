@@ -100,6 +100,7 @@ const Footer = ({ onAccountPromptOpen }: FooterProps) => {
         { label: 'EV Incentives Experience Guide', path: '/ev-incentives-experience' },
         { label: 'CPO Integration Journey', path: '/cpo-integration' },
         { label: 'Used MMP Shopping CTAs', path: '/2025/Chevrolet/Trax' },
+        { label: 'Autotrader Inventory & Photos', path: '/autotrader-inventory-test' },
         { label: 'Market Snapshot (New Car)', path: '/2026/Chevrolet/Trax#market-intelligence-snapshot' },
         { label: 'Local Market Snapshot (Focused)', path: '/2026/Chevrolet/Trax?marketSnapshot=focused#market-intelligence-snapshot' },
         { label: 'Market Snapshot (Used Car)', path: '/2025/Chevrolet/Trax#market-intelligence-snapshot' },

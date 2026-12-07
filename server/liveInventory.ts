@@ -67,6 +67,11 @@ interface InventoryRequest {
   year?: number;
   zip?: string;
   radius?: number;
+  startYear?: number;
+  endYear?: number;
+  listingTypes?: Array<'NEW' | 'USED' | 'CERTIFIED'>;
+  numRecords?: number;
+  firstRecord?: number;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -175,16 +180,17 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     searchRadius: String(radius),
     makeCode,
     modelCode,
-    numRecords: '100',
-    firstRecord: '0',
+    numRecords: String(Math.min(100, Math.max(1, Math.round(request.numRecords ?? 100)))),
+    firstRecord: String(Math.max(0, Math.round(request.firstRecord ?? 0))),
     sortBy: 'distanceASC',
   });
   const selectedYear = request.year ?? new Date().getFullYear();
-  params.set('startYear', String(Math.max(1990, selectedYear - 2)));
-  params.set('endYear', String(selectedYear + 2));
-  params.append('listingType', 'NEW');
-  params.append('listingType', 'USED');
-  params.append('listingType', 'CERTIFIED');
+  params.set('startYear', String(request.startYear ?? Math.max(1990, selectedYear - 2)));
+  params.set('endYear', String(request.endYear ?? selectedYear + 2));
+  const listingTypes = request.listingTypes?.length
+    ? request.listingTypes
+    : ['NEW', 'USED', 'CERTIFIED'] as const;
+  listingTypes.forEach(listingType => params.append('listingType', listingType));
 
   const cookie = process.env.AUTOTRADER_COOKIE;
   const response = await fetch(`https://autotrader.com/rest/lsc/listing/car-and-driver?${params}`, {

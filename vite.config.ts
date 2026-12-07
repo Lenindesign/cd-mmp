@@ -23,12 +23,25 @@ export default defineConfig(({ mode }) => {
           try {
             const url = new URL(req.url, 'http://localhost');
             const year = Number(url.searchParams.get('year') || '');
+            const radiusParameter = url.searchParams.get('radius');
+            const radius = radiusParameter !== null && radiusParameter !== ''
+              ? Number(radiusParameter)
+              : undefined;
+            const allowedListingTypes = new Set(['NEW', 'USED', 'CERTIFIED']);
+            const listingTypes = url.searchParams.getAll('listingType')
+              .map(value => value.toUpperCase())
+              .filter((value): value is 'NEW' | 'USED' | 'CERTIFIED' => allowedListingTypes.has(value));
             const inventory = await fetchLiveInventory({
               make: url.searchParams.get('make') || '',
               model: url.searchParams.get('model') || '',
               year: Number.isFinite(year) ? year : undefined,
               zip: url.searchParams.get('zip') || undefined,
-              radius: Number(url.searchParams.get('radius') || '') || undefined,
+              radius: radius !== undefined && Number.isFinite(radius) ? radius : undefined,
+              startYear: Number(url.searchParams.get('startYear')) || undefined,
+              endYear: Number(url.searchParams.get('endYear')) || undefined,
+              listingTypes: listingTypes.length ? listingTypes : undefined,
+              numRecords: Number(url.searchParams.get('numRecords')) || undefined,
+              firstRecord: url.searchParams.has('firstRecord') ? Number(url.searchParams.get('firstRecord')) : undefined,
             });
 
             res.statusCode = 200;
