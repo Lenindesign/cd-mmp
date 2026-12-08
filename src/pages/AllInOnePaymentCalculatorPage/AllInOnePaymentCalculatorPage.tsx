@@ -5964,7 +5964,6 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                           wrapperClassName="aio-payment__light-trade-step__field-with-action"
                         />
                         {showTradeInValueValidation ? (
-                          <>
                           <aside
                             id="aio-payment-light-trade-value-validation"
                             className="aio-payment__light-alert aio-payment__light-trade-value-alert"
@@ -5975,23 +5974,12 @@ const AllInOnePaymentCalculatorPage = ({ variant = 'classic' }: AllInOnePaymentC
                               <AlertTriangle size={20} strokeWidth={2.25} />
                             </span>
                             <div className="aio-payment__light-trade-value-alert-copy">
-                              <span className="aio-payment__light-trade-value-alert-label">Trade-in value needs review</span>
                               <strong>
                                 Your {currency(tradeInValue)} trade-in value is {tradeInValueThresholdRelation} the estimated total paid of {currency(roundedEstimatedTotalValue)}.
                               </strong>
                               <p>Check the trade-in estimate and amount owed. Enter a lower value to continue with a loan estimate.</p>
                             </div>
-                            <div className="aio-payment__light-trade-value-alert-action-row">
-                            <button
-                              type="button"
-                              className="aio-payment__light-trade-value-alert-action"
-                              onClick={() => lightTradeInValueInputRef.current?.focus()}
-                            >
-                              Review trade-in value
-                            </button>
-                          </div>
                           </aside>
-                          </>
                         ) : null}
                         {showLightTradeEstimateCard ? (
                           <aside

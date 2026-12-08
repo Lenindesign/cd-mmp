@@ -4271,8 +4271,9 @@ label.aio-payment__light-loan-step__label {
 
 .aio-payment__light-trade-value-alert {
   grid-column: 1 / -1;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
 }
 
 .aio-payment__light-trade-value-alert-icon {
@@ -4285,14 +4286,6 @@ label.aio-payment__light-loan-step__label {
   min-width: 0;
 }
 
-.aio-payment__light-trade-value-alert-label {
-  display: block;
-  margin-bottom: var(--spacing-1);
-  color: var(--color-dark);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-}
-
 .aio-payment__light-trade-value-alert-copy strong {
   font-family: var(--font-body);
   font-weight: var(--font-weight-bold);
@@ -4300,43 +4293,6 @@ label.aio-payment__light-loan-step__label {
 
 .aio-payment__light-trade-value-alert-copy p {
   margin: var(--spacing-1) 0 0;
-}
-
-.aio-payment__light-trade-value-alert-action-row {
-  display: flex;
-  flex: 0 0 100%;
-  justify-content: flex-start;
-  margin-top: var(--spacing-2);
-}
-
-.aio-payment__light-trade-value-alert-action {
-  flex: 0 0 auto;
-  margin-left: auto;
-  min-height: var(--spacing-10);
-  padding: 0 var(--spacing-3);
-  border: 1px solid var(--color-blue-cobalt);
-  border-radius: var(--border-radius-sm);
-  background: var(--color-white);
-  color: var(--color-blue-cobalt);
-  font-family: var(--font-heading);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.aio-payment__light-trade-value-alert-action-row .aio-payment__light-trade-value-alert-action {
-  margin-left: 0;
-}
-
-.aio-payment__light-trade-value-alert-action:hover,
-.aio-payment__light-trade-value-alert-action:focus-visible {
-  background: var(--color-blue-50);
-}
-
-.aio-payment__light-trade-value-alert-action:focus-visible {
-  outline: 2px solid var(--color-blue-cobalt);
-  outline-offset: 2px;
 }
 
 .aio-payment__light-trade-value-input--invalid {
@@ -9742,10 +9698,6 @@ label.aio-payment__light-loan-step__label {
 
   .aio-payment--light-steps .aio-payment__light-trade-value-alert-copy {
     flex: 1 1 calc(100% - 32px);
-  }
-
-  .aio-payment--light-steps .aio-payment__light-trade-value-alert-action {
-    margin-left: 0;
   }
 
   .aio-payment--light-steps .aio-payment__light-result-stack.payment-calc__aside {
