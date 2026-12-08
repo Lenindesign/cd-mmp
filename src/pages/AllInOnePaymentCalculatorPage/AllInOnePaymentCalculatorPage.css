@@ -11038,6 +11038,10 @@ label.aio-payment__light-loan-step__label {
   margin: 0.25rem 0 0;
 }
 
+.aio-payment--light-steps .aio-payment__qa-apr-guidance div > p:first-child {
+  margin-top: 0;
+}
+
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target {
   align-items: center;
   flex-wrap: wrap;
