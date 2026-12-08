@@ -1307,7 +1307,6 @@ function LightLoanTermsStepPanel({
   const [aprInputDraft, setAprInputDraft] = useState<string | null>(null);
   const aprInputValue = aprInputDraft ?? customAprDisplayValue;
   const loanTermWarning = getLightLoanTermWarning(loanTerm);
-  const aprConcernLevel = customApr >= 20 ? 'very-high' : customApr >= 15 ? 'high' : 'elevated';
 
   const handleDownPaymentInputChange = (value: string) => {
     const nextValue = normalizeMoneyInputValue(value);
@@ -1470,12 +1469,9 @@ function LightLoanTermsStepPanel({
               <span>20%</span>
             </div>
             {customApr >= 10 ? (
-              <div className={`aio-payment__light-alert aio-payment__qa-apr-guidance aio-payment__qa-apr-guidance--${aprConcernLevel}`} role="status" aria-live="polite">
+              <div className="aio-payment__light-alert aio-payment__qa-apr-guidance" role="status" aria-live="polite">
                 <AlertTriangle size={17} strokeWidth={2.25} aria-hidden="true" />
                 <div>
-                  {customApr >= 15 ? (
-                    <strong>{customApr >= 20 ? 'Very high borrowing cost' : 'High borrowing cost'}</strong>
-                  ) : null}
                   <p>
                     A 10%+ APR can make a vehicle much more expensive over time. Before committing, compare lenders and consider whether a lower rate or shorter term could reduce your total cost.
                   </p>

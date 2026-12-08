@@ -11020,26 +11020,13 @@ label.aio-payment__light-loan-step__label {
   margin-top: 0.15rem;
 }
 
-.aio-payment--light-steps .aio-payment__qa-apr-guidance--elevated {
-  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
-}
-
-.aio-payment--light-steps .aio-payment__qa-apr-guidance--high {
-  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
-}
-
-.aio-payment--light-steps .aio-payment__qa-apr-guidance--very-high {
-  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-gray-200));
-}
-
-.aio-payment--light-steps .aio-payment__qa-apr-guidance p,
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target p,
 .aio-payment--light-steps-feedback .aio-payment__qa-amortization-guidance p {
   margin: 0.25rem 0 0;
 }
 
-.aio-payment--light-steps .aio-payment__qa-apr-guidance div > p:first-child {
-  margin-top: 0;
+.aio-payment--light-steps .aio-payment__qa-apr-guidance p {
+  margin: 0;
 }
 
 .aio-payment--light-steps-feedback .aio-payment__qa-vehicle-target {
