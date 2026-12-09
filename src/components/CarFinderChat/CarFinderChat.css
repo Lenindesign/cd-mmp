@@ -183,6 +183,98 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
+.car-finder-chat__result-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-4);
+  background: var(--color-gray-50);
+  border-bottom: 1px solid var(--color-gray-200);
+}
+
+.car-finder-chat__zip-control {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}
+
+.car-finder-chat__zip-control input {
+  width: 4.5rem;
+  min-height: 30px;
+  padding: 0 var(--spacing-2);
+  color: var(--color-gray-800);
+  background: var(--color-white);
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--border-radius-sm);
+  font: inherit;
+}
+
+.car-finder-chat__location-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  min-height: 30px;
+  padding: 0 var(--spacing-2);
+  color: var(--color-blue-cobalt);
+  background: transparent;
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+}
+
+.car-finder-chat__location-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.car-finder-chat__location-spinner {
+  animation: car-finder-location-spin 1s linear infinite;
+}
+
+@keyframes car-finder-location-spin {
+  to { transform: rotate(360deg); }
+}
+
+.car-finder-chat__result-toggle {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  background: var(--color-gray-200);
+  border-radius: var(--border-radius-sm);
+}
+
+.car-finder-chat__result-toggle button {
+  min-height: 27px;
+  padding: 0 var(--spacing-2);
+  color: var(--color-gray-700);
+  background: transparent;
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.car-finder-chat__result-toggle .car-finder-chat__result-toggle-button--active {
+  color: var(--color-blue-cobalt);
+  background: var(--color-white);
+  box-shadow: var(--shadow-sm);
+}
+
+.car-finder-chat__location-message {
+  margin: 0;
+  padding: 0 var(--spacing-4) var(--spacing-2);
+  color: var(--color-gray-600);
+  background: var(--color-gray-50);
+  font-size: var(--font-size-xs);
+}
+
 /* Messages Area */
 .car-finder-chat__messages {
   flex: 1;

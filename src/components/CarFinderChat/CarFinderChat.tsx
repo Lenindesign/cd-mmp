@@ -15,7 +15,8 @@ import {
   ThumbsDown,
   RotateCcw,
   Maximize2,
-  Minimize2
+  Minimize2,
+  MapPin,
 } from 'lucide-react';
 import { vehicleDatabase } from '../../data/vehicles';
 import type { Vehicle } from '../../types/vehicle';
@@ -59,6 +60,10 @@ interface ConversationContext {
   makes?: string[];
   zipCode?: string;
 }
+
+type ResultMode = 'autotrader' | 'editorial';
+
+const DEFAULT_CHAT_ZIP = '33101';
 
 // Suggested prompts for users
 const suggestedPrompts = [
@@ -180,6 +185,24 @@ const fetchAutotraderListings = async (
     listings: uniqueListings.sort((a, b) => a.vehicle.price - b.vehicle.price).slice(0, 8),
     hadErrors: responses.some((response) => response.status === 'rejected'),
   };
+};
+
+const reverseGeocodeZip = async (latitude: number, longitude: number): Promise<string> => {
+  const params = new URLSearchParams({
+    format: 'jsonv2',
+    lat: String(latitude),
+    lon: String(longitude),
+    zoom: '18',
+    addressdetails: '1',
+  });
+  const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
+    headers: { 'Accept-Language': 'en-US,en' },
+  });
+  if (!response.ok) throw new Error('Location lookup failed');
+  const result = await response.json() as { address?: { postcode?: string } };
+  const zip = result.address?.postcode?.match(/\b\d{5}\b/)?.[0];
+  if (!zip) throw new Error('No ZIP code was found for this location');
+  return zip;
 };
 
 // Search vehicles based on context
@@ -314,11 +337,48 @@ const CarFinderChat = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
+  const [zipCode, setZipCode] = useState(DEFAULT_CHAT_ZIP);
+  const [resultMode, setResultMode] = useState<ResultMode>('autotrader');
+  const [isLocatingZip, setIsLocatingZip] = useState(false);
+  const [locationLookupMessage, setLocationLookupMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [conversationContext, setConversationContext] = useState<ConversationContext>({});
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const findZipFromCurrentLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setLocationLookupMessage('Location is unavailable. Enter a ZIP code instead.');
+      return;
+    }
+
+    setIsLocatingZip(true);
+    setLocationLookupMessage('');
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      try {
+        const detectedZip = await reverseGeocodeZip(coords.latitude, coords.longitude);
+        setZipCode(detectedZip);
+        setLocationLookupMessage(`Using ZIP ${detectedZip}`);
+      } catch {
+        setLocationLookupMessage('Could not find a ZIP code for your location. Enter one instead.');
+      } finally {
+        setIsLocatingZip(false);
+      }
+    }, () => {
+      setIsLocatingZip(false);
+      setLocationLookupMessage('Location permission was unavailable. Enter a ZIP code instead.');
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 });
+  }, []);
+
+  useEffect(() => {
+    if (!navigator.permissions?.query) return;
+    navigator.permissions.query({ name: 'geolocation' })
+      .then((permission) => {
+        if (permission.state === 'granted') findZipFromCurrentLocation();
+      })
+      .catch(() => undefined);
+  }, [findZipFromCurrentLocation]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -350,7 +410,10 @@ const CarFinderChat = ({
     
     // Parse intent and update context
     const newContext = parseUserIntent(content);
-    const updatedContext = { ...conversationContext, ...newContext };
+    const requestedZip = newContext.zipCode ?? zipCode;
+    const validZip = /^\d{5}$/.test(requestedZip) ? requestedZip : undefined;
+    const updatedContext = { ...conversationContext, ...newContext, zipCode: validZip };
+    if (newContext.zipCode) setZipCode(newContext.zipCode);
     setConversationContext(updatedContext);
     
     // Search for vehicles
@@ -381,14 +444,14 @@ const CarFinderChat = ({
       id: `assistant-${Date.now()}`,
       role: 'assistant',
       content: responseContent,
-      vehicles: !updatedContext.zipCode && vehicles.length > 0 ? vehicles : undefined,
+      vehicles: vehicles.length > 0 ? vehicles : undefined,
       listings: listings.length > 0 ? listings : undefined,
       timestamp: new Date(),
     };
     
     setMessages(prev => [...prev, assistantMessage]);
     setIsTyping(false);
-  }, [conversationContext]);
+  }, [conversationContext, zipCode]);
 
   // Handle form submit
   const handleSubmit = (e: React.FormEvent) => {
@@ -414,6 +477,7 @@ const CarFinderChat = ({
   const resetConversation = () => {
     setMessages([]);
     setConversationContext({});
+    setResultMode('autotrader');
     inputRef.current?.focus();
   };
 
@@ -493,7 +557,7 @@ const CarFinderChat = ({
             <h3 className="car-finder-chat__title">Car Finder AI</h3>
             <span className="car-finder-chat__status">
               <span className="car-finder-chat__status-dot" />
-              Powered by Gemini
+              Autotrader listings + C/D editorial picks
             </span>
           </div>
         </div>
@@ -527,6 +591,49 @@ const CarFinderChat = ({
           )}
         </div>
       </div>
+
+      <div className="car-finder-chat__result-controls">
+        <label className="car-finder-chat__zip-control">
+          <span>ZIP</span>
+          <input
+            aria-label="Search ZIP code"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            maxLength={5}
+            value={zipCode}
+            onChange={(event) => setZipCode(event.target.value.replace(/\D/g, '').slice(0, 5))}
+          />
+        </label>
+        <button
+          className="car-finder-chat__location-button"
+          type="button"
+          onClick={findZipFromCurrentLocation}
+          disabled={isLocatingZip}
+          title="Use your current location to find your ZIP code"
+        >
+          {isLocatingZip ? <Loader2 size={14} className="car-finder-chat__location-spinner" /> : <MapPin size={14} />}
+          <span>{isLocatingZip ? 'Finding…' : 'Use my location'}</span>
+        </button>
+        <div className="car-finder-chat__result-toggle" role="group" aria-label="Vehicle result source">
+          <button
+            type="button"
+            className={resultMode === 'autotrader' ? 'car-finder-chat__result-toggle-button--active' : undefined}
+            aria-pressed={resultMode === 'autotrader'}
+            onClick={() => setResultMode('autotrader')}
+          >
+            Autotrader
+          </button>
+          <button
+            type="button"
+            className={resultMode === 'editorial' ? 'car-finder-chat__result-toggle-button--active' : undefined}
+            aria-pressed={resultMode === 'editorial'}
+            onClick={() => setResultMode('editorial')}
+          >
+            Editorial
+          </button>
+        </div>
+      </div>
+      {locationLookupMessage && <p className="car-finder-chat__location-message" role="status">{locationLookupMessage}</p>}
 
       {/* Messages */}
       <div className="car-finder-chat__messages">
@@ -581,13 +688,13 @@ const CarFinderChat = ({
                     }}
                   />
                   
-                  {message.vehicles && message.vehicles.length > 0 && (
+                  {resultMode === 'editorial' && message.vehicles && message.vehicles.length > 0 && (
                     <div className="car-finder-chat__vehicles">
                       {message.vehicles.map(renderVehicleCard)}
                     </div>
                   )}
 
-                  {message.listings && message.listings.length > 0 && (
+                  {resultMode === 'autotrader' && message.listings && message.listings.length > 0 && (
                     <div className="car-finder-chat__autotrader-listings">
                       <p className="car-finder-chat__autotrader-heading">Live Autotrader listings</p>
                       {message.listings.map(({ vehicle, dealer }, index) => (
@@ -609,6 +716,10 @@ const CarFinderChat = ({
                         </article>
                       ))}
                     </div>
+                  )}
+
+                  {resultMode === 'autotrader' && message.role === 'assistant' && message.vehicles?.length && !message.listings?.length && (
+                    <p className="car-finder-chat__source-note">No live listing cards for this response. Switch to Editorial to see model recommendations.</p>
                   )}
                   
                   {message.role === 'assistant' && (
