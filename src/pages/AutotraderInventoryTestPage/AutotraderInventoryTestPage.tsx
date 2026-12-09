@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, Image as ImageIcon, LoaderCircle, Search } from 'lucide-react';
 import type { LiveInventoryDealer, LiveInventoryResponse, LiveInventoryVehicle } from '../../services/liveInventoryService';
+import OfficialELotCarousel from '../../components/OfficialELotCarousel';
+import type { Listing } from '../../services/listingsService';
 import './AutotraderInventoryTestPage.css';
 
 type ListingType = 'NEW' | 'USED' | 'CERTIFIED';
@@ -64,6 +66,20 @@ const ListingCard = ({ dealer, vehicle }: { dealer: LiveInventoryDealer; vehicle
   const photos = vehicle.imageUrls?.length ? vehicle.imageUrls : vehicle.imageUrl ? [vehicle.imageUrl] : [];
   const condition = vehicle.isNew ? 'New' : vehicle.isCertified ? 'Certified' : 'Used';
   const title = `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.trim ? ` ${vehicle.trim}` : ''}`;
+  const specs: Array<[string, string | undefined]> = [
+    ['Trim', vehicle.trim],
+    ['Body style', vehicle.bodyStyle],
+    ['Fuel type', vehicle.fuelType],
+    ['Mileage', vehicle.mileage !== undefined ? `${vehicle.mileage.toLocaleString()} mi` : undefined],
+    ['Exterior', vehicle.exteriorColor],
+    ['Interior', vehicle.interiorColor],
+    ['MSRP', vehicle.msrp !== undefined ? currency(vehicle.msrp) : undefined],
+    ['Days on site', vehicle.daysOnLot !== undefined ? String(vehicle.daysOnLot) : undefined],
+    ['History', vehicle.owners === 1 ? 'One owner reported' : undefined],
+    ['Accidents', vehicle.accidents === 0 ? 'No accidents reported' : undefined],
+    ['Title', vehicle.titleStatus === 'Clean' ? 'No salvage title reported' : undefined],
+  ].filter((spec): spec is [string, string] => Boolean(spec[1]));
+  const featureCount = vehicle.vehicleFeatures?.reduce((count, group) => count + group.items.length, 0) ?? 0;
 
   return (
     <article className="autotrader-test__listing-card">
@@ -86,6 +102,32 @@ const ListingCard = ({ dealer, vehicle }: { dealer: LiveInventoryDealer; vehicle
           {[dealer.distance !== undefined ? `${dealer.distance} mi away` : null, dealer.city && dealer.state ? `${dealer.city}, ${dealer.state}` : null]
             .filter(Boolean).join(' · ') || 'Dealer location unavailable'}
         </p>
+        <section className="autotrader-test__specs" aria-label="Vehicle details from listing">
+          <h4>Vehicle details</h4>
+          {specs.length ? (
+            <dl className="autotrader-test__spec-grid">
+              {specs.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="autotrader-test__spec-empty">No specification fields were returned for this listing.</p>
+          )}
+          {featureCount ? (
+            <details className="autotrader-test__features">
+              <summary>Listing features ({featureCount})</summary>
+              {vehicle.vehicleFeatures?.map(group => (
+                <div key={group.category}>
+                  <strong>{group.category}</strong>
+                  <p>{group.items.join(' · ')}</p>
+                </div>
+              ))}
+            </details>
+          ) : null}
+        </section>
         <div className="autotrader-test__photo-count">
           <ImageIcon size={15} aria-hidden="true" />
           {photos.length} {photos.length === 1 ? 'photo URL' : 'photo URLs'} in response
@@ -129,6 +171,38 @@ const AutotraderInventoryTestPage = () => {
   const listings = useMemo(() => (result?.dealers ?? []).flatMap(dealer =>
     dealer.inventory.map(vehicle => ({ dealer, vehicle }))
   ), [result]);
+  const elotListings = useMemo<Listing[]>(() => listings.map(({ dealer, vehicle }, index) => {
+    const indicator = vehicle.dealIndicator?.toLowerCase() ?? '';
+    const priceBadge = indicator.includes('great')
+      ? 'Great Price' as const
+      : indicator.includes('good')
+        ? 'Good Price' as const
+        : undefined;
+
+    return {
+      id: vehicle.vin || vehicle.stockNumber || `${dealer.dealerId}-${index}`,
+      year: vehicle.year,
+      make: vehicle.make,
+      model: vehicle.model,
+      trim: vehicle.trim,
+      price: vehicle.price,
+      priceBadge,
+      mileage: vehicle.mileage ?? 0,
+      image: vehicle.imageUrl ?? '',
+      slug: `${vehicle.year}-${vehicle.make}-${vehicle.model}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      dealerUrl: vehicle.dealerUrl,
+      bodyStyle: vehicle.bodyStyle ?? '',
+      features: vehicle.vehicleFeatures?.flatMap(group => group.items).slice(0, 3) ?? [],
+      dealerName: dealer.name,
+      dealerPhone: dealer.phone,
+      dealerAddress: dealer.address,
+      dealerRating: dealer.rating,
+      distance: dealer.distance ?? 0,
+      isNew: vehicle.isNew,
+      isCertified: vehicle.isCertified,
+      priceReduced: vehicle.isReducedPrice,
+    };
+  }), [listings]);
   const totalPhotoUrls = listings.reduce((count, listing) => {
     return count + (listing.vehicle.imageUrls?.length ?? (listing.vehicle.imageUrl ? 1 : 0));
   }, 0);
@@ -199,6 +273,7 @@ const AutotraderInventoryTestPage = () => {
   };
 
   const accessBlocked = /\b(401|403)\b/.test(requestError);
+  const canRenderAutotraderElot = requestState === 'success' && result?.source === 'autotrader' && elotListings.length > 0;
   const renderedListingCount = listings.length;
   const returnedListingCount = result?.totalResultCount ?? renderedListingCount;
   const requestRange = values.radius === '0' ? 'Any distance' : `${values.radius} miles`;
@@ -303,6 +378,33 @@ const AutotraderInventoryTestPage = () => {
           </div>
           <p className="autotrader-test__privacy-note">The browser calls the same-origin inventory function. Any Autotrader Cookie is read only by the server and never placed in page code or request logs.</p>
         </section>
+
+        {canRenderAutotraderElot ? (
+          <OfficialELotCarousel
+            year={values.year}
+            make={values.make}
+            model={values.model}
+            bodyStyle={elotListings[0].bodyStyle}
+            location={`ZIP ${values.zip}`}
+            listings={elotListings}
+            title="For Sale Near You"
+            resultsLinkLabel={`See all ${returnedListingCount} Autotrader results for ${values.year} ${values.make} ${values.model}`}
+          />
+        ) : (
+          <section className="autotrader-test__elot-placeholder" aria-labelledby="autotrader-test-elot-title">
+            <p className="autotrader-test__eyebrow">ELOT carousel preview</p>
+            <h2 id="autotrader-test-elot-title">For Sale Near You</h2>
+            <p>
+              {requestState === 'error'
+                ? 'Waiting for an authorized Autotrader response. The carousel will use only listings and photo URLs returned by the API.'
+                : requestState === 'success' && result?.source !== 'autotrader'
+                  ? 'This response came from fallback dealer feeds, not Autotrader. Run with the live Autotrader source to populate this carousel.'
+                  : requestState === 'success'
+                    ? 'Autotrader returned no listings for this search.'
+                    : 'Run the search above to populate this carousel with returned Autotrader listings and their photos.'}
+            </p>
+          </section>
+        )}
 
         {requestState === 'loading' ? (
           <div className="autotrader-test__status autotrader-test__status--loading" role="status">

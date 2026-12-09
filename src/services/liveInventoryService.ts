@@ -13,6 +13,9 @@ export interface LiveInventoryVehicle {
   imageUrls?: string[];
   exteriorColor?: string;
   interiorColor?: string;
+  bodyStyle?: string;
+  fuelType?: string;
+  vehicleFeatures?: Array<{ category: string; items: string[] }>;
   mileage?: number;
   daysOnLot?: number;
   recentPriceDropAmount?: number;

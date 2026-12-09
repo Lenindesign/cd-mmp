@@ -11,6 +11,9 @@ export interface LiveInventoryVehicle {
   imageUrls?: string[];
   exteriorColor?: string;
   interiorColor?: string;
+  bodyStyle?: string;
+  fuelType?: string;
+  vehicleFeatures?: Array<{ category: string; items: string[] }>;
   mileage?: number;
   daysOnLot?: number;
   recentPriceDropAmount?: number;
@@ -213,7 +216,12 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     const address = asRecord(location?.address);
     const rating = asRecord(owner?.rating);
     if (!listing || !owner) continue;
-    const dealerId = textValue(owner.id, owner.name) || 'autotrader-unknown-dealer';
+    const ownerId = numericValue(owner.id);
+    const dealerId = typeof owner.id === 'string' && owner.id.trim()
+      ? owner.id.trim()
+      : ownerId !== undefined
+        ? String(ownerId)
+        : textValue(owner.name) || 'autotrader-unknown-dealer';
     const dealerName = textValue(owner.name) || 'Local dealer';
     const city = textValue(address?.city);
     const state = textValue(address?.state);
@@ -223,6 +231,18 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     if (price === undefined) continue;
     const msrp = numericValue(listing.msrp);
     const mileageObject = asRecord(listing.mileage);
+    const trim = asRecord(listing.trim);
+    const fuelType = asRecord(listing.fuelType);
+    const bodyStyles = Array.isArray(listing.bodyStyles) ? listing.bodyStyles : [];
+    const bodyStyle = bodyStyles.map(asRecord).map(item => textValue(item?.name)).find(Boolean);
+    const rankedFeatures = asRecord(listing.rankedFeatures);
+    const vehicleFeatures = rankedFeatures
+      ? Object.entries(rankedFeatures).flatMap(([category, values]) => {
+        if (!Array.isArray(values)) return [];
+        const items = values.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()));
+        return items.length ? [{ category: category.charAt(0).toUpperCase() + category.slice(1), items }] : [];
+      })
+      : [];
     const vhr = JSON.stringify(listing.vhrPreview ?? '').toUpperCase();
     const history = Array.isArray(listing.pricingHistory) ? listing.pricingHistory : [];
     const pricingHistory = history.flatMap(entry => {
@@ -241,7 +261,7 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       year: numericValue(listing.year) ?? request.year ?? 0,
       make: textValue(asRecord(listing.make)?.name) || request.make,
       model: textValue(listing.model) || request.model,
-      trim: textValue(listing.trim, listing.classSeries, listing.style),
+      trim: textValue(trim?.name, listing.classSeries, listing.style),
       price,
       msrp,
       vin: textValue(listing.vin) || undefined,
@@ -249,6 +269,9 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       imageUrl: imageUrls[0],
       exteriorColor: textValue(listing.exteriorColor) || undefined,
       interiorColor: textValue(listing.interiorColor) || undefined,
+      bodyStyle: bodyStyle || undefined,
+      fuelType: textValue(fuelType?.name) || undefined,
+      vehicleFeatures,
       mileage: numericValue(mileageObject?.value),
       daysOnLot: numericValue(listing.daysOnSite),
       recentPriceDropAmount: priorPrices.length ? Math.max(0, Math.max(...priorPrices) - price) : undefined,
@@ -271,7 +294,13 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       city,
       state,
       zipCode,
-      phone: textValue(owner.phone),
+      phone: textValue(
+        asRecord(owner.phone)?.value,
+        Array.isArray(owner.phoneNumbers)
+          ? asRecord(owner.phoneNumbers.find(phone => asRecord(phone)?.type === 'PRIMARY'))?.value
+          : undefined,
+        owner.phone
+      ),
       website,
       lat: 0,
       lng: 0,

@@ -5,7 +5,7 @@ import { OptimizedImage } from '../OptimizedImage';
 import './OfficialELotCarousel.css';
 
 type OfficialELotListing = Listing & {
-  priceBadge: 'Great Price' | 'Good Price';
+  priceBadge?: 'Great Price' | 'Good Price';
 };
 
 interface OfficialELotCarouselProps {
@@ -22,6 +22,7 @@ interface OfficialELotCarouselProps {
   resultsLinkAnchorLabel?: string;
   resultsLinkSuffix?: string;
   resultsLinkHref?: string;
+  listings?: Listing[];
 }
 
 const formatCurrency = (value: number) => (
@@ -76,6 +77,7 @@ const OfficialELotCarousel = ({
   resultsLinkAnchorLabel,
   resultsLinkSuffix,
   resultsLinkHref,
+  listings: suppliedListings,
 }: OfficialELotCarouselProps) => {
   const headingId = useId();
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -85,6 +87,18 @@ const OfficialELotCarousel = ({
   });
 
   const listings = useMemo<OfficialELotListing[]>(() => {
+    if (suppliedListings) {
+      const greatPriceThreshold = priceThreshold ?? Number.NaN;
+      return suppliedListings.slice(0, 8).map((listing) => ({
+        ...listing,
+        priceBadge: listing.priceBadge ?? (
+          Number.isFinite(greatPriceThreshold)
+            ? listing.price <= greatPriceThreshold ? 'Great Price' : 'Good Price'
+            : undefined
+        ),
+      }));
+    }
+
     const nearbyListings = getListingsNearYou({
       make,
       model,
@@ -108,7 +122,7 @@ const OfficialELotCarousel = ({
       ...listing,
       priceBadge: listing.price <= greatPriceThreshold ? 'Great Price' : 'Good Price',
     }));
-  }, [bodyStyle, location, make, model, priceThreshold]);
+  }, [bodyStyle, location, make, model, priceThreshold, suppliedListings]);
 
   const updateCarouselState = useCallback(() => {
     const carousel = carouselRef.current;
@@ -211,9 +225,11 @@ const OfficialELotCarousel = ({
                         aspectRatio="4/3"
                         wrapperClassName="aio-payment__light-elot-image"
                       />
-                      <span className={`aio-payment__light-elot-price-badge aio-payment__light-elot-price-badge--${listing.priceBadge === 'Great Price' ? 'great' : 'good'}`}>
-                        {listing.priceBadge}
-                      </span>
+                      {listing.priceBadge ? (
+                        <span className={`aio-payment__light-elot-price-badge aio-payment__light-elot-price-badge--${listing.priceBadge === 'Great Price' ? 'great' : 'good'}`}>
+                          {listing.priceBadge}
+                        </span>
+                      ) : null}
                     </a>
                     <div className="aio-payment__light-elot-card-body">
                       <p className="aio-payment__light-elot-kicker">{getListingConditionLabel(listing)}</p>
