@@ -21,7 +21,7 @@ interface CarFinderContextType {
 const CarFinderContext = createContext<CarFinderContextType | undefined>(undefined);
 
 export const CarFinderProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [carFinderEnabled, setCarFinderEnabled] = useState(false);
+  const [carFinderEnabled, setCarFinderEnabled] = useState(true);
 
   useEffect(() => {
     try {

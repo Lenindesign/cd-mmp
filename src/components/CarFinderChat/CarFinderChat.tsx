@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { vehicleDatabase } from '../../data/vehicles';
 import type { Vehicle } from '../../types/vehicle';
+import { fetchLiveInventoryForVehicle, type LiveInventoryDealer, type LiveInventoryVehicle } from '../../services/liveInventoryService';
+import { OptimizedImage } from '../OptimizedImage';
 import './CarFinderChat.css';
 
 interface CarFinderChatProps {
@@ -37,8 +39,14 @@ interface Message {
   role: 'user' | 'assistant';
   content: string;
   vehicles?: Vehicle[];
+  listings?: AutotraderChatListing[];
   timestamp: Date;
   feedback?: 'positive' | 'negative';
+}
+
+interface AutotraderChatListing {
+  vehicle: LiveInventoryVehicle;
+  dealer: LiveInventoryDealer;
 }
 
 interface ConversationContext {
@@ -49,6 +57,7 @@ interface ConversationContext {
   features?: string[];
   priorities?: string[];
   makes?: string[];
+  zipCode?: string;
 }
 
 // Suggested prompts for users
@@ -134,8 +143,43 @@ const parseUserIntent = (message: string): Partial<ConversationContext> => {
     }
   });
   if (makes.length > 0) context.makes = makes;
+
+  const zipMatch = lowerMessage.match(/\b(?:zip(?:\s+code)?\s*(?:is\s*)?[:#]?\s*|near(?:by)?\s+|in\s+)(\d{5})\b/i)
+    ?? lowerMessage.trim().match(/^(\d{5})$/);
+  if (zipMatch) context.zipCode = zipMatch[1];
   
   return context;
+};
+
+const fetchAutotraderListings = async (
+  vehicles: Vehicle[],
+  zipCode: string,
+  budget?: ConversationContext['budget']
+): Promise<{ listings: AutotraderChatListing[]; hadErrors: boolean }> => {
+  const candidates = vehicles.slice(0, 3);
+  const responses = await Promise.allSettled(candidates.map((vehicle) => fetchLiveInventoryForVehicle({
+    make: vehicle.make,
+    model: vehicle.model,
+    year: Number(vehicle.year),
+    zip: zipCode,
+    radius: 25,
+  })));
+
+  const listings = responses.flatMap((response) => {
+    if (response.status !== 'fulfilled') return [];
+    return response.value.dealers.flatMap((dealer) => dealer.inventory
+      .filter((vehicle) => !budget || (vehicle.price >= budget.min && vehicle.price <= budget.max))
+      .map((vehicle) => ({ vehicle, dealer })));
+  });
+  const uniqueListings = Array.from(new Map(listings.map((listing) => [
+    listing.vehicle.vin || listing.vehicle.dealerUrl || `${listing.dealer.dealerId}-${listing.vehicle.stockNumber || listing.vehicle.year + listing.vehicle.make + listing.vehicle.model + listing.vehicle.price}`,
+    listing,
+  ])).values());
+
+  return {
+    listings: uniqueListings.sort((a, b) => a.vehicle.price - b.vehicle.price).slice(0, 8),
+    hadErrors: responses.some((response) => response.status === 'rejected'),
+  };
 };
 
 // Search vehicles based on context
@@ -309,21 +353,36 @@ const CarFinderChat = ({
     const updatedContext = { ...conversationContext, ...newContext };
     setConversationContext(updatedContext);
     
-    // Simulate AI thinking delay
-    await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
-    
     // Search for vehicles
     const vehicles = searchVehicles(updatedContext);
-    
-    // Generate response
-    const responseContent = generateResponse(updatedContext, vehicles, content);
+
+    let listings: AutotraderChatListing[] = [];
+    let responseContent = generateResponse(updatedContext, vehicles, content);
+    if (!updatedContext.zipCode) {
+      responseContent = vehicles.length
+        ? `${responseContent}\n\nThese are editorial model suggestions, not live listings yet. Send me your 5-digit ZIP code and I’ll search current Autotrader inventory within 25 miles.`
+        : `${responseContent}\n\nSend me your 5-digit ZIP code so I can check current Autotrader inventory near you.`;
+    } else if (vehicles.length > 0) {
+      try {
+        const inventoryResult = await fetchAutotraderListings(vehicles, updatedContext.zipCode, updatedContext.budget);
+        listings = inventoryResult.listings;
+        responseContent = listings.length
+          ? `I found ${listings.length} current Autotrader listing${listings.length === 1 ? '' : 's'} near ${updatedContext.zipCode}, based on your preferences. Asking prices and availability can change.`
+          : inventoryResult.hadErrors
+            ? `I couldn’t reach live Autotrader inventory right now. Please try again in a moment.`
+            : `Autotrader returned no local listings matching these recommendations near ${updatedContext.zipCode}. Try another ZIP code or broaden your preferences.`;
+      } catch {
+        responseContent = `I couldn’t reach live Autotrader inventory right now. Please try again in a moment.`;
+      }
+    }
     
     // Add assistant message
     const assistantMessage: Message = {
       id: `assistant-${Date.now()}`,
       role: 'assistant',
       content: responseContent,
-      vehicles: vehicles.length > 0 ? vehicles : undefined,
+      vehicles: !updatedContext.zipCode && vehicles.length > 0 ? vehicles : undefined,
+      listings: listings.length > 0 ? listings : undefined,
       timestamp: new Date(),
     };
     
@@ -525,6 +584,30 @@ const CarFinderChat = ({
                   {message.vehicles && message.vehicles.length > 0 && (
                     <div className="car-finder-chat__vehicles">
                       {message.vehicles.map(renderVehicleCard)}
+                    </div>
+                  )}
+
+                  {message.listings && message.listings.length > 0 && (
+                    <div className="car-finder-chat__autotrader-listings">
+                      <p className="car-finder-chat__autotrader-heading">Live Autotrader listings</p>
+                      {message.listings.map(({ vehicle, dealer }, index) => (
+                        <article className="car-finder-chat__autotrader-card" key={vehicle.vin || vehicle.dealerUrl || `${dealer.dealerId}-${index}`}>
+                          <OptimizedImage
+                            src={vehicle.imageUrl ?? vehicle.imageUrls?.[0] ?? ''}
+                            alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} listing photo`}
+                            aspectRatio="16/9"
+                            wrapperClassName="car-finder-chat__autotrader-photo"
+                          />
+                          <div className="car-finder-chat__autotrader-copy">
+                            <strong>{vehicle.year} {vehicle.make} {vehicle.model}{vehicle.trim ? ` ${vehicle.trim}` : ''}</strong>
+                            <span className="car-finder-chat__autotrader-price">{formatPrice(vehicle.price)}</span>
+                            <span>{dealer.name} · {dealer.distance != null ? `${dealer.distance.toFixed(1)} mi` : 'Distance unavailable'}</span>
+                            {vehicle.mileage != null && <span>{vehicle.mileage.toLocaleString()} mi</span>}
+                            {vehicle.daysOnLot != null && <span>{vehicle.daysOnLot} days on lot</span>}
+                            {vehicle.dealerUrl && <a href={vehicle.dealerUrl} target="_blank" rel="noopener noreferrer">View listing</a>}
+                          </div>
+                        </article>
+                      ))}
                     </div>
                   )}
                   
