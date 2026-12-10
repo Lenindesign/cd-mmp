@@ -537,15 +537,7 @@
   margin-left: 36px; /* Make room for number badge */
 }
 
-/* Keep the rank and deal badge in one row so their centers always align. */
-.dealer-card:not(.dealer-card--compact) .dealer-card__badge-row {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  min-height: 28px;
-  margin-left: 0;
-}
-
+/* Keep the rank, dealer name, and deal badge on a shared aligned row. */
 .dealer-card:not(.dealer-card--compact) .dealer-card__number {
   position: static;
   flex: 0 0 28px;
@@ -584,8 +576,14 @@
 
 .dealer-card:not(.dealer-card--compact):not(.dealer-card--best-deal) .dealer-card__header {
   min-height: 28px;
-  padding-left: 36px;
+  padding-left: 0;
   align-items: center;
+}
+
+.dealer-card:not(.dealer-card--compact) .dealer-card__header {
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--spacing-2);
 }
 
 .dealer-card__name {
@@ -1709,12 +1707,6 @@
 .google-map-view__sidebar-content .dealer-card__number {
   width: 24px;
   height: 24px;
-}
-
-.google-map-view__sidebar-content .dealer-card__badge-row {
-  margin-bottom: var(--spacing-2);
-  margin-left: 0;
-  min-height: 24px;
 }
 
 .google-map-view__sidebar-content .dealer-card:not(.dealer-card--compact) .dealer-card__number {

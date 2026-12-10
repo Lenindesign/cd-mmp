@@ -128,25 +128,20 @@ const DealerCard = ({
         }
       }}
     >
-      {(index !== undefined || dealer.dealScore.isBestDeal) && (
-        <div className="dealer-card__badge-row">
+      <div className="dealer-card__content">
+        <div className="dealer-card__header">
           {index !== undefined && (
             <span className={`dealer-card__number ${dealer.dealScore.isBestDeal ? 'dealer-card__number--best' : ''}`}>
               {index}
             </span>
           )}
+          <h3 className="dealer-card__name">{dealer.name}</h3>
           {dealer.dealScore.isBestDeal && (
             <span className="dealer-card__badge dealer-card__badge--best">
               <Award size={14} />
               Best Deal
             </span>
           )}
-        </div>
-      )}
-      
-      <div className="dealer-card__content">
-        <div className="dealer-card__header">
-          <h3 className="dealer-card__name">{dealer.name}</h3>
         </div>
         
         <div className="dealer-card__inventory-row">
