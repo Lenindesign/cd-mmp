@@ -220,6 +220,32 @@
   color: var(--color-gray-600);
 }
 
+.dealer-locator__toolbar-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-4);
+}
+
+.dealer-locator__radius-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--color-gray-600);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.dealer-locator__radius-filter select {
+  min-height: 36px;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--border-radius-sm);
+  background: var(--color-white);
+  color: var(--color-dark);
+  font: inherit;
+}
+
 /* Sort Dropdown */
 .dealer-locator__sort {
   display: flex;
@@ -511,6 +537,20 @@
   margin-left: 36px; /* Make room for number badge */
 }
 
+/* Keep the rank and deal badge in one row so their centers always align. */
+.dealer-card:not(.dealer-card--compact) .dealer-card__badge-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: 28px;
+  margin-left: 0;
+}
+
+.dealer-card:not(.dealer-card--compact) .dealer-card__number {
+  position: static;
+  flex: 0 0 28px;
+}
+
 .dealer-card__badge {
   display: inline-flex;
   align-items: center;
@@ -603,6 +643,11 @@
   align-items: center;
   gap: var(--spacing-4);
   margin-top: var(--spacing-2);
+}
+
+.dealer-card__days-on-lot {
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
 }
 
 .dealer-card__rating {
@@ -784,6 +829,10 @@
   gap: var(--spacing-2);
   font-size: var(--font-size-xs);
   color: var(--color-gray-500);
+}
+
+.dealer-card--compact .dealer-card__days-on-lot {
+  font-size: var(--font-size-xs);
 }
 
 /* ---- Bottom Sheet ---- */
@@ -1354,6 +1403,10 @@
     justify-content: center;
   }
 
+  .dealer-locator__toolbar-controls {
+    justify-content: center;
+  }
+
   /* View Toggle - Mobile */
   .dealer-locator__view-toggle {
     padding: var(--spacing-3) var(--spacing-4);
@@ -1615,7 +1668,7 @@
 
 .google-map-view--with-sidebar {
   display: grid;
-  grid-template-columns: minmax(220px, 36%) minmax(0, 1fr);
+  grid-template-columns: minmax(240px, 32%) minmax(0, 1fr);
 }
 
 .google-map-view__sidebar {
@@ -1650,6 +1703,66 @@
 
 .google-map-view__sidebar-content .dealer-card {
   margin: 0;
+  padding: var(--spacing-3);
+}
+
+.google-map-view__sidebar-content .dealer-card__number {
+  width: 24px;
+  height: 24px;
+}
+
+.google-map-view__sidebar-content .dealer-card__badge-row {
+  margin-bottom: var(--spacing-2);
+  margin-left: 0;
+  min-height: 24px;
+}
+
+.google-map-view__sidebar-content .dealer-card:not(.dealer-card--compact) .dealer-card__number {
+  flex-basis: 24px;
+}
+
+.google-map-view__sidebar-content .dealer-card__content {
+  gap: var(--spacing-1);
+}
+
+.google-map-view__sidebar-content .dealer-card__name {
+  font-size: var(--font-size-md);
+  line-height: 1.2;
+}
+
+.google-map-view__sidebar-content .dealer-card__inventory-row,
+.google-map-view__sidebar-content .dealer-card__price-row,
+.google-map-view__sidebar-content .dealer-card__meta-row,
+.google-map-view__sidebar-content .dealer-card__address,
+.google-map-view__sidebar-content .dealer-card__actions {
+  margin-top: 0;
+}
+
+.google-map-view__sidebar-content .dealer-card__inventory-row {
+  gap: var(--spacing-1);
+}
+
+.google-map-view__sidebar-content .dealer-card__price {
+  font-size: var(--font-size-lg);
+}
+
+.google-map-view__sidebar-content .dealer-card__meta-row {
+  gap: var(--spacing-2);
+}
+
+.google-map-view__sidebar-content .dealer-card__address {
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+}
+
+.google-map-view__sidebar-content .dealer-card__actions {
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.google-map-view__sidebar-content .dealer-card__action {
+  min-height: 36px;
+  padding: var(--spacing-2);
 }
 
 .google-map-view__map-area {
@@ -2441,6 +2554,52 @@
   line-height: 1.3;
 }
 
+.dealer-info-window__vehicle-title {
+  margin: -2px 0 8px;
+  color: var(--color-gray-600);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.dealer-info-window__inventory-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--color-gray-600);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.dealer-info-window__inventory-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-gray-700);
+  white-space: nowrap;
+}
+
+.dealer-info-window__inventory-controls button {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--color-gray-300);
+  border-radius: 4px;
+  background: var(--color-white);
+  color: var(--color-gray-700);
+  cursor: pointer;
+}
+
+.dealer-info-window__inventory-controls button:disabled {
+  color: var(--color-gray-400);
+  cursor: default;
+}
+
 .dealer-info-window__meta {
   display: flex;
   align-items: center;
@@ -2477,14 +2636,30 @@
   font-size: 12px;
 }
 
+.dealer-info-window__vehicle-mileage {
+  margin-top: 2px;
+  color: var(--color-gray-600);
+  font-size: 12px;
+}
+
 .dealer-info-window__price-row {
   margin-bottom: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .dealer-info-window__price {
   color: var(--color-blue-cobalt);
   font-size: 14px;
   font-weight: var(--font-weight-bold);
+}
+
+.dealer-info-window__days-on-lot {
+  color: var(--color-gray-600);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .dealer-info-window__actions {

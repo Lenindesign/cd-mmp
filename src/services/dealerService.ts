@@ -18,6 +18,9 @@ export interface VehicleInventoryItem {
   imageUrls?: string[];
   exteriorColor?: string;
   interiorColor?: string;
+  bodyStyle?: string;
+  fuelType?: string;
+  vehicleFeatures?: Array<{ category: string; items: string[] }>;
   daysOnLot?: number;
   recentPriceDropAmount?: number;
   pricingHistory?: Array<{ date: string; price: number }>;

@@ -58,6 +58,13 @@ const DealerCard = ({
     );
   };
 
+  const reportedListingAges = dealer.inventory
+    .map((item) => item.daysOnLot)
+    .filter((days): days is number => days !== undefined && Number.isFinite(days));
+  const averageDaysOnLot = reportedListingAges.length
+    ? Math.round(reportedListingAges.reduce((total, days) => total + days, 0) / reportedListingAges.length)
+    : undefined;
+
   if (variant === 'compact') {
     return (
       <button
@@ -94,8 +101,9 @@ const DealerCard = ({
               <span className="dealer-card__live-badge">Live</span>
             )}
             <span className="dealer-card__rating-distance">
-              {renderStars(dealer.rating)} · {formatDistance(dealer.distance || 0)}
+              {renderStars(dealer.rating)} · Dealer distance: {formatDistance(dealer.distance || 0)} away
             </span>
+            {averageDaysOnLot !== undefined && <span className="dealer-card__days-on-lot">Avg. {averageDaysOnLot} days on lot</span>}
           </div>
         </div>
         
@@ -120,19 +128,19 @@ const DealerCard = ({
         }
       }}
     >
-      {/* Number Badge */}
-      {index !== undefined && (
-        <span className={`dealer-card__number ${dealer.dealScore.isBestDeal ? 'dealer-card__number--best' : ''}`}>
-          {index}
-        </span>
-      )}
-      
-      {dealer.dealScore.isBestDeal && (
+      {(index !== undefined || dealer.dealScore.isBestDeal) && (
         <div className="dealer-card__badge-row">
-          <span className="dealer-card__badge dealer-card__badge--best">
-            <Award size={14} />
-            Best Deal
-          </span>
+          {index !== undefined && (
+            <span className={`dealer-card__number ${dealer.dealScore.isBestDeal ? 'dealer-card__number--best' : ''}`}>
+              {index}
+            </span>
+          )}
+          {dealer.dealScore.isBestDeal && (
+            <span className="dealer-card__badge dealer-card__badge--best">
+              <Award size={14} />
+              Best Deal
+            </span>
+          )}
         </div>
       )}
       
@@ -165,8 +173,9 @@ const DealerCard = ({
           )}
           <span className="dealer-card__distance">
             <MapPin size={14} />
-            {formatDistance(dealer.distance || 0)}
+            Dealer distance: {formatDistance(dealer.distance || 0)} away
           </span>
+          {averageDaysOnLot !== undefined && <span className="dealer-card__days-on-lot">Avg. {averageDaysOnLot} days on lot</span>}
         </div>
         
         <div className="dealer-card__address">

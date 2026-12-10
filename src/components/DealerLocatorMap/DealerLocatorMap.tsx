@@ -10,6 +10,7 @@ import PostLeadSubmissionOverlay from './PostLeadSubmissionOverlay';
 import type { PostLeadSubmissionVariant } from './PostLeadSubmissionOverlay';
 import { getDealersForVehicle, sortDealers, type DealerWithScore, type SortOption, type VehicleInventoryItem } from '../../services/dealerService';
 import { applyLiveInventoryToDealers, fetchLiveInventoryForVehicle, type LiveInventoryResponse } from '../../services/liveInventoryService';
+import type { DealerRadius, MarketLocation } from '../../services/marketIntelligenceService';
 import { useGooglePlacesAutocomplete, type PlacePrediction } from '../../hooks/useGooglePlacesAutocomplete';
 import './DealerLocatorMap.css';
 
@@ -21,6 +22,12 @@ export interface DealerLocatorMapProps {
   vehicle: VehicleInfo;
   initialLocation?: { lat: number; lng: number };
   initialZipCode?: string;
+  initialSearchZipCode?: string;
+  radiusMiles?: DealerRadius;
+  liveInventory?: LiveInventoryResponse | null;
+  liveInventoryStatus?: 'loading' | 'ready' | 'error';
+  onLocationChange?: (location: MarketLocation) => void;
+  onRadiusChange?: (radiusMiles: DealerRadius) => void;
   showVehiclePreview?: boolean;
   defaultView?: 'map' | 'list';
   maxResults?: number;
@@ -45,6 +52,12 @@ const DealerLocatorMap = ({
   vehicle,
   initialLocation = { lat: 33.6846, lng: -117.8265 }, // Irvine/OC default
   initialZipCode = 'Los Angeles, CA',
+  initialSearchZipCode,
+  radiusMiles = 25,
+  liveInventory: providedLiveInventory,
+  liveInventoryStatus: providedLiveInventoryStatus,
+  onLocationChange,
+  onRadiusChange,
   showVehiclePreview = true,
   defaultView = 'list',
   maxResults = 20,
@@ -60,6 +73,8 @@ const DealerLocatorMap = ({
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const [location, setLocation] = useState(initialZipCode);
+  const [searchZipCode, setSearchZipCode] = useState(initialSearchZipCode ?? initialZipCode.match(/\b\d{5}\b/)?.[0] ?? '');
+  const [currentRadiusMiles, setCurrentRadiusMiles] = useState<DealerRadius>(radiusMiles);
   // searchLocation is used for dealer filtering/distance calculations (only changes when user changes location)
   const [searchLocation, setSearchLocation] = useState(initialLocation);
   // mapViewCenter is used for map panning (changes on hover, doesn't affect dealer list)
@@ -78,7 +93,13 @@ const DealerLocatorMap = ({
     variant: PostLeadSubmissionVariant;
     dealer: DealerWithScore | null;
   } | null>(null);
-  const [liveInventory, setLiveInventory] = useState<LiveInventoryResponse | null>(null);
+  const [fetchedLiveInventory, setFetchedLiveInventory] = useState<LiveInventoryResponse | null>(null);
+  const [fetchedInventoryStatus, setFetchedInventoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const isInventoryExternallyProvided = providedLiveInventory !== undefined;
+  const liveInventory = isInventoryExternallyProvided ? providedLiveInventory : fetchedLiveInventory;
+  const liveInventoryStatus = isInventoryExternallyProvided
+    ? providedLiveInventoryStatus ?? (providedLiveInventory ? 'ready' : 'loading')
+    : fetchedInventoryStatus;
 
   // Google Places Autocomplete hook
   const {
@@ -95,22 +116,28 @@ const DealerLocatorMap = ({
   });
 
   useEffect(() => {
+    if (isInventoryExternallyProvided) return undefined;
     let cancelled = false;
 
-    setLiveInventory(null);
+    setFetchedLiveInventory(null);
+    setFetchedInventoryStatus('loading');
     fetchLiveInventoryForVehicle({
       make: vehicle.make,
       model: vehicle.model,
       year: vehicle.year,
+      zip: searchZipCode || undefined,
+      radius: currentRadiusMiles,
     })
       .then((inventory) => {
         if (!cancelled) {
-          setLiveInventory(inventory);
+          setFetchedLiveInventory(inventory);
+          setFetchedInventoryStatus('ready');
         }
       })
       .catch((error) => {
         if (!cancelled) {
-          setLiveInventory(null);
+          setFetchedLiveInventory(null);
+          setFetchedInventoryStatus('error');
         }
         console.warn('Live inventory unavailable:', error);
       });
@@ -118,7 +145,20 @@ const DealerLocatorMap = ({
     return () => {
       cancelled = true;
     };
-  }, [vehicle.make, vehicle.model, vehicle.year]);
+  }, [currentRadiusMiles, isInventoryExternallyProvided, searchZipCode, vehicle.make, vehicle.model, vehicle.year]);
+
+  useEffect(() => {
+    setLocation(initialZipCode);
+    setSearchZipCode(initialSearchZipCode ?? initialZipCode.match(/\b\d{5}\b/)?.[0] ?? '');
+    setCurrentRadiusMiles(radiusMiles);
+    setSearchLocation(initialLocation);
+    setMapViewCenter(initialLocation);
+    setHasInitializedCenter(false);
+  }, [initialLocation.lat, initialLocation.lng, initialSearchZipCode, initialZipCode, radiusMiles]);
+
+  useEffect(() => {
+    setCurrentRadiusMiles(radiusMiles);
+  }, [radiusMiles]);
 
   // Get dealers data based on search location (NOT map view center)
   const baseDealers = useMemo(() => {
@@ -135,9 +175,12 @@ const DealerLocatorMap = ({
   }, [vehicle.make, vehicle.model, vehicle.msrp, vehicle.priceMin, vehicle.priceMax, searchLocation.lat, searchLocation.lng]);
 
   const dealers = useMemo(() => {
-    const dealersWithLiveInventory = applyLiveInventoryToDealers(baseDealers, liveInventory);
+    if (liveInventoryStatus !== 'ready') return [];
+    const dealersWithLiveInventory = liveInventory?.source === 'autotrader'
+      ? (liveInventory.dealers.length > 0 ? applyLiveInventoryToDealers([], liveInventory) : [])
+      : applyLiveInventoryToDealers(baseDealers, liveInventory);
     return sortDealers(dealersWithLiveInventory, sortBy).slice(0, maxResults);
-  }, [baseDealers, liveInventory, sortBy, maxResults]);
+  }, [baseDealers, liveInventory, liveInventoryStatus, sortBy, maxResults]);
 
   // Center map on the #1 Best Deal dealer on initial load
   const [hasInitializedCenter, setHasInitializedCenter] = useState(false);
@@ -146,7 +189,9 @@ const DealerLocatorMap = ({
     if (!hasInitializedCenter && dealers.length > 0) {
       // Find the best deal dealer (first one when sorted by bestDeal)
       const bestDealDealer = dealers.find(d => d.dealScore.isBestDeal) || dealers[0];
-      if (bestDealDealer) {
+      // Autotrader records may omit coordinates; GoogleMapView geocodes their
+      // address for markers, so keep the map at the searched ZIP meanwhile.
+      if (bestDealDealer && (bestDealDealer.lat !== 0 || bestDealDealer.lng !== 0)) {
         setMapViewCenter({ lat: bestDealDealer.lat, lng: bestDealDealer.lng });
         setHasInitializedCenter(true);
       }
@@ -162,7 +207,7 @@ const DealerLocatorMap = ({
   // Handle hover from sidebar cards - pans map to dealer location
   const handleSidebarHover = useCallback((dealer: DealerWithScore | null) => {
     setHoveredDealerId(dealer?.id || null);
-    if (dealer) {
+    if (dealer && (dealer.lat !== 0 || dealer.lng !== 0)) {
       setMapViewCenter({ lat: dealer.lat, lng: dealer.lng });
     }
   }, []);
@@ -175,6 +220,12 @@ const DealerLocatorMap = ({
   const handleSortChange = (option: SortOption) => {
     setSortBy(option);
     setIsSortDropdownOpen(false);
+  };
+
+  const handleRadiusChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextRadius = Number(event.target.value) as DealerRadius;
+    setCurrentRadiusMiles(nextRadius);
+    onRadiusChange?.(nextRadius);
   };
 
   const handleLocationChange = () => {
@@ -211,6 +262,13 @@ const DealerLocatorMap = ({
       setSearchLocation({ lat: details.lat, lng: details.lng });
       setMapViewCenter({ lat: details.lat, lng: details.lng });
       setLocation(details.formattedAddress);
+      setSearchZipCode(details.zipCode || '');
+      onLocationChange?.({
+        label: details.formattedAddress,
+        lat: details.lat,
+        lng: details.lng,
+        zipCode: details.zipCode || undefined,
+      });
       setLocationInput('');
       clearPredictions();
       setShowAutocomplete(false);
@@ -290,12 +348,33 @@ const DealerLocatorMap = ({
           if (isPlacesReady) {
             const details = await reverseGeocode(latitude, longitude);
             setLocation(details.formattedAddress);
+            setSearchZipCode(details.zipCode || '');
+            onLocationChange?.({
+              label: details.formattedAddress,
+              lat: latitude,
+              lng: longitude,
+              zipCode: details.zipCode || undefined,
+            });
           } else {
             setLocation('Current Location');
+            setSearchZipCode('');
+            onLocationChange?.({
+              label: 'Current Location',
+              lat: latitude,
+              lng: longitude,
+              zipCode: undefined,
+            });
           }
         } catch (error) {
           console.error('Reverse geocode failed:', error);
           setLocation('Current Location');
+          setSearchZipCode('');
+          onLocationChange?.({
+            label: 'Current Location',
+            lat: latitude,
+            lng: longitude,
+            zipCode: undefined,
+          });
         }
         
         // Update both search location (for dealer filtering) and map view center
@@ -370,6 +449,10 @@ const DealerLocatorMap = ({
   );
 
   const totalInventory = dealers.reduce((sum, d) => sum + d.inventoryCount, 0);
+  const inventoryUpdatedTime = liveInventory?.fetchedAt
+    ? new Date(liveInventory.fetchedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : null;
+  const inventorySourceLabel = liveInventory?.source === 'autotrader' ? 'Autotrader' : 'Live dealer inventory';
 
   return (
     <div className="dealer-locator">
@@ -397,40 +480,52 @@ const DealerLocatorMap = ({
             Change
           </button>
           <span className="dealer-locator__location-divider">·</span>
-          <span className="dealer-locator__location-stats">
-            {dealers.length} dealers · {totalInventory} {vehicle.model} in stock
+          <span className="dealer-locator__location-stats" aria-live="polite">
+            {liveInventoryStatus === 'loading' && 'Loading Autotrader listings…'}
+            {liveInventoryStatus === 'error' && 'Autotrader listings unavailable'}
+            {liveInventoryStatus === 'ready' && `${dealers.length} dealers · ${totalInventory} ${vehicle.model} in stock · ${inventorySourceLabel}${inventoryUpdatedTime ? ` · Updated ${inventoryUpdatedTime}` : ''}`}
           </span>
         </div>
 
-        <div className="dealer-locator__sort">
-          <span className="dealer-locator__sort-label">Sort:</span>
-          <div className="dealer-locator__sort-dropdown">
-            <button
-              className="dealer-locator__sort-trigger"
-              onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
-              aria-expanded={isSortDropdownOpen}
-              aria-haspopup="listbox"
-            >
-              {sortOptions.find(o => o.value === sortBy)?.label}
-              <ChevronDown size={16} className={isSortDropdownOpen ? 'rotated' : ''} />
-            </button>
-            
-            {isSortDropdownOpen && (
-              <ul className="dealer-locator__sort-options" role="listbox">
-                {sortOptions.map(option => (
-                  <li key={option.value}>
-                    <button
-                      className={`dealer-locator__sort-option ${sortBy === option.value ? 'active' : ''}`}
-                      onClick={() => handleSortChange(option.value)}
-                      role="option"
-                      aria-selected={sortBy === option.value}
-                    >
-                      {option.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <div className="dealer-locator__toolbar-controls">
+          <label className="dealer-locator__radius-filter">
+            <span>Within</span>
+            <select value={currentRadiusMiles} onChange={handleRadiusChange} aria-label="Search radius">
+              {[10, 25, 50, 75].map((radius) => (
+                <option key={radius} value={radius}>{radius} miles</option>
+              ))}
+            </select>
+          </label>
+          <div className="dealer-locator__sort">
+            <span className="dealer-locator__sort-label">Sort:</span>
+            <div className="dealer-locator__sort-dropdown">
+              <button
+                className="dealer-locator__sort-trigger"
+                onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
+                aria-expanded={isSortDropdownOpen}
+                aria-haspopup="listbox"
+              >
+                {sortOptions.find(o => o.value === sortBy)?.label}
+                <ChevronDown size={16} className={isSortDropdownOpen ? 'rotated' : ''} />
+              </button>
+
+              {isSortDropdownOpen && (
+                <ul className="dealer-locator__sort-options" role="listbox">
+                  {sortOptions.map(option => (
+                    <li key={option.value}>
+                      <button
+                        className={`dealer-locator__sort-option ${sortBy === option.value ? 'active' : ''}`}
+                        onClick={() => handleSortChange(option.value)}
+                        role="option"
+                        aria-selected={sortBy === option.value}
+                      >
+                        {option.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -461,8 +556,9 @@ const DealerLocatorMap = ({
         <div className={`dealer-locator__list ${currentView === 'map' ? 'dealer-locator__list--hidden-mobile' : ''} ${isBottomSheetOpen ? 'dealer-locator__list--panel-open' : ''}`}>
           {dealers.length === 0 ? (
             <div className="dealer-locator__empty">
-              <p>No dealers found in your area.</p>
-              <p>Try expanding your search radius or changing your location.</p>
+              {liveInventoryStatus === 'loading' ? <p>Loading live dealer listings…</p> : null}
+              {liveInventoryStatus === 'error' ? <p>Live Autotrader listings could not be loaded. Try again shortly.</p> : null}
+              {liveInventoryStatus === 'ready' ? <><p>No live dealers found in this area.</p><p>Try expanding your search radius or changing your location.</p></> : null}
             </div>
           ) : (
             <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact' : ''}`} role="list">
@@ -502,7 +598,9 @@ const DealerLocatorMap = ({
             sidebarContent={
               dealers.length === 0 ? (
                 <div className="dealer-locator__empty">
-                  <p>No dealers found in your area.</p>
+                  {liveInventoryStatus === 'loading' ? <p>Loading live dealer listings…</p> : null}
+                  {liveInventoryStatus === 'error' ? <p>Live Autotrader listings could not be loaded.</p> : null}
+                  {liveInventoryStatus === 'ready' ? <p>No live dealers found in this area.</p> : null}
                 </div>
               ) : (
                 <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact' : ''}`} role="list">

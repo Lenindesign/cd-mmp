@@ -112,6 +112,9 @@ const toVehicleInventoryItem = (
   imageUrls: vehicle.imageUrls,
   exteriorColor: vehicle.exteriorColor,
   interiorColor: vehicle.interiorColor,
+  bodyStyle: vehicle.bodyStyle,
+  fuelType: vehicle.fuelType,
+  vehicleFeatures: vehicle.vehicleFeatures,
   mileage: vehicle.mileage,
   daysOnLot: vehicle.daysOnLot,
   recentPriceDropAmount: vehicle.recentPriceDropAmount,
@@ -137,9 +140,14 @@ export const applyLiveInventoryToDealers = (
   }
 
   if (liveInventory.source === 'autotrader') {
+    const bestDealDealerId = liveInventory.dealers
+      .filter((dealer) => dealer.inventory.length > 0)
+      .reduce<typeof liveInventory.dealers[number] | null>((best, dealer) => (
+        !best || dealer.lowestPrice < best.lowestPrice ? dealer : best
+      ), null)?.dealerId;
+
     return liveInventory.dealers.map((liveDealer): DealerWithScore => {
       const inventory = liveDealer.inventory.map(toVehicleInventoryItem);
-      const prices = inventory.map(item => item.price);
       return {
         id: liveDealer.dealerId,
         name: liveDealer.name,
@@ -170,7 +178,7 @@ export const applyLiveInventoryToDealers = (
           distanceScore: 0,
           ratingScore: 0,
           inventoryBonus: 0,
-          isBestDeal: prices.length > 0 && liveDealer.lowestPrice === Math.min(...prices),
+          isBestDeal: liveDealer.dealerId === bestDealDealerId,
         },
       };
     });

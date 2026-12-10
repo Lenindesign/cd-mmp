@@ -141,7 +141,10 @@ export const DealerDetailContent = ({
                         <> · Stock {item.stockNumber}</>
                       )}
                       {!item.isNew && item.mileage && (
-                        <> · {item.mileage.toLocaleString()} mi</>
+                        <> · Vehicle mileage: {item.mileage.toLocaleString()} mi</>
+                      )}
+                      {item.daysOnLot !== undefined && (
+                        <> · {item.daysOnLot} {item.daysOnLot === 1 ? 'day' : 'days'} on lot</>
                       )}
                     </span>
                   </div>

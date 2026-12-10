@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   if (env.AUTOTRADER_LIVE_INVENTORY) process.env.AUTOTRADER_LIVE_INVENTORY = env.AUTOTRADER_LIVE_INVENTORY;
   if (env.AUTOTRADER_COOKIE) process.env.AUTOTRADER_COOKIE = env.AUTOTRADER_COOKIE;
+  const inventoryProxyUrl = env.AUTOTRADER_INVENTORY_PROXY_URL?.replace(/\/+$/, '');
 
   return {
   plugins: [
@@ -22,6 +23,18 @@ export default defineConfig(({ mode }) => {
 
           try {
             const url = new URL(req.url, 'http://localhost');
+            if (inventoryProxyUrl) {
+              const upstreamUrl = new URL('/.netlify/functions/live-inventory', inventoryProxyUrl);
+              upstreamUrl.search = url.search;
+              const upstreamResponse = await fetch(upstreamUrl, {
+                headers: { Accept: 'application/json' },
+              });
+              res.statusCode = upstreamResponse.status;
+              res.setHeader('Content-Type', upstreamResponse.headers.get('content-type') || 'application/json');
+              res.end(await upstreamResponse.text());
+              return;
+            }
+
             const year = Number(url.searchParams.get('year') || '');
             const radiusParameter = url.searchParams.get('radius');
             const radius = radiusParameter !== null && radiusParameter !== ''

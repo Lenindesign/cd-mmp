@@ -459,6 +459,12 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
             defaultView="list"
             initialLocation={{ lat: marketLocation.lat, lng: marketLocation.lng }}
             initialZipCode={marketLocation.label}
+            initialSearchZipCode={marketLocation.zipCode}
+            radiusMiles={marketIntelligenceRadius}
+            liveInventory={liveInventory}
+            liveInventoryStatus={liveInventoryStatus}
+            onLocationChange={setMarketLocation}
+            onRadiusChange={setMarketIntelligenceRadius}
           />
         </section>
       </main>

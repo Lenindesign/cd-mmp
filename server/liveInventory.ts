@@ -255,7 +255,20 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     });
     const priorPrices = pricingHistory.map(entry => entry.price);
     const ownerName = textValue(asRecord(location)?.name);
-    const website = `https://www.autotrader.com/cars-for-sale/vehicle/${encodeURIComponent(textValue(listing.vin, listing.id))}`;
+    const detailUrl = textValue(
+      listing.listingUrl,
+      listing.vehicleUrl,
+      listing.vdpUrl,
+      listing.detailUrl,
+      listing.url
+    );
+    const listingId = textValue(listing.listingId, listing.id);
+    const vehicleUrl = detailUrl
+      ? new URL(detailUrl, 'https://www.autotrader.com').toString()
+      : listingId
+        ? `https://www.autotrader.com/cars-for-sale/vehicle/${encodeURIComponent(listingId)}`
+        : undefined;
+    const dealerWebsite = textValue(owner.website, location?.website);
     const imageUrls = readListingImages(listing);
     const vehicle: LiveInventoryVehicle = {
       year: numericValue(listing.year) ?? request.year ?? 0,
@@ -284,7 +297,7 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       titleStatus: vhr.includes('NO_SALVAGE_TITLE') ? 'Clean' : undefined,
       isCertified: textValue(listing.listingType).toUpperCase() === 'CERTIFIED',
       isNew: textValue(listing.listingType).toUpperCase() === 'NEW',
-      dealerUrl: website,
+      dealerUrl: vehicleUrl,
     };
     const current = dealers.get(dealerId) ?? {
       dealerId,
@@ -301,7 +314,7 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
           : undefined,
         owner.phone
       ),
-      website,
+      website: dealerWebsite,
       lat: 0,
       lng: 0,
       locationQuery: [address?.address1, city, state, zipCode].filter(Boolean).join(', '),

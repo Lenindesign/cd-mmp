@@ -165,6 +165,9 @@ const ForSaleNearYou = ({
                   {/* Price */}
                   <div className="for-sale__card-price">
                     <span className="for-sale__card-price-value">{formatPrice(listing.price)}</span>
+                    {listing.msrp && listing.msrp > 0 && (
+                      <span className="for-sale__card-price-msrp">MSRP {formatPrice(listing.msrp)}</span>
+                    )}
                     {listing.originalPrice && listing.originalPrice > listing.price && (
                       <span className="for-sale__card-price-original">{formatPrice(listing.originalPrice)}</span>
                     )}
@@ -174,7 +177,7 @@ const ForSaleNearYou = ({
                   <div className="for-sale__card-specs">
                     <div className="for-sale__card-spec">
                       <Gauge size={14} />
-                      <span>{listing.mileage ? `${formatMileage(listing.mileage)} mi` : 'Mileage not reported'}</span>
+                      <span>Vehicle mileage: {listing.mileage ? `${formatMileage(listing.mileage)} mi` : 'not reported'}</span>
                     </div>
                     <div className="for-sale__card-spec">
                       <Calendar size={14} />
@@ -193,7 +196,7 @@ const ForSaleNearYou = ({
                   <div className="for-sale__card-dealer">
                     <div className="for-sale__card-dealer-info">
                       <span className="for-sale__card-dealer-name">{listing.dealerName}</span>
-                      <span className="for-sale__card-dealer-distance">{listing.distance} miles away</span>
+                      <span className="for-sale__card-dealer-distance">Dealer distance: {listing.distance} miles away</span>
                     </div>
                     {listing.dealerRating && (
                       <div className="for-sale__card-dealer-rating">

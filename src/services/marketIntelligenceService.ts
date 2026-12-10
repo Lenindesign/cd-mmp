@@ -5,6 +5,7 @@ import {
 } from './dealerService';
 import { applyLiveInventoryToDealers, type LiveInventoryResponse } from './liveInventoryService';
 import type { Vehicle } from './vehicleService';
+import type { GoogleMapsGeocoder } from '../types/google';
 
 export type DealerRadius = 10 | 25 | 50 | 75;
 export type VehicleCondition = 'new' | 'used';
@@ -99,6 +100,104 @@ export const resolveMarketLocationFromZip = (zipCode: string): MarketLocation | 
   if (!match) return null;
 
   return { ...match.location, zipCode: cleanZip };
+};
+
+const loadGoogleMapsGeocoder = async (apiKey: string): Promise<GoogleMapsGeocoder> => {
+  if (typeof window === 'undefined') throw new Error('ZIP lookup is only available in the browser.');
+  if (window.google?.maps?.Geocoder) return new window.google.maps.Geocoder();
+  if (!apiKey) throw new Error('Google Maps is not configured for ZIP lookup.');
+
+  await new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>('script[src*="maps.googleapis.com/maps/api/js"]');
+    const script = existingScript ?? document.createElement('script');
+    let settled = false;
+    let pollId = 0;
+    const timeoutId = window.setTimeout(() => finish(new Error('Google Maps did not load.')), 10000);
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      window.clearInterval(pollId);
+      script.removeEventListener('load', onLoad);
+      script.removeEventListener('error', onError);
+      if (error) reject(error);
+      else resolve();
+    };
+    const checkReady = () => {
+      if (window.google?.maps?.Geocoder) finish();
+    };
+    const onLoad = () => checkReady();
+    const onError = () => finish(new Error('Unable to load Google Maps for ZIP lookup.'));
+
+    script.addEventListener('load', onLoad);
+    script.addEventListener('error', onError);
+    pollId = window.setInterval(checkReady, 100);
+
+    if (!existingScript) {
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`;
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+    checkReady();
+  });
+
+  const Geocoder = window.google?.maps?.Geocoder;
+  if (!Geocoder) throw new Error('Google Maps geocoder is unavailable.');
+  return new Geocoder();
+};
+
+export const geocodeMarketLocationFromZip = async (
+  zipCode: string,
+  apiKey: string
+): Promise<MarketLocation | null> => {
+  const cleanZip = zipCode.replace(/\D/g, '').slice(0, 5);
+  if (!/^\d{5}$/.test(cleanZip)) return null;
+
+  const geocoder = await loadGoogleMapsGeocoder(apiKey);
+  return new Promise((resolve, reject) => {
+    geocoder.geocode(
+      { address: `${cleanZip}, USA`, componentRestrictions: { country: 'US' } },
+      (results, status) => {
+        if (status === 'ZERO_RESULTS') {
+          resolve(null);
+          return;
+        }
+        if (status !== 'OK') {
+          reject(new Error(`Google Maps ZIP lookup failed: ${status}`));
+          return;
+        }
+        if (!results?.length) {
+          resolve(null);
+          return;
+        }
+
+        const result = results.find((candidate) => {
+          const country = candidate.address_components.find((part) => part.types.includes('country'));
+          const postalCode = candidate.address_components.find((part) => part.types.includes('postal_code'))?.long_name.replace(/\D/g, '');
+          return country?.short_name === 'US' && postalCode?.startsWith(cleanZip);
+        });
+        if (!result) {
+          resolve(null);
+          return;
+        }
+
+        const component = (type: string) => result.address_components.find((part) => part.types.includes(type));
+        const city = component('locality')
+          ?? component('postal_town')
+          ?? component('sublocality_level_1')
+          ?? component('administrative_area_level_2');
+        const state = component('administrative_area_level_1');
+        const label = [city?.long_name, state?.short_name].filter(Boolean).join(', ') || cleanZip;
+        resolve({
+          label,
+          lat: result.geometry.location.lat(),
+          lng: result.geometry.location.lng(),
+          zipCode: cleanZip,
+        });
+      }
+    );
+  });
 };
 
 const CURRENT_MODEL_YEAR = 2026;
@@ -236,7 +335,7 @@ export const getVehicleMarketInventory = ({
     .filter((dealer) => dealer.inventory.length > 0);
   const dataSource = localLiveDealers.length > 0 ? 'live' : 'sample';
   const sourceDealers = dataSource === 'live' ? localLiveDealers : rawDealers;
-  const dealers = sourceDealers
+  const dealersWithPrices = sourceDealers
     .map((dealer) => {
       const inventory = dealer.inventory.filter((unit) => unit.isNew === (condition === 'new'));
       const prices = inventory.map((unit) => unit.price);
@@ -250,6 +349,14 @@ export const getVehicleMarketInventory = ({
       };
     })
     .filter((dealer) => dealer.inventoryCount > 0);
+  const bestDealDealerId = dealersWithPrices
+    .reduce<(typeof dealersWithPrices)[number] | null>((best, dealer) => (
+      !best || dealer.lowestPrice < best.lowestPrice ? dealer : best
+    ), null)?.id;
+  const dealers = dealersWithPrices.map((dealer) => ({
+    ...dealer,
+    dealScore: { ...dealer.dealScore, isBestDeal: dealer.id === bestDealDealerId },
+  }));
 
   const baseMatches = dealers.flatMap((dealer) =>
     dealer.inventory.map((unit) => ({ dealer, unit }))

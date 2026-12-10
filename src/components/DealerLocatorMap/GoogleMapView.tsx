@@ -1,9 +1,9 @@
-import { useCallback, useState, useEffect, type ReactNode } from 'react';
+import { useCallback, useState, useEffect, useMemo, type ReactNode } from 'react';
 import { APIProvider, Map, useMap } from '@vis.gl/react-google-maps';
 import { List, X } from 'lucide-react';
 import type { DealerWithScore } from '../../services/dealerService';
 import DealerMarker from './DealerMarker';
-import type { GoogleMapsGeocoderResult } from '../../types/google';
+import type { GoogleMapsGeocoder, GoogleMapsGeocoderResult } from '../../types/google';
 import './DealerLocatorMap.css';
 
 // Note: When using mapId, styles must be configured in Google Cloud Console
@@ -27,6 +27,7 @@ interface GoogleMapViewProps {
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
   vehicleName?: string;
+  searchRadiusMiles?: number;
   listingPhotosOnly?: boolean;
   sidebarContent?: ReactNode;
   sidebarTitle?: string;
@@ -37,6 +38,17 @@ interface GoogleMapViewProps {
 }
 
 // Inner component that uses the map context and handles center changes
+const geocodeAddress = (
+  geocoder: GoogleMapsGeocoder,
+  address: string
+): Promise<GoogleMapsGeocoderResult | null> => new Promise((resolve) => {
+  geocoder.geocode({ address }, (results, status) => {
+    resolve(status === 'OK' ? results?.[0] ?? null : null);
+  });
+});
+
+const wait = (milliseconds: number) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+
 const MapContent = ({
   dealers,
   center,
@@ -44,42 +56,96 @@ const MapContent = ({
   hoveredDealerId,
   onDealerSelect,
   onDealerHover,
-  vehicleImage,
-  vehicleImages,
   vehicleName,
-  listingPhotosOnly,
+  searchRadiusMiles,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
   const map = useMap();
-  const [mapDealers, setMapDealers] = useState(() => dealers.filter(dealer =>
-    !dealer.locationQuery && (dealer.lat !== 0 || dealer.lng !== 0)
-  ));
+  const dealerLocationKey = dealers
+    .map((dealer) => `${dealer.id}:${dealer.lat},${dealer.lng}:${dealer.locationQuery ?? ''}`)
+    .join('|');
+  const dealerLocations = useMemo(() => dealers.map((dealer) => ({
+    id: dealer.id,
+    lat: dealer.lat,
+    lng: dealer.lng,
+    locationQuery: dealer.locationQuery,
+  })), [dealerLocationKey]);
+  const [resolvedLocations, setResolvedLocations] = useState<Record<string, { lat: number; lng: number }>>(
+    () => Object.fromEntries(dealers
+      .filter((dealer) => !dealer.locationQuery && (dealer.lat !== 0 || dealer.lng !== 0))
+      .map((dealer) => [dealer.id, { lat: dealer.lat, lng: dealer.lng }]))
+  );
+  const mapDealers = useMemo(() => dealers.flatMap((dealer) => {
+    const location = resolvedLocations[dealer.id];
+    return location ? [{ ...dealer, ...location }] : [];
+  }), [dealers, resolvedLocations]);
+
+  const selectedMapDealer = mapDealers.find((dealer) => dealer.id === selectedDealerId);
+
+  useEffect(() => {
+    const Circle = window.google?.maps?.Circle;
+    if (!map || !Circle || !searchRadiusMiles) return undefined;
+    const radiusCircle = new Circle({
+      map,
+      center,
+      radius: searchRadiusMiles * 1609.344,
+      clickable: false,
+      fillColor: '#1B5F8A',
+      fillOpacity: 0.055,
+      strokeColor: '#1B5F8A',
+      strokeOpacity: 0.45,
+      strokeWeight: 1,
+      zIndex: 1,
+    });
+    return () => radiusCircle.setMap(null);
+  }, [map, center.lat, center.lng, searchRadiusMiles]);
+
+  useEffect(() => {
+    if (map && selectedMapDealer) {
+      map.panTo({ lat: selectedMapDealer.lat, lng: selectedMapDealer.lng });
+    }
+  }, [map, selectedMapDealer?.id, selectedMapDealer?.lat, selectedMapDealer?.lng]);
 
   useEffect(() => {
     let cancelled = false;
     const MapsGeocoder = window.google?.maps?.Geocoder;
     if (!MapsGeocoder) {
-      setMapDealers(dealers.filter(dealer => !dealer.locationQuery && (dealer.lat !== 0 || dealer.lng !== 0)));
       return undefined;
     }
     const geocoder = new MapsGeocoder();
-    Promise.all(dealers.map(async dealer => {
-      if (!dealer.locationQuery) return (dealer.lat !== 0 || dealer.lng !== 0) ? dealer : null;
-      try {
-        const result = await new Promise<GoogleMapsGeocoderResult | null>(resolve => {
-          geocoder.geocode({ address: dealer.locationQuery }, (results, status) => {
-            resolve(status === 'OK' ? results?.[0] ?? null : null);
-          });
-        });
-        const position = result?.geometry.location;
-        return position ? { ...dealer, lat: position.lat(), lng: position.lng() } : null;
-      } catch {
-        return null;
+    const resolveDealerLocations = async () => {
+      const nextLocations: Record<string, { lat: number; lng: number }> = {};
+      for (let index = 0; index < dealerLocations.length; index += 1) {
+        const dealer = dealerLocations[index];
+        if (cancelled) return;
+        if (!dealer.locationQuery) {
+          if (dealer.lat !== 0 || dealer.lng !== 0) nextLocations[dealer.id] = { lat: dealer.lat, lng: dealer.lng };
+          continue;
+        }
+
+        // Google may rate-limit a burst of geocoding requests. Resolve one at a
+        // time and briefly retry transient failures so every dealer gets a pin.
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const result = await geocodeAddress(geocoder, dealer.locationQuery);
+            const position = result?.geometry.location;
+            if (position) {
+              nextLocations[dealer.id] = { lat: position.lat(), lng: position.lng() };
+              break;
+            }
+          } catch {
+            // Keep this dealer unplotted if the provider rejects the address.
+          }
+          if (attempt < 2) await wait(350 * (attempt + 1));
+        }
+        // Leave a small gap between address lookups to avoid triggering the
+        // browser geocoder's per-second request limit.
+        if (index < dealerLocations.length - 1) await wait(180);
       }
-    })).then(results => {
-      if (!cancelled) setMapDealers(results.filter((dealer): dealer is DealerWithScore => Boolean(dealer)));
-    });
+      if (!cancelled) setResolvedLocations(nextLocations);
+    };
+    void resolveDealerLocations();
     return () => { cancelled = true; };
-  }, [dealers]);
+  }, [dealerLocations]);
 
   // Update map center when center prop changes
   useEffect(() => {
@@ -112,10 +178,7 @@ const MapContent = ({
           isHovered={hoveredDealerId === dealer.id}
           onClick={() => handleMarkerClick(dealer)}
           onHover={handleMarkerHover}
-          vehicleImage={vehicleImage}
-          vehicleImages={vehicleImages}
           vehicleName={vehicleName}
-          listingPhotosOnly={listingPhotosOnly}
         />
       ))}
     </>
@@ -131,10 +194,8 @@ const GoogleMapView = ({
   onDealerHover,
   apiKey,
   mapId,
-  vehicleImage,
-  vehicleImages,
   vehicleName,
-  listingPhotosOnly,
+  searchRadiusMiles,
   sidebarContent,
   sidebarTitle = 'Dealers',
   dealerDetailContent,
@@ -275,10 +336,8 @@ const GoogleMapView = ({
             hoveredDealerId={hoveredDealerId}
             onDealerSelect={onDealerSelect}
             onDealerHover={onDealerHover}
-            vehicleImage={vehicleImage}
-            vehicleImages={vehicleImages}
             vehicleName={vehicleName}
-            listingPhotosOnly={listingPhotosOnly}
+            searchRadiusMiles={searchRadiusMiles}
           />
         </Map>
       </APIProvider>

@@ -324,6 +324,12 @@
   text-decoration: line-through;
 }
 
+.for-sale__card-price-msrp {
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  color: var(--color-gray-600);
+}
+
 /* Specs Row */
 .for-sale__card-specs {
   display: flex;

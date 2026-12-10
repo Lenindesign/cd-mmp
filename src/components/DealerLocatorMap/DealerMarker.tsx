@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { InfoWindow, Marker, useMarkerRef } from '@vis.gl/react-google-maps';
 import { Award, Star, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { DealerWithScore } from '../../services/dealerService';
@@ -12,10 +12,7 @@ interface DealerMarkerProps {
   isHovered?: boolean;
   onClick?: () => void;
   onHover?: (dealer: DealerWithScore | null) => void;
-  vehicleImage?: string;
-  vehicleImages?: string[]; // Array of images for slideshow
   vehicleName?: string;
-  listingPhotosOnly?: boolean;
 }
 
 const DealerMarker = ({
@@ -25,31 +22,30 @@ const DealerMarker = ({
   isHovered = false,
   onClick,
   onHover,
-  vehicleImage,
-  vehicleImages = [],
   vehicleName,
-  listingPhotosOnly = false,
 }: DealerMarkerProps) => {
   const [markerRef, marker] = useMarkerRef();
   const [showInfoWindow, setShowInfoWindow] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [currentListingIndex, setCurrentListingIndex] = useState(0);
   const [hasImageError, setHasImageError] = useState(false);
+  const infoWindowCloseTimer = useRef<number | null>(null);
 
-  const autotraderImages = dealer.inventorySourceName === 'Autotrader'
-    ? Array.from(new Set(dealer.inventory.flatMap((item) => [...(item.imageUrls ?? []), item.imageUrl].filter((image): image is string => Boolean(image)))))
+  const dealerListings = [...dealer.inventory].sort((a, b) => a.price - b.price);
+  const dealerInventorySignature = dealerListings
+    .map((unit) => unit.vin ?? unit.stockNumber ?? `${unit.year}-${unit.trim}-${unit.price}`)
+    .join('|');
+  const activeListing = dealerListings[currentListingIndex] ?? dealerListings[0];
+  const listingImages = activeListing
+    ? Array.from(new Set([...(activeListing.imageUrls ?? []), activeListing.imageUrl].filter((image): image is string => Boolean(image))))
     : [];
-  const allImages = autotraderImages.length > 0
-    ? autotraderImages
-    : dealer.inventorySourceName === 'Autotrader'
-      ? []
-      : listingPhotosOnly
-        ? []
-        : vehicleImages.length > 0
-        ? vehicleImages
-        : vehicleImage
-          ? [vehicleImage]
-          : [];
+  const allImages = listingImages;
+  const listingUrl = activeListing?.dealerUrl;
   const imageSignature = allImages.join('|');
+
+  useEffect(() => {
+    setCurrentListingIndex(0);
+  }, [dealer.id, dealerInventorySignature]);
 
   useEffect(() => {
     setCurrentImageIndex(0);
@@ -58,6 +54,12 @@ const DealerMarker = ({
   useEffect(() => {
     setHasImageError(false);
   }, [allImages[currentImageIndex], imageSignature]);
+
+  useEffect(() => () => {
+    if (infoWindowCloseTimer.current !== null) {
+      window.clearTimeout(infoWindowCloseTimer.current);
+    }
+  }, []);
 
   const handlePrevImage = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -69,6 +71,13 @@ const DealerMarker = ({
     setCurrentImageIndex(prev => (prev === allImages.length - 1 ? 0 : prev + 1));
   }, [allImages.length]);
 
+  const handleListingChange = useCallback((direction: -1 | 1, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (dealerListings.length < 2) return;
+    setCurrentListingIndex((current) => (current + direction + dealerListings.length) % dealerListings.length);
+    setCurrentImageIndex(0);
+  }, [dealerListings.length]);
+
   const handleClick = useCallback(() => {
     onClick?.();
     setShowInfoWindow(true);
@@ -79,14 +88,35 @@ const DealerMarker = ({
   }, []);
 
   const handleMouseEnter = useCallback(() => {
+    if (infoWindowCloseTimer.current !== null) {
+      window.clearTimeout(infoWindowCloseTimer.current);
+      infoWindowCloseTimer.current = null;
+    }
     onHover?.(dealer);
     setShowInfoWindow(true);
   }, [dealer, onHover]);
 
   const handleMouseLeave = useCallback(() => {
     onHover?.(null);
-    setShowInfoWindow(false);
+    // Keep the popup alive briefly while the pointer travels from the map pin
+    // into the InfoWindow. Without this bridge, the popup closes under the
+    // pointer and appears to chase it.
+    infoWindowCloseTimer.current = window.setTimeout(() => {
+      setShowInfoWindow(false);
+      infoWindowCloseTimer.current = null;
+    }, 180);
   }, [onHover]);
+
+  const handleInfoWindowEnter = useCallback(() => {
+    if (infoWindowCloseTimer.current !== null) {
+      window.clearTimeout(infoWindowCloseTimer.current);
+      infoWindowCloseTimer.current = null;
+    }
+  }, []);
+
+  const handleInfoWindowLeave = useCallback(() => {
+    setShowInfoWindow(false);
+  }, []);
 
   // Determine marker style based on state
   const getMarkerStyle = () => {
@@ -94,10 +124,10 @@ const DealerMarker = ({
       return {
         background: '#DBCA8B',
         borderColor: '#A59143',
-        scale: isSelected || isHovered ? 1.3 : 1.1,
+        scale: 1.1,
       };
     }
-    if (isSelected || isHovered) {
+    if (isSelected) {
       return {
         background: '#1B5F8A',
         borderColor: '#154d70',
@@ -152,15 +182,20 @@ const DealerMarker = ({
         <InfoWindow
           anchor={marker}
           onCloseClick={handleInfoWindowClose}
+          disableAutoPan
           className="dealer-info-window"
         >
-          <div className="dealer-info-window__content">
+          <div
+            className="dealer-info-window__content"
+            onMouseEnter={handleInfoWindowEnter}
+            onMouseLeave={handleInfoWindowLeave}
+          >
             {/* Vehicle Image Slideshow */}
             {allImages.length > 0 && !hasImageError && (
               <div className="dealer-info-window__slideshow">
                 <img
                   src={allImages[currentImageIndex]} 
-                  alt={`${vehicleName || 'Vehicle'} - Photo ${currentImageIndex + 1}`} 
+                  alt={`${activeListing ? `${activeListing.year} ${activeListing.make} ${activeListing.model}` : vehicleName || 'Vehicle'} - Photo ${currentImageIndex + 1}`}
                   className="dealer-info-window__slide-image"
                   onError={() => setHasImageError(true)}
                 />
@@ -199,10 +234,10 @@ const DealerMarker = ({
             )}
             {allImages.length > 0 && hasImageError && (
               <div className="dealer-info-window__image-missing" role="img" aria-label="Vehicle photo unavailable">
-                {listingPhotosOnly ? 'Listing photo unavailable' : 'Vehicle photo unavailable'}
+                Listing photo unavailable
               </div>
             )}
-            {listingPhotosOnly && allImages.length === 0 && (
+            {allImages.length === 0 && (
               <div className="dealer-info-window__image-missing" role="img" aria-label="Listing photo unavailable">
                 Listing photo unavailable
               </div>
@@ -217,6 +252,36 @@ const DealerMarker = ({
               )}
               
               <h3 className="dealer-info-window__name">{dealer.name}</h3>
+
+              {activeListing && (
+                <>
+                  <div className="dealer-info-window__vehicle-title">
+                    {activeListing.year} {activeListing.make} {activeListing.model} {activeListing.trim}
+                  </div>
+                  <div className="dealer-info-window__vehicle-mileage">
+                    {activeListing.isNew
+                      ? 'New vehicle'
+                      : activeListing.mileage !== undefined
+                        ? `Vehicle mileage: ${activeListing.mileage.toLocaleString()} mi`
+                        : 'Vehicle mileage: not reported'}
+                  </div>
+                </>
+              )}
+
+              {dealerListings.length > 0 && (
+                <div className="dealer-info-window__inventory-nav" aria-label="Dealer inventory">
+                  <span>{dealerListings.length} {dealerListings.length === 1 ? 'matching car' : 'matching cars'}</span>
+                  <div className="dealer-info-window__inventory-controls">
+                    <button type="button" onClick={(e) => handleListingChange(-1, e)} disabled={dealerListings.length < 2} aria-label={`Previous vehicle at ${dealer.name}`}>
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span>{currentListingIndex + 1} of {dealerListings.length}</span>
+                    <button type="button" onClick={(e) => handleListingChange(1, e)} disabled={dealerListings.length < 2} aria-label={`Next vehicle at ${dealer.name}`}>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
               
               <div className="dealer-info-window__meta">
                 {dealer.rating > 0 && (
@@ -227,22 +292,28 @@ const DealerMarker = ({
                   </div>
                 )}
                 <span className="dealer-info-window__distance">
-                  {formatDistance(dealer.distance || 0)}
+                  Dealer distance: {formatDistance(dealer.distance || 0)} away
                 </span>
               </div>
               
               <div className="dealer-info-window__price-row">
                 <span className="dealer-info-window__price">
-                  from {formatPrice(dealer.lowestPrice)}
+                  {activeListing ? formatPrice(activeListing.price) : `from ${formatPrice(dealer.lowestPrice)}`}
                 </span>
+                {activeListing?.daysOnLot !== undefined && (
+                  <span className="dealer-info-window__days-on-lot">
+                    {activeListing.daysOnLot} {activeListing.daysOnLot === 1 ? 'day' : 'days'} on lot
+                  </span>
+                )}
               </div>
               
               <div className="dealer-info-window__actions">
                 <a
-                  href={`tel:${dealer.phone.replace(/[^0-9]/g, '')}`}
+                  href={listingUrl || `tel:${dealer.phone.replace(/[^0-9]/g, '')}`}
                   className="dealer-info-window__action dealer-info-window__action--primary"
+                  {...(listingUrl ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 >
-                  Call
+                  {listingUrl ? 'View listing' : 'Call'}
                 </a>
                 <a
                   href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${dealer.address}, ${dealer.city}, ${dealer.state}`)}`}

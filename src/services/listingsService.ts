@@ -28,6 +28,7 @@ export interface Listing {
   model: string;
   trim: string;
   price: number;
+  msrp?: number;
   priceBadge?: 'Great Price' | 'Good Price';
   originalPrice?: number;
   mileage: number;
