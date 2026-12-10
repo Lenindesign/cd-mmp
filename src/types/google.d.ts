@@ -32,6 +32,23 @@ interface GoogleMapsGeocoder {
   ) => void;
 }
 
+interface GoogleMapsCircle {
+  setMap: (map: unknown | null) => void;
+}
+
+interface GoogleMapsCircleOptions {
+  map?: unknown;
+  center: { lat: number; lng: number };
+  radius: number;
+  clickable?: boolean;
+  fillColor?: string;
+  fillOpacity?: number;
+  strokeColor?: string;
+  strokeOpacity?: number;
+  strokeWeight?: number;
+  zIndex?: number;
+}
+
 // Google One Tap types
 interface GoogleOneTapConfig {
   client_id: string;
@@ -85,6 +102,7 @@ declare global {
       // Google Maps API
       maps?: {
         Geocoder: new () => GoogleMapsGeocoder;
+        Circle: new (options: GoogleMapsCircleOptions) => GoogleMapsCircle;
         importLibrary: (library: string) => Promise<unknown>;
         places?: {
           Place?: unknown;
