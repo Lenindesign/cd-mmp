@@ -663,6 +663,7 @@ const MarketIntelligenceSnapshot = ({
   });
   const [isResolvingZip, setIsResolvingZip] = useState(false);
   const [activeLocalDealKey, setActiveLocalDealKey] = useState<string | null>(null);
+  const [pinnedInventoryChartDealKey, setPinnedInventoryChartDealKey] = useState<string | null>(null);
   const [localDealSort, setLocalDealSort] = useState<LocalDealSort>('price');
   const [localDealTrim, setLocalDealTrim] = useState('all');
   const [localDealPriceFilter, setLocalDealPriceFilter] = useState<LocalDealPriceFilter>('any');
@@ -686,6 +687,8 @@ const MarketIntelligenceSnapshot = ({
   }, []);
 
   const showActiveLocalDeal = (localDealKey: string) => {
+    if (pinnedInventoryChartDealKey && pinnedInventoryChartDealKey !== localDealKey) return;
+
     if (activeLocalDealTimeoutRef.current !== null) {
       window.clearTimeout(activeLocalDealTimeoutRef.current);
       activeLocalDealTimeoutRef.current = null;
@@ -695,6 +698,8 @@ const MarketIntelligenceSnapshot = ({
   };
 
   const scheduleClearActiveLocalDeal = () => {
+    if (pinnedInventoryChartDealKey) return;
+
     if (activeLocalDealTimeoutRef.current !== null) {
       window.clearTimeout(activeLocalDealTimeoutRef.current);
     }
@@ -703,6 +708,20 @@ const MarketIntelligenceSnapshot = ({
       setActiveLocalDealKey(null);
       activeLocalDealTimeoutRef.current = null;
     }, 220);
+  };
+
+  const pinInventoryChartDeal = (localDealKey: string) => {
+    if (activeLocalDealTimeoutRef.current !== null) {
+      window.clearTimeout(activeLocalDealTimeoutRef.current);
+      activeLocalDealTimeoutRef.current = null;
+    }
+    setPinnedInventoryChartDealKey(localDealKey);
+    setActiveLocalDealKey(localDealKey);
+  };
+
+  const dismissInventoryChartDeal = () => {
+    setPinnedInventoryChartDealKey(null);
+    setActiveLocalDealKey(null);
   };
 
   const market = useMemo(
@@ -1022,6 +1041,16 @@ const MarketIntelligenceSnapshot = ({
     };
   });
   const activeChartPoint = localChartPoints.find(({ key }) => key === activeLocalDealKey);
+
+  useEffect(() => {
+    if (pinnedInventoryChartDealKey && (
+      activeModalView !== 'chart' ||
+      !localChartPoints.some(({ key }) => key === pinnedInventoryChartDealKey)
+    )) {
+      setPinnedInventoryChartDealKey(null);
+      setActiveLocalDealKey(null);
+    }
+  }, [activeModalView, localChartPoints, pinnedInventoryChartDealKey]);
   const comparedLocalMatches = compareLocalDealKeys
     .map((key) => market.matches.find((match) => getLocalDealKey(match) === key))
     .filter((match): match is MarketInventoryMatch => Boolean(match));
@@ -1586,12 +1615,14 @@ const MarketIntelligenceSnapshot = ({
                           style={{ left: `${left}%`, top: `${top}%` }}
                           aria-label={`${getVehicleMatchTitle(match)}, ${formatPrice(match.unit.price)}, ${match.dealer.name}, ${isUsed ? metricValue === undefined ? 'mileage not reported' : `${formatMileageValue(metricValue)}` : metricValue === undefined ? 'MSRP savings not available' : `${formatPrice(metricValue)} under MSRP`}`}
                           aria-describedby={activeLocalDealKey === key ? `${idPrefix}-chart-card` : undefined}
+                          aria-pressed={pinnedInventoryChartDealKey === key}
+                          onClick={() => pinInventoryChartDeal(key)}
                           onMouseEnter={() => showActiveLocalDeal(key)}
                           onMouseLeave={scheduleClearActiveLocalDeal}
                           onFocus={() => showActiveLocalDeal(key)}
                           onBlur={scheduleClearActiveLocalDeal}
                         >
-                          <span />
+                          <span className="market-snapshot__inventory-chart-dot-center" />
                         </button>
                       ))}
                       {activeChartPoint && (
@@ -1602,6 +1633,14 @@ const MarketIntelligenceSnapshot = ({
                           onMouseEnter={() => showActiveLocalDeal(activeChartPoint.key)}
                           onMouseLeave={scheduleClearActiveLocalDeal}
                         >
+                          {pinnedInventoryChartDealKey === activeChartPoint.key && (
+                            <button
+                              className="market-snapshot__inventory-chart-card-close"
+                              type="button"
+                              aria-label="Close listing details"
+                              onClick={dismissInventoryChartDeal}
+                            >×</button>
+                          )}
                           <OptimizedImage
                             src={activeChartPoint.match.unit.imageUrl ?? activeChartPoint.match.unit.imageUrls?.[0] ?? ''}
                             alt={`${getVehicleMatchTitle(activeChartPoint.match)} listing photo`}

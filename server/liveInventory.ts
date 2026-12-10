@@ -257,12 +257,19 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     const ownerName = textValue(asRecord(location)?.name);
     const detailUrl = textValue(
       listing.listingUrl,
+      listing.listingDetailUrl,
       listing.vehicleUrl,
+      listing.vehicleDetailUrl,
+      listing.vehicleDetailsUrl,
       listing.vdpUrl,
       listing.detailUrl,
+      listing.pageUrl,
+      listing.permalink,
       listing.url
     );
-    const listingId = textValue(listing.listingId, listing.id);
+    const listingId = [listing.listingId, listing.id, listing.vehicleId]
+      .map(value => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '')
+      .find(Boolean);
     const vehicleUrl = detailUrl
       ? new URL(detailUrl, 'https://www.autotrader.com').toString()
       : listingId

@@ -40,7 +40,9 @@ const DealerMarker = ({
     ? Array.from(new Set([...(activeListing.imageUrls ?? []), activeListing.imageUrl].filter((image): image is string => Boolean(image))))
     : [];
   const allImages = listingImages;
-  const listingUrl = activeListing?.dealerUrl;
+  const listingUrl = activeListing?.dealerUrl ?? (activeListing?.vin
+    ? `https://www.autotrader.com/cars-for-sale/all-cars?vin=${encodeURIComponent(activeListing.vin)}`
+    : undefined);
   const imageSignature = allImages.join('|');
 
   useEffect(() => {
@@ -182,7 +184,9 @@ const DealerMarker = ({
         <InfoWindow
           anchor={marker}
           onCloseClick={handleInfoWindowClose}
-          disableAutoPan
+          // Clicking/selecting a marker lets Google pan the map enough to keep
+          // the full listing card in view. Hover previews stay stationary.
+          disableAutoPan={!isSelected}
           className="dealer-info-window"
         >
           <div
@@ -308,13 +312,16 @@ const DealerMarker = ({
               </div>
               
               <div className="dealer-info-window__actions">
-                <a
-                  href={listingUrl || `tel:${dealer.phone.replace(/[^0-9]/g, '')}`}
-                  className="dealer-info-window__action dealer-info-window__action--primary"
-                  {...(listingUrl ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                >
-                  {listingUrl ? 'View listing' : 'Call'}
-                </a>
+                {listingUrl && (
+                  <a
+                    href={listingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="dealer-info-window__action dealer-info-window__action--primary"
+                  >
+                    View listing
+                  </a>
+                )}
                 <a
                   href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${dealer.address}, ${dealer.city}, ${dealer.state}`)}`}
                   target="_blank"
