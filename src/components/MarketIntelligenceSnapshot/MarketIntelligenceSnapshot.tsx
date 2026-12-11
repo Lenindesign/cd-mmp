@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Award, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import GoogleMapView from '../DealerLocatorMap/GoogleMapView';
 import DealerCard from '../DealerLocatorMap/DealerCard';
 import { DealerDetailContent } from '../DealerLocatorMap/DealerBottomSheet';
@@ -44,15 +44,15 @@ interface MarketIntelligenceSnapshotProps {
    */
   variant?: MarketSnapshotVariant;
   idPrefix?: string;
-  /** Keeps the current presentation as the default while enabling a decision-support comparison in Storybook. */
+  /** Controls the current, decision-support, or unified inventory presentation. */
   experience?: MarketSnapshotExperience;
 }
 
 export type MarketSnapshotVariant = 'full' | 'compact' | 'modal';
-export type MarketSnapshotExperience = 'current' | 'decision-support';
+export type MarketSnapshotExperience = 'current' | 'decision-support' | 'unified';
 
 const DEALER_RADIUS_OPTIONS: DealerRadius[] = [10, 25, 50, 75];
-type LocalDealSort = 'price' | 'savings' | 'distance';
+type LocalDealSort = 'deal' | 'price' | 'savings' | 'distance' | 'mileage' | 'days';
 type LocalDealPriceFilter = 'any' | 'at-or-under-market' | 'below-target' | 'great-price';
 type LocalDealQualityFilter = 'all' | 'one-owner' | 'no-accidents' | 'under-30000-miles';
 type LocalDealDaysFilter = 'any' | 'under-30' | '30-60' | 'over-60' | 'not-reported';
@@ -651,6 +651,7 @@ const MarketIntelligenceSnapshot = ({
   showLocalComparison = true,
   variant = 'full',
   idPrefix = 'market-snapshot',
+  experience = 'current',
 }: MarketIntelligenceSnapshotProps) => {
   const showFactorGrid = variant !== 'compact';
   const zipErrorId = useId();
@@ -663,18 +664,26 @@ const MarketIntelligenceSnapshot = ({
   });
   const [isResolvingZip, setIsResolvingZip] = useState(false);
   const [activeLocalDealKey, setActiveLocalDealKey] = useState<string | null>(null);
+  const [activeInventoryChartDealKey, setActiveInventoryChartDealKey] = useState<string | null>(null);
   const [pinnedInventoryChartDealKey, setPinnedInventoryChartDealKey] = useState<string | null>(null);
-  const [localDealSort, setLocalDealSort] = useState<LocalDealSort>('price');
+  const [activeChartImageIndex, setActiveChartImageIndex] = useState(0);
+  const [hasActiveChartImageError, setHasActiveChartImageError] = useState(false);
+  const [localDealSort, setLocalDealSort] = useState<LocalDealSort>(() => (
+    experience === 'unified' ? 'deal' : 'price'
+  ));
   const [localDealTrim, setLocalDealTrim] = useState('all');
   const [localDealPriceFilter, setLocalDealPriceFilter] = useState<LocalDealPriceFilter>('any');
   const [localDealQualityFilter, setLocalDealQualityFilter] = useState<LocalDealQualityFilter>('all');
   const [localDealDaysFilter, setLocalDealDaysFilter] = useState<LocalDealDaysFilter>('any');
-  const [activeModalView, setActiveModalView] = useState<'overview' | 'listings' | 'chart' | 'map'>('overview');
+  const [activeModalView, setActiveModalView] = useState<'overview' | 'listings' | 'chart' | 'map'>(() => (
+    experience === 'unified' ? 'map' : 'overview'
+  ));
   const [selectedMapDealerId, setSelectedMapDealerId] = useState<string | null>(null);
   const [hoveredMapDealerId, setHoveredMapDealerId] = useState<string | null>(null);
   const [compareLocalDealKeys, setCompareLocalDealKeys] = useState<string[]>([]);
   const [showAllLocalMatches, setShowAllLocalMatches] = useState(false);
   const activeLocalDealTimeoutRef = useRef<number | null>(null);
+  const inventoryChartTimeoutRef = useRef<number | null>(null);
   const zipLookupRequestRef = useRef(0);
   const dealsScrollerRef = useRef<HTMLDivElement>(null);
   const zipCode = zipInput.sourceZipCode === currentLocationZipCode ? zipInput.value : currentLocationZipCode;
@@ -683,6 +692,9 @@ const MarketIntelligenceSnapshot = ({
   useEffect(() => () => {
     if (activeLocalDealTimeoutRef.current !== null) {
       window.clearTimeout(activeLocalDealTimeoutRef.current);
+    }
+    if (inventoryChartTimeoutRef.current !== null) {
+      window.clearTimeout(inventoryChartTimeoutRef.current);
     }
   }, []);
 
@@ -716,12 +728,46 @@ const MarketIntelligenceSnapshot = ({
       activeLocalDealTimeoutRef.current = null;
     }
     setPinnedInventoryChartDealKey(localDealKey);
+    setActiveInventoryChartDealKey(localDealKey);
     setActiveLocalDealKey(localDealKey);
   };
 
   const dismissInventoryChartDeal = () => {
     setPinnedInventoryChartDealKey(null);
+    setActiveInventoryChartDealKey(null);
     setActiveLocalDealKey(null);
+  };
+
+  const cycleInventoryChartDealerListing = (offset: -1 | 1) => {
+    if (!activeChartPoint) return;
+    const dealerMatches = localChartPoints.filter(({ match }) => match.dealer.id === activeChartPoint.match.dealer.id);
+    if (dealerMatches.length < 2) return;
+    const currentIndex = dealerMatches.findIndex(({ key }) => key === activeChartPoint.key);
+    const nextPoint = dealerMatches[(currentIndex + offset + dealerMatches.length) % dealerMatches.length];
+    pinInventoryChartDeal(nextPoint.key);
+  };
+
+  const showInventoryChartDeal = (localDealKey: string) => {
+    if (pinnedInventoryChartDealKey && pinnedInventoryChartDealKey !== localDealKey) return;
+    if (inventoryChartTimeoutRef.current !== null) {
+      window.clearTimeout(inventoryChartTimeoutRef.current);
+      inventoryChartTimeoutRef.current = null;
+    }
+    setActiveInventoryChartDealKey(localDealKey);
+    showActiveLocalDeal(localDealKey);
+  };
+
+  const clearInventoryChartDeal = () => {
+    if (inventoryChartTimeoutRef.current !== null) {
+      window.clearTimeout(inventoryChartTimeoutRef.current);
+    }
+    if (!pinnedInventoryChartDealKey) {
+      inventoryChartTimeoutRef.current = window.setTimeout(() => {
+        setActiveInventoryChartDealKey(null);
+        inventoryChartTimeoutRef.current = null;
+      }, 220);
+    }
+    scheduleClearActiveLocalDeal();
   };
 
   const market = useMemo(
@@ -1003,7 +1049,14 @@ const MarketIntelligenceSnapshot = ({
       || (localDealDaysFilter === 'not-reported' && match.unit.daysOnLot === undefined))
     .sort((a, b) => {
       if (localDealSort === 'distance') return (a.dealer.distance ?? radiusMiles) - (b.dealer.distance ?? radiusMiles);
+      if (localDealSort === 'mileage') return (a.unit.mileage ?? Number.POSITIVE_INFINITY) - (b.unit.mileage ?? Number.POSITIVE_INFINITY);
+      if (localDealSort === 'days') return (b.unit.daysOnLot ?? -1) - (a.unit.daysOnLot ?? -1);
       if (localDealSort === 'savings') {
+        const aSavings = isUsed ? market.averagePrice - a.unit.price : getDisplayMsrp(a) - a.unit.price;
+        const bSavings = isUsed ? market.averagePrice - b.unit.price : getDisplayMsrp(b) - b.unit.price;
+        return bSavings - aSavings;
+      }
+      if (localDealSort === 'deal') {
         const aSavings = isUsed ? market.averagePrice - a.unit.price : getDisplayMsrp(a) - a.unit.price;
         const bSavings = isUsed ? market.averagePrice - b.unit.price : getDisplayMsrp(b) - b.unit.price;
         return bSavings - aSavings;
@@ -1040,17 +1093,54 @@ const MarketIntelligenceSnapshot = ({
       key: getLocalDealKey(match),
     };
   });
-  const activeChartPoint = localChartPoints.find(({ key }) => key === activeLocalDealKey);
+  const activeChartPoint = localChartPoints.find(({ key }) => key === activeInventoryChartDealKey);
+  const activeChartImages = activeChartPoint
+    ? Array.from(new Set([...(activeChartPoint.match.unit.imageUrls ?? []), activeChartPoint.match.unit.imageUrl].filter((image): image is string => Boolean(image))))
+    : [];
+  const activeChartImageSignature = activeChartImages.join('|');
+  const activeChartImageUrl = activeChartImages[activeChartImageIndex];
+  const activeChartDealerMatches = activeChartPoint
+    ? localChartPoints.filter(({ match }) => match.dealer.id === activeChartPoint.match.dealer.id)
+    : [];
+  const activeChartDealerListingIndex = activeChartPoint
+    ? activeChartDealerMatches.findIndex(({ key }) => key === activeChartPoint.key)
+    : -1;
+
+  useEffect(() => {
+    setActiveChartImageIndex(0);
+    setHasActiveChartImageError(false);
+  }, [activeChartPoint?.key, activeChartImageSignature]);
+
+  const changeActiveChartImage = (offset: number) => {
+    if (activeChartImages.length < 2) return;
+    setHasActiveChartImageError(false);
+    setActiveChartImageIndex((current) => (current + offset + activeChartImages.length) % activeChartImages.length);
+  };
+  const bestOpportunityPoint = [...localChartPoints]
+    .filter(({ metricValue }) => isUsed || metricValue !== undefined)
+    .sort((a, b) => {
+      const aOpportunity = isUsed ? market.averagePrice - a.match.unit.price : (a.match.unit.msrp ?? a.match.unit.price) - a.match.unit.price;
+      const bOpportunity = isUsed ? market.averagePrice - b.match.unit.price : (b.match.unit.msrp ?? b.match.unit.price) - b.match.unit.price;
+      return bOpportunity - aOpportunity;
+    })[0];
+  const bestOpportunityValue = bestOpportunityPoint
+    ? isUsed
+      ? market.averagePrice - bestOpportunityPoint.match.unit.price
+      : (bestOpportunityPoint.match.unit.msrp ?? bestOpportunityPoint.match.unit.price) - bestOpportunityPoint.match.unit.price
+    : 0;
+  const favorableListingCount = localChartPoints.filter(({ tone }) => tone === 'great').length;
+  const listingsWithoutChartMetric = localChartPoints.filter(({ metricValue }) => metricValue === undefined).length;
 
   useEffect(() => {
     if (pinnedInventoryChartDealKey && (
-      activeModalView !== 'chart' ||
+      (activeModalView !== 'chart' && !(experience === 'unified' && activeModalView === 'map')) ||
       !localChartPoints.some(({ key }) => key === pinnedInventoryChartDealKey)
     )) {
       setPinnedInventoryChartDealKey(null);
+      setActiveInventoryChartDealKey(null);
       setActiveLocalDealKey(null);
     }
-  }, [activeModalView, localChartPoints, pinnedInventoryChartDealKey]);
+  }, [activeModalView, experience, localChartPoints, pinnedInventoryChartDealKey]);
   const comparedLocalMatches = compareLocalDealKeys
     .map((key) => market.matches.find((match) => getLocalDealKey(match) === key))
     .filter((match): match is MarketInventoryMatch => Boolean(match));
@@ -1094,11 +1184,193 @@ const MarketIntelligenceSnapshot = ({
     scroller.scrollBy({ left: direction * scroller.clientWidth * 0.9, behavior: 'smooth' });
   };
 
+  const inventoryChart = (
+                <section className="market-snapshot__inventory-chart" aria-labelledby={`${idPrefix}-inventory-chart-title`}>
+                  <div className="market-snapshot__inventory-chart-heading">
+                    <div>
+                      <h3 id={`${idPrefix}-inventory-chart-title`}>Local inventory at a glance</h3>
+                      <p>Find lower prices and stronger value signals. Select a dot to keep its listing details open.</p>
+                    </div>
+                    <div className="market-snapshot__inventory-chart-legend" aria-label="Deal price legend">
+                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--great">Best deal</span>
+                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--fair">Typical price</span>
+                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--above">Above local range</span>
+                    </div>
+                  </div>
+                  <div className="market-snapshot__inventory-chart-insights" aria-label="Local deal insights">
+                    <div><span>Listings in view</span><strong>{sortedLocalMatches.length}</strong></div>
+                    <div><span>Promising prices</span><strong>{favorableListingCount}</strong></div>
+                    <div>
+                      <span>{isUsed ? 'Best price vs. local average' : 'Best reported discount'}</span>
+                      <strong>
+                        {bestOpportunityValue > 0
+                          ? `${formatPrice(bestOpportunityValue)} ${isUsed ? 'below average' : 'under MSRP'}`
+                          : 'No discount reported'}
+                      </strong>
+                      {bestOpportunityPoint && <small>{bestOpportunityPoint.match.dealer.name}</small>}
+                    </div>
+                    <div><span>Dealers nearby</span><strong>{filteredMapDealers.length}</strong></div>
+                  </div>
+                  {sortedLocalMatches.length ? (
+                    <div className="market-snapshot__inventory-chart-plot" role="group" aria-label={`Vehicle price compared with ${chartMetricLabel.toLowerCase()}`}>
+                      <span className="market-snapshot__inventory-chart-y-title">{chartMetricLabel}</span>
+                      <div className="market-snapshot__inventory-chart-y-ticks" aria-hidden="true">
+                        {[1, 0.5, 0].map((fraction) => {
+                          const value = chartMetricMinimum + (chartMetricMaximum - chartMetricMinimum) * fraction;
+                          return <span key={fraction}>{isUsed ? formatMileageValue(Math.round(value)) : formatPrice(value)}</span>;
+                        })}
+                      </div>
+                      <div className="market-snapshot__inventory-chart-grid" aria-hidden="true">
+                        {[0, 1, 2].map((line) => <span key={line} />)}
+                      </div>
+                      {localChartPoints.map(({ match, metricValue, left, top, tone, key }) => (
+                        <button
+                          key={`${key}-chart-dot`}
+                          type="button"
+                          className={`market-snapshot__inventory-chart-dot market-snapshot__inventory-chart-dot--${tone}${activeInventoryChartDealKey === key ? ' market-snapshot__inventory-chart-dot--active' : ''}`}
+                          style={{ left: `${left}%`, top: `${top}%` }}
+                          aria-label={`${getVehicleMatchTitle(match)}, ${formatPrice(match.unit.price)}, ${match.dealer.name}, ${isUsed ? metricValue === undefined ? 'mileage not reported' : `${formatMileageValue(metricValue)}` : metricValue === undefined ? 'MSRP savings not available' : `${formatPrice(metricValue)} under MSRP`}`}
+                          aria-describedby={activeInventoryChartDealKey === key ? `${idPrefix}-chart-card` : undefined}
+                          aria-pressed={pinnedInventoryChartDealKey === key}
+                          onClick={() => pinInventoryChartDeal(key)}
+                          onMouseEnter={() => showInventoryChartDeal(key)}
+                          onMouseLeave={clearInventoryChartDeal}
+                          onFocus={() => showInventoryChartDeal(key)}
+                          onBlur={clearInventoryChartDeal}
+                        >
+                          <span className="market-snapshot__inventory-chart-dot-center" />
+                        </button>
+                      ))}
+                      {activeChartPoint && (
+                        <article
+                          id={`${idPrefix}-chart-card`}
+                          className={`market-snapshot__inventory-chart-card dealer-info-window__content market-snapshot__inventory-chart-card--${activeChartPoint.top > 45 ? 'above' : 'below'}`}
+                          style={{ '--chart-point-left': `${activeChartPoint.left}%`, '--chart-point-top': `${activeChartPoint.top}%` } as CSSProperties}
+                          onMouseEnter={() => showInventoryChartDeal(activeChartPoint.key)}
+                          onMouseLeave={clearInventoryChartDeal}
+                        >
+                          {pinnedInventoryChartDealKey === activeChartPoint.key && (
+                            <button
+                              className="market-snapshot__inventory-chart-card-close"
+                              type="button"
+                              aria-label="Close listing details"
+                              onClick={dismissInventoryChartDeal}
+                            >×</button>
+                          )}
+                          {activeChartImageUrl && !hasActiveChartImageError ? (
+                            <div className="dealer-info-window__slideshow">
+                              <img
+                                src={activeChartImageUrl}
+                                alt={`${getVehicleMatchTitle(activeChartPoint.match)} listing photo ${activeChartImageIndex + 1}`}
+                                className="dealer-info-window__slide-image"
+                                onError={() => setHasActiveChartImageError(true)}
+                              />
+                              {activeChartImages.length > 1 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="dealer-info-window__nav dealer-info-window__nav--prev"
+                                    aria-label="Previous listing photo"
+                                    onClick={() => changeActiveChartImage(-1)}
+                                  ><ChevronLeft size={16} /></button>
+                                  <button
+                                    type="button"
+                                    className="dealer-info-window__nav dealer-info-window__nav--next"
+                                    aria-label="Next listing photo"
+                                    onClick={() => changeActiveChartImage(1)}
+                                  ><ChevronRight size={16} /></button>
+                                  <div className="dealer-info-window__dots" aria-label="Listing photos">
+                                    {activeChartImages.map((imageUrl, index) => (
+                                      <button
+                                        key={`${imageUrl}-${index}`}
+                                        type="button"
+                                        className={`dealer-info-window__dot${index === activeChartImageIndex ? ' dealer-info-window__dot--active' : ''}`}
+                                        aria-label={`Show listing photo ${index + 1}`}
+                                        aria-pressed={index === activeChartImageIndex}
+                                        onClick={() => {
+                                          setHasActiveChartImageError(false);
+                                          setActiveChartImageIndex(index);
+                                        }}
+                                      />
+                                    ))}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="dealer-info-window__image-missing" role="img" aria-label="Listing photo unavailable">
+                              Listing photo unavailable
+                            </div>
+                          )}
+                          <div className="dealer-info-window__body">
+                            {activeChartPoint.tone === 'great' && (
+                              <span className="dealer-info-window__badge"><Award size={10} />Best Deal</span>
+                            )}
+                            <h3 className="dealer-info-window__name">{activeChartPoint.match.dealer.name}</h3>
+                            <div className="dealer-info-window__vehicle-title">{getVehicleMatchTitle(activeChartPoint.match)}</div>
+                            <div className="dealer-info-window__vehicle-mileage">
+                              {activeChartPoint.match.unit.isNew
+                                ? 'New vehicle'
+                                : activeChartPoint.match.unit.mileage !== undefined
+                                  ? `Vehicle mileage: ${activeChartPoint.match.unit.mileage.toLocaleString()} mi`
+                                  : 'Vehicle mileage: not reported'}
+                            </div>
+                            <div className="dealer-info-window__inventory-nav" aria-label="Filtered dealer inventory">
+                              <span>{activeChartDealerMatches.length} {activeChartDealerMatches.length === 1 ? 'matching car' : 'matching cars'}</span>
+                              {activeChartDealerMatches.length > 1 && (
+                                <div className="dealer-info-window__inventory-controls">
+                                  <button type="button" onClick={() => cycleInventoryChartDealerListing(-1)} aria-label={`Previous vehicle at ${activeChartPoint.match.dealer.name}`}><ChevronLeft size={14} /></button>
+                                  <span>{activeChartDealerListingIndex + 1} of {activeChartDealerMatches.length}</span>
+                                  <button type="button" onClick={() => cycleInventoryChartDealerListing(1)} aria-label={`Next vehicle at ${activeChartPoint.match.dealer.name}`}><ChevronRight size={14} /></button>
+                                </div>
+                              )}
+                            </div>
+                            <div className="dealer-info-window__meta">
+                              {activeChartPoint.match.dealer.rating > 0 && (
+                                <div className="dealer-info-window__rating">
+                                  <Star size={14} fill="var(--color-gold)" stroke="var(--color-gold)" />
+                                  <span className="dealer-info-window__rating-value">{activeChartPoint.match.dealer.rating.toFixed(1)}</span>
+                                  <span className="dealer-info-window__rating-count">({activeChartPoint.match.dealer.reviewCount} reviews)</span>
+                                </div>
+                              )}
+                              <span className="dealer-info-window__distance">
+                                Dealer distance: {activeChartPoint.match.dealer.distance !== undefined ? `${activeChartPoint.match.dealer.distance.toFixed(1)} mi away` : 'unavailable'}
+                              </span>
+                            </div>
+                            <div className="dealer-info-window__price-row">
+                              <span className="dealer-info-window__price">{formatPrice(activeChartPoint.match.unit.price)}</span>
+                              {activeChartPoint.match.unit.daysOnLot !== undefined && (
+                                <span className="dealer-info-window__days-on-lot">{activeChartPoint.match.unit.daysOnLot} {activeChartPoint.match.unit.daysOnLot === 1 ? 'day' : 'days'} on lot</span>
+                              )}
+                            </div>
+                            <div className="dealer-info-window__actions">
+                              <a href={getListingUrl(activeChartPoint.match)} target="_blank" rel="noopener noreferrer" className="dealer-info-window__action dealer-info-window__action--primary">View listing</a>
+                              <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${activeChartPoint.match.dealer.address}, ${activeChartPoint.match.dealer.city}, ${activeChartPoint.match.dealer.state}`)}`} target="_blank" rel="noopener noreferrer" className="dealer-info-window__action dealer-info-window__action--secondary">Directions</a>
+                            </div>
+                          </div>
+                        </article>
+                      )}
+                      <div className="market-snapshot__inventory-chart-x-ticks" aria-hidden="true">
+                        {[0, 0.5, 1].map((fraction) => <span key={fraction}>{formatPrice(chartPriceMinimum + (chartPriceMaximum - chartPriceMinimum) * fraction)}</span>)}
+                      </div>
+                      <span className="market-snapshot__inventory-chart-x-title">Asking price</span>
+                    </div>
+                  ) : (
+                    <div className="market-snapshot__inventory-chart-empty">No listings match these filters. Try a different price, trim, days-on-lot, or quality filter.</div>
+                  )}
+                  <p className="market-snapshot__inventory-chart-note">
+                    {isUsed
+                      ? `Lower prices appear to the left; lower vehicle mileage appears near the bottom. ${listingsWithoutChartMetric} listings without reported mileage appear along the bottom edge.`
+                      : `Lower prices appear to the left; larger discounts from MSRP appear higher. ${listingsWithoutChartMetric} listings without MSRP data appear along the bottom edge.`}
+                  </p>
+                </section>
+  );
+
   return (
     <>
     <section
       id={idPrefix === 'market-snapshot' ? 'market-intelligence-snapshot' : `${idPrefix}-section`}
-      className={`market-snapshot market-snapshot--${market.condition} market-snapshot--${variant}`}
+      className={`market-snapshot market-snapshot--${market.condition} market-snapshot--${variant}${experience === 'unified' ? ' market-snapshot--unified' : ''}`}
       aria-labelledby={`${idPrefix}-title`}
     >
       <div className="market-snapshot__inner">
@@ -1193,7 +1465,7 @@ const MarketIntelligenceSnapshot = ({
           </div>
         </header>
 
-        {variant === 'modal' && (
+        {variant === 'modal' && experience !== 'unified' && (
           <nav className="market-snapshot__modal-views" aria-label="Local market views">
             {([
               ['overview', 'Overview'],
@@ -1463,24 +1735,37 @@ const MarketIntelligenceSnapshot = ({
           {variant === 'modal' && showLocalComparison && activeModalView !== 'overview' && (
             <div id={`${idPrefix}-local-matches`} className="market-snapshot__local-deals-panel">
               <div className="market-snapshot__local-deal-toolbar">
-                <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
-                  <span>Sort</span>
-                  {([
-                    ['price', 'Price'],
-                    ['savings', 'Savings'],
-                    ['distance', 'Distance'],
-                  ] as const).map(([sort, label]) => (
-                    <button
-                      key={sort}
-                      type="button"
-                      className={localDealSort === sort ? 'market-snapshot__local-deal-sort-button--active' : undefined}
-                      aria-pressed={localDealSort === sort}
-                      onClick={() => setLocalDealSort(sort)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                {experience === 'unified' ? (
+                  <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
+                    <span>Sort by</span>
+                    <select value={localDealSort} onChange={(event) => setLocalDealSort(event.target.value as LocalDealSort)}>
+                      <option value="deal">Best deal</option>
+                      <option value="price">Lowest price</option>
+                      <option value="distance">Closest dealer</option>
+                      {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
+                      <option value="days">Most days on lot</option>
+                    </select>
+                  </label>
+                ) : (
+                  <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
+                    <span>Sort</span>
+                    {([
+                      ['price', 'Price'],
+                      ['savings', 'Savings'],
+                      ['distance', 'Distance'],
+                    ] as const).map(([sort, label]) => (
+                      <button
+                        key={sort}
+                        type="button"
+                        className={localDealSort === sort ? 'market-snapshot__local-deal-sort-button--active' : undefined}
+                        aria-pressed={localDealSort === sort}
+                        onClick={() => setLocalDealSort(sort)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <label className="market-snapshot__local-deal-trim-filter">
                   <span>Trim</span>
                   <select value={localDealTrim} onChange={(event) => setLocalDealTrim(event.target.value)}>
@@ -1521,6 +1806,7 @@ const MarketIntelligenceSnapshot = ({
               </div>
 
               {activeModalView === 'map' ? (
+                <>
                 <div className="market-snapshot__map-view">
                   <div className="market-snapshot__map-summary">
                     <strong>{sortedLocalMatches.length} matching of {market.inventoryCount} vehicles in this search</strong>
@@ -1578,100 +1864,10 @@ const MarketIntelligenceSnapshot = ({
                     )}
                   />
                 </div>
+                {experience === 'unified' && inventoryChart}
+                </>
               ) : activeModalView === 'chart' ? (
-                <section className="market-snapshot__inventory-chart" aria-labelledby={`${idPrefix}-inventory-chart-title`}>
-                  <div className="market-snapshot__inventory-chart-heading">
-                    <div>
-                      <h3 id={`${idPrefix}-inventory-chart-title`}>Local inventory at a glance</h3>
-                      <p>Each dot is one listing. Hover or focus a dot to see the vehicle details.</p>
-                    </div>
-                    <div className="market-snapshot__inventory-chart-legend" aria-label="Deal price legend">
-                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--great">Best deal</span>
-                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--fair">Typical price</span>
-                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--above">Above local range</span>
-                    </div>
-                  </div>
-                  <div className="market-snapshot__inventory-chart-summary">
-                    <strong>{sortedLocalMatches.length} listings plotted</strong>
-                    <span>{filteredMapDealers.length} dealers · {radiusMiles}-mile search</span>
-                  </div>
-                  {sortedLocalMatches.length ? (
-                    <div className="market-snapshot__inventory-chart-plot" role="group" aria-label={`Vehicle price compared with ${chartMetricLabel.toLowerCase()}`}>
-                      <span className="market-snapshot__inventory-chart-y-title">{chartMetricLabel}</span>
-                      <div className="market-snapshot__inventory-chart-y-ticks" aria-hidden="true">
-                        {[1, 0.5, 0].map((fraction) => {
-                          const value = chartMetricMinimum + (chartMetricMaximum - chartMetricMinimum) * fraction;
-                          return <span key={fraction}>{isUsed ? formatMileageValue(Math.round(value)) : formatPrice(value)}</span>;
-                        })}
-                      </div>
-                      <div className="market-snapshot__inventory-chart-grid" aria-hidden="true">
-                        {[0, 1, 2].map((line) => <span key={line} />)}
-                      </div>
-                      {localChartPoints.map(({ match, metricValue, left, top, tone, key }) => (
-                        <button
-                          key={`${key}-chart-dot`}
-                          type="button"
-                          className={`market-snapshot__inventory-chart-dot market-snapshot__inventory-chart-dot--${tone}${activeLocalDealKey === key ? ' market-snapshot__inventory-chart-dot--active' : ''}`}
-                          style={{ left: `${left}%`, top: `${top}%` }}
-                          aria-label={`${getVehicleMatchTitle(match)}, ${formatPrice(match.unit.price)}, ${match.dealer.name}, ${isUsed ? metricValue === undefined ? 'mileage not reported' : `${formatMileageValue(metricValue)}` : metricValue === undefined ? 'MSRP savings not available' : `${formatPrice(metricValue)} under MSRP`}`}
-                          aria-describedby={activeLocalDealKey === key ? `${idPrefix}-chart-card` : undefined}
-                          aria-pressed={pinnedInventoryChartDealKey === key}
-                          onClick={() => pinInventoryChartDeal(key)}
-                          onMouseEnter={() => showActiveLocalDeal(key)}
-                          onMouseLeave={scheduleClearActiveLocalDeal}
-                          onFocus={() => showActiveLocalDeal(key)}
-                          onBlur={scheduleClearActiveLocalDeal}
-                        >
-                          <span className="market-snapshot__inventory-chart-dot-center" />
-                        </button>
-                      ))}
-                      {activeChartPoint && (
-                        <article
-                          id={`${idPrefix}-chart-card`}
-                          className={`market-snapshot__inventory-chart-card market-snapshot__inventory-chart-card--${activeChartPoint.top > 45 ? 'above' : 'below'}`}
-                          style={{ '--chart-point-left': `${activeChartPoint.left}%`, '--chart-point-top': `${activeChartPoint.top}%` } as CSSProperties}
-                          onMouseEnter={() => showActiveLocalDeal(activeChartPoint.key)}
-                          onMouseLeave={scheduleClearActiveLocalDeal}
-                        >
-                          {pinnedInventoryChartDealKey === activeChartPoint.key && (
-                            <button
-                              className="market-snapshot__inventory-chart-card-close"
-                              type="button"
-                              aria-label="Close listing details"
-                              onClick={dismissInventoryChartDeal}
-                            >×</button>
-                          )}
-                          <OptimizedImage
-                            src={activeChartPoint.match.unit.imageUrl ?? activeChartPoint.match.unit.imageUrls?.[0] ?? ''}
-                            alt={`${getVehicleMatchTitle(activeChartPoint.match)} listing photo`}
-                            aspectRatio="16/9"
-                            wrapperClassName="market-snapshot__inventory-chart-card-photo"
-                          />
-                          <div className="market-snapshot__inventory-chart-card-copy">
-                            <span className="market-snapshot__inventory-chart-card-deal">{activeChartPoint.tone === 'great' ? 'Best deal' : activeChartPoint.tone === 'fair' ? 'Typical local price' : 'Above local range'}</span>
-                            <h4>{getVehicleMatchTitle(activeChartPoint.match)}</h4>
-                            <strong>{formatPrice(activeChartPoint.match.unit.price)}</strong>
-                            <p>{activeChartPoint.match.dealer.name} · {activeChartPoint.match.dealer.distance !== undefined ? `${activeChartPoint.match.dealer.distance.toFixed(1)} mi away` : 'Distance unavailable'}</p>
-                            <p>{getMatchTrimLabel(activeChartPoint.match) || activeChartPoint.match.unit.trim} · {isUsed ? formatMileageValue(activeChartPoint.metricValue) : activeChartPoint.metricValue === undefined ? 'MSRP savings unavailable' : `${formatPrice(activeChartPoint.metricValue)} under MSRP`}</p>
-                            <p>{activeChartPoint.match.unit.daysOnLot !== undefined ? `${activeChartPoint.match.unit.daysOnLot} ${activeChartPoint.match.unit.daysOnLot === 1 ? 'day' : 'days'} on lot` : 'Days on lot not reported'}</p>
-                            <a href={getListingUrl(activeChartPoint.match)} target="_blank" rel="noopener noreferrer">View listing</a>
-                          </div>
-                        </article>
-                      )}
-                      <div className="market-snapshot__inventory-chart-x-ticks" aria-hidden="true">
-                        {[0, 0.5, 1].map((fraction) => <span key={fraction}>{formatPrice(chartPriceMinimum + (chartPriceMaximum - chartPriceMinimum) * fraction)}</span>)}
-                      </div>
-                      <span className="market-snapshot__inventory-chart-x-title">Asking price</span>
-                    </div>
-                  ) : (
-                    <div className="market-snapshot__inventory-chart-empty">No listings match these filters. Try a different price, trim, days-on-lot, or quality filter.</div>
-                  )}
-                  <p className="market-snapshot__inventory-chart-note">
-                    {isUsed
-                      ? 'Lower prices appear to the left; lower mileage appears near the bottom. Listings without mileage are shown along the bottom edge.'
-                      : 'Lower prices appear to the left; larger discounts from MSRP appear higher. Listings without MSRP savings data are shown along the bottom edge.'}
-                  </p>
-                </section>
+                inventoryChart
               ) : (
               <div className="market-snapshot__local-deal-table" role="table" aria-label="Local vehicle matches">
                 <div className="market-snapshot__local-deal-header" role="row">

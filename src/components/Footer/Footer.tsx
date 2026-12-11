@@ -84,6 +84,7 @@ const Footer = ({ onAccountPromptOpen }: FooterProps) => {
     {
       title: 'Prototypes',
       links: [
+        { label: 'Local Signals (Original)', path: '/2026/Honda/CR-V?marketExperience=classic' },
         { label: 'Design System', path: DESIGN_SYSTEM_STORYBOOK_URL, external: true },
         { label: 'Market Intelligence Storybook', path: MARKET_INTELLIGENCE_STORYBOOK_URL, external: true },
         { label: 'Honda Accord (Concept)', path: '/2026/Honda/Accord/concept' },

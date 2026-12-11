@@ -27,6 +27,7 @@ import {
 } from '../../services/marketIntelligenceService';
 import type { LiveInventoryResponse } from '../../services/liveInventoryService';
 import type { Vehicle as VehicleRecord } from '../../services/vehicleService';
+import type { MarketSnapshotExperience } from '../MarketIntelligenceSnapshot/MarketIntelligenceSnapshot';
 import './VehicleMarketIntelligenceModal.css';
 
 type TrendDirection = 'up' | 'down' | 'flat' | 'unavailable';
@@ -44,6 +45,7 @@ interface VehicleMarketIntelligenceModalProps {
   onRadiusChange: (radiusMiles: DealerRadius) => void;
   liveInventory?: LiveInventoryResponse | null;
   liveInventoryStatus?: 'loading' | 'ready' | 'error';
+  experience?: MarketSnapshotExperience;
 }
 
 interface DealerInsight {
@@ -190,6 +192,7 @@ const VehicleMarketIntelligenceModal = ({
   onRadiusChange,
   liveInventory = null,
   liveInventoryStatus = 'loading',
+  experience = 'unified',
 }: VehicleMarketIntelligenceModalProps) => {
   const [marketWindow, setMarketWindow] = useState<MarketWindow>('90d');
   const [dealerSort, setDealerSort] = useState<DealerSort>('deal');
@@ -532,6 +535,7 @@ const VehicleMarketIntelligenceModal = ({
               showLocalComparison
               variant="modal"
               idPrefix="market-intelligence-modal-local-signals"
+              experience={experience}
             />
             <p className="market-intelligence-modal__source-note" role="status">
               {liveInventoryStatus === 'loading'
@@ -637,6 +641,7 @@ const VehicleMarketIntelligenceModal = ({
             showLocalComparison
             variant="modal"
             idPrefix="market-intelligence-modal-local-signals"
+            experience={experience}
           />
 
           <div className="market-intelligence-modal__more-details">

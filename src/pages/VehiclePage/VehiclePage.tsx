@@ -107,7 +107,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const [searchParams] = useSearchParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isTradeInModalOpen, setIsTradeInModalOpen] = useState(false);
-  const [isMarketIntelligenceOpen, setIsMarketIntelligenceOpen] = useState(false);
+  const [isMarketIntelligenceOpen, setIsMarketIntelligenceOpen] = useState(() => searchParams.get('marketExperience') === 'classic');
   const [marketLocation, setMarketLocation] = useState(MARKET_LOCATION_OPTIONS[0]);
   const [marketIntelligenceRadius, setMarketIntelligenceRadius] = useState<DealerRadius>(25);
   const [liveInventory, setLiveInventory] = useState<LiveInventoryResponse | null>(null);
@@ -119,6 +119,11 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const make = defaultMake || params.make;
   const model = defaultModel || params.model;
   const showLocalComparison = searchParams.get('marketSnapshot') !== 'focused';
+  const marketExperience = searchParams.get('marketExperience') === 'classic' ? 'current' : 'unified';
+
+  useEffect(() => {
+    if (searchParams.get('marketExperience') === 'classic') setIsMarketIntelligenceOpen(true);
+  }, [searchParams]);
   
   const slug = `${year}/${make}/${model}`;
   
@@ -486,6 +491,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         liveInventoryStatus={liveInventoryStatus}
         onLocationChange={setMarketLocation}
         onRadiusChange={setMarketIntelligenceRadius}
+        experience={marketExperience}
       />
       <TradeInEstimateModal
         isOpen={isTradeInModalOpen}
