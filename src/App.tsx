@@ -129,7 +129,7 @@ const CarFinderChatGate = () => {
   const { carFinderEnabled } = useCarFinder();
   const location = useLocation();
   const isOnboardingPage = location.pathname.startsWith('/onboarding') || location.pathname === '/sign-in' || location.pathname === '/sign-up';
-  const isImmersivePage = isOnboardingPage;
+  const isImmersivePage = isOnboardingPage || location.pathname.endsWith('/local-market-hub');
 
   if (isImmersivePage || !carFinderEnabled) return null;
 
@@ -265,6 +265,7 @@ const internalRoutes = (
 const vehicleDetailRoutes = (
   <>
     <Route path="/vehicle/:year/:make/:model" element={<LegacyVehicleRedirect />} />
+    <Route path="/:year/:make/:model/local-market-hub" element={<VehiclePage marketHubOnly />} />
     <Route path="/:year/:make/:model/reliability-recalls" element={<ReliabilityRecallsPage />} />
     <Route path="/:year/:make/:model" element={<VehiclePage />} />
     <Route path="/:year/:make/:model/snapshot-v3" element={<VehiclePage marketSnapshotVariant="compact" />} />
@@ -313,7 +314,7 @@ function App() {
   const location = useLocation();
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const isOnboardingPage = location.pathname.startsWith('/onboarding') || location.pathname === '/sign-in' || location.pathname === '/sign-up';
-  const isImmersivePage = isOnboardingPage;
+  const isImmersivePage = isOnboardingPage || location.pathname.endsWith('/local-market-hub');
   const currentVehicle = useMemo(() => {
     const match = location.pathname.match(/^\/(\d{4})\/([^/]+)\/([^/]+)/);
     if (!match) return null;

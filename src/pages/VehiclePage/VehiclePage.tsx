@@ -1,4 +1,4 @@
-import { useParams, Link, useSearchParams } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { getVehicleBySlug, type Vehicle } from '../../services/vehicleService';
@@ -32,6 +32,8 @@ import { GoogleOneTap } from '../../components/GoogleOneTap';
 import { useGoogleOneTap } from '../../hooks/useGoogleOneTap';
 import {
   MARKET_LOCATION_OPTIONS,
+  geocodeMarketLocationFromZip,
+  resolveMarketLocationFromZip,
   type DealerRadius,
 } from '../../services/marketIntelligenceService';
 import { fetchLiveInventoryForVehicle, type LiveInventoryResponse } from '../../services/liveInventoryService';
@@ -43,6 +45,8 @@ interface VehiclePageProps {
   defaultModel?: string;
   /** Presentation of the local market snapshot. 'compact' drops the market factor cards. */
   marketSnapshotVariant?: MarketSnapshotVariant;
+  /** Render the local market hub as a dedicated, shareable route. */
+  marketHubOnly?: boolean;
 }
 
 interface CalculatorTradeInEstimate {
@@ -102,14 +106,26 @@ const buildHeroReviewSummary = (vehicle: Vehicle, rating: number) => {
   };
 };
 
-const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVariant = 'full' }: VehiclePageProps) => {
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+
+const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVariant = 'full', marketHubOnly = false }: VehiclePageProps) => {
   const params = useParams<{ year: string; make: string; model: string }>();
-  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const routeZipCandidate = searchParams.get('zip')?.replace(/\D/g, '').slice(0, 5) ?? '';
+  const routeZip = /^\d{5}$/.test(routeZipCandidate) ? routeZipCandidate : '';
+  const requestedRadius = Number(searchParams.get('radius'));
+  const initialRadius: DealerRadius = requestedRadius === 10 || requestedRadius === 25 || requestedRadius === 50 || requestedRadius === 75
+    ? requestedRadius
+    : 25;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isTradeInModalOpen, setIsTradeInModalOpen] = useState(false);
-  const [isMarketIntelligenceOpen, setIsMarketIntelligenceOpen] = useState(() => searchParams.get('marketExperience') === 'classic');
-  const [marketLocation, setMarketLocation] = useState(MARKET_LOCATION_OPTIONS[0]);
-  const [marketIntelligenceRadius, setMarketIntelligenceRadius] = useState<DealerRadius>(25);
+  const [isMarketIntelligenceOpen, setIsMarketIntelligenceOpen] = useState(() => marketHubOnly || searchParams.get('marketExperience') === 'classic');
+  const [marketLocation, setMarketLocation] = useState(() => {
+    if (!routeZip) return MARKET_LOCATION_OPTIONS[0];
+    return resolveMarketLocationFromZip(routeZip) ?? { ...MARKET_LOCATION_OPTIONS[0], label: `ZIP ${routeZip}`, zipCode: routeZip };
+  });
+  const [marketIntelligenceRadius, setMarketIntelligenceRadius] = useState<DealerRadius>(initialRadius);
   const [liveInventory, setLiveInventory] = useState<LiveInventoryResponse | null>(null);
   const [liveInventoryStatus, setLiveInventoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [calculatorTradeInEstimate, setCalculatorTradeInEstimate] = useState<CalculatorTradeInEstimate | null>(null);
@@ -124,6 +140,27 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   useEffect(() => {
     if (searchParams.get('marketExperience') === 'classic') setIsMarketIntelligenceOpen(true);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!marketHubOnly || !routeZip || routeZip.length !== 5) return undefined;
+    let cancelled = false;
+    geocodeMarketLocationFromZip(routeZip, GOOGLE_MAPS_API_KEY)
+      .then((location) => {
+        if (!cancelled && location) setMarketLocation(location);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [marketHubOnly, routeZip]);
+
+  useEffect(() => {
+    if (!marketHubOnly) return;
+    const nextParams = new URLSearchParams(searchParams);
+    if (marketLocation.zipCode) nextParams.set('zip', marketLocation.zipCode);
+    nextParams.set('radius', String(marketIntelligenceRadius));
+    if (nextParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [marketHubOnly, marketLocation.zipCode, marketIntelligenceRadius, searchParams, setSearchParams]);
   
   const slug = `${year}/${make}/${model}`;
   
@@ -261,6 +298,37 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
     reviewCount: vehicle.reviewCount,
   });
 
+  const openLocalMarketHub = () => {
+    const query = new URLSearchParams({ radius: String(marketIntelligenceRadius) });
+    if (marketLocation.zipCode) query.set('zip', marketLocation.zipCode);
+    navigate(`/${vehicle.slug}/local-market-hub?${query.toString()}`);
+  };
+
+  if (marketHubOnly) {
+    return (
+      <>
+        <SEO
+          title={`${vehicle.year} ${vehicle.make} ${vehicle.model} Local Market Hub`}
+          description={`Compare live local ${vehicle.year} ${vehicle.make} ${vehicle.model} listings, prices, and dealer inventory.`}
+          image={vehicle.image}
+          type="website"
+        />
+        <VehicleMarketIntelligenceModal
+          isOpen={isMarketIntelligenceOpen}
+          onClose={() => navigate(`/${vehicle.slug}`)}
+          vehicle={vehicle}
+          location={marketLocation}
+          radiusMiles={marketIntelligenceRadius}
+          liveInventory={liveInventory}
+          liveInventoryStatus={liveInventoryStatus}
+          onLocationChange={setMarketLocation}
+          onRadiusChange={setMarketIntelligenceRadius}
+          experience={marketExperience}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <SEO
@@ -316,7 +384,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
               liveInventoryStatus={liveInventoryStatus}
               onLocationChange={setMarketLocation}
               onRadiusChange={setMarketIntelligenceRadius}
-              onSeeLocalInventory={() => setIsMarketIntelligenceOpen(true)}
+              onSeeLocalInventory={openLocalMarketHub}
               showLocalComparison={showLocalComparison}
               variant={marketSnapshotVariant}
               experience="decision-support"
