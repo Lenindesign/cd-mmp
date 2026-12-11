@@ -1,6 +1,7 @@
 import { MapPin, Star, Phone, Navigation, Award, ChevronRight, DollarSign } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { DealerWithScore } from '../../services/dealerService';
-import { formatPrice, formatDistance, getPriceRange } from '../../services/dealerService';
+import { formatDistance, getPriceRange } from '../../services/dealerService';
 import './DealerLocatorMap.css';
 
 interface DealerCardProps {
@@ -30,6 +31,12 @@ const DealerCard = ({
   onDirectionsClick,
   onMakeOfferClick,
 }: DealerCardProps) => {
+  const [dealerPhotoFailed, setDealerPhotoFailed] = useState(false);
+
+  useEffect(() => {
+    setDealerPhotoFailed(false);
+  }, [dealer.id, dealer.dealerPhotoUrl]);
+
   const handleCardClick = () => {
     onSelect?.(dealer);
   };
@@ -68,14 +75,13 @@ const DealerCard = ({
   if (variant === 'compact') {
     return (
       <button
-        className={`dealer-card dealer-card--compact ${isSelected ? 'dealer-card--selected' : ''} ${isHovered ? 'dealer-card--hovered' : ''}`}
+        className={`dealer-card dealer-card--compact ${dealer.dealerPhotoUrl ? 'dealer-card--with-photo' : ''} ${isSelected ? 'dealer-card--selected' : ''} ${isHovered ? 'dealer-card--hovered' : ''}`}
         onClick={handleCardClick}
         onMouseEnter={() => onHover?.(dealer)}
         onMouseLeave={() => onHover?.(null)}
         aria-pressed={isSelected}
         aria-label={`${dealer.name}. ${dealer.inventoryCount} ${vehicleModel} vehicles available. Select to view all vehicles.`}
       >
-        {/* Number Badge */}
         {index !== undefined && (
           <span className={`dealer-card__number ${dealer.dealScore.isBestDeal ? 'dealer-card__number--best' : ''}`}>
             {index}
@@ -83,35 +89,41 @@ const DealerCard = ({
         )}
         
         <div className="dealer-card__info">
-          {dealer.dealScore.isBestDeal && (
-            <span className="dealer-card__badge dealer-card__badge--best">
-              <Award size={12} />
-              Best Deal
-            </span>
-          )}
-          
           <div className="dealer-card__header">
             <h3 className="dealer-card__name">{dealer.name}</h3>
+            {dealer.dealScore.isBestDeal && (
+              <span className="dealer-card__badge dealer-card__badge--best">
+                <Award size={12} />
+                Best Deal
+              </span>
+            )}
           </div>
           
           <div className="dealer-card__meta">
-            <span className="dealer-card__inventory">
-              {dealer.inventoryCount} in stock · {formatPrice(dealer.lowestPrice)}
-            </span>
-            {dealer.inventorySource === 'live' && (
-              <span className="dealer-card__live-badge">Live</span>
-            )}
+            <span className="dealer-card__price">{getPriceRange(dealer.lowestPrice, dealer.highestPrice)}</span>
             <span className="dealer-card__inventory-open">
-              Browse all {dealer.inventoryCount} vehicles <ChevronRight size={12} aria-hidden="true" />
+              View {dealer.inventoryCount} vehicles <ChevronRight size={12} aria-hidden="true" />
             </span>
-            <span className="dealer-card__rating-distance">
-              {renderStars(dealer.rating)} · Dealer distance: {formatDistance(dealer.distance || 0)} away
+            <span className="dealer-card__rating-distance dealer-card__dealer-distance">
+              Dealer distance: {formatDistance(dealer.distance || 0)} away
+              {averageDaysOnLot !== undefined && <span>Avg. {averageDaysOnLot} days on lot</span>}
             </span>
-            {averageDaysOnLot !== undefined && <span className="dealer-card__days-on-lot">Avg. {averageDaysOnLot} days on lot</span>}
           </div>
         </div>
-        
-        <ChevronRight size={16} className="dealer-card__chevron" />
+        {dealer.dealerPhotoUrl && (
+          <div className="dealer-card__photo" aria-label={`Photo of ${dealer.name}`}>
+            {!dealerPhotoFailed ? (
+              <img
+                src={dealer.dealerPhotoUrl}
+                alt={`${dealer.name} dealership`}
+                loading="lazy"
+                onError={() => setDealerPhotoFailed(true)}
+              />
+            ) : (
+              <span>Dealer photo unavailable</span>
+            )}
+          </div>
+        )}
       </button>
     );
   }
@@ -149,14 +161,12 @@ const DealerCard = ({
           )}
         </div>
         
-        {dealer.inventorySource === 'live' && (
-          <div className="dealer-card__inventory-row">
-            <span className="dealer-card__live-badge">Live inventory</span>
-          </div>
-        )}
-
         <span className="dealer-card__inventory-open">
-          Browse {dealer.inventoryCount} available vehicles <ChevronRight size={14} aria-hidden="true" />
+          <span className="dealer-card__inventory-open-label">
+            {dealer.inventorySource === 'live' && <span className="dealer-card__live-dot">Live</span>}
+            View {dealer.inventoryCount} vehicles
+          </span>
+          <ChevronRight size={14} aria-hidden="true" />
         </span>
         
         <div className="dealer-card__price-row">

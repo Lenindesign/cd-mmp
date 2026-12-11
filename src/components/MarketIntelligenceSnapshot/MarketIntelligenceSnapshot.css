@@ -1256,20 +1256,63 @@
 .market-snapshot__inventory-chart-card {
   position: absolute;
   z-index: 8;
-  left: clamp(9rem, var(--chart-point-left), calc(100% - 9rem));
+  top: clamp(180px, var(--chart-point-top), calc(100% - 180px));
   display: grid;
-  width: min(18rem, calc(100% - 1rem));
-  overflow: hidden;
+  width: min(18rem, calc(50% - 1rem));
+  overflow: visible;
   background: var(--color-white);
   border: 1px solid var(--color-gray-300);
   border-radius: var(--border-radius-md);
   box-shadow: var(--shadow-lg);
-  transform: translateX(-50%);
+  transform: translateY(-50%);
+}
+
+.market-snapshot__inventory-chart-card--left {
+  left: calc(var(--chart-point-left) - 14px);
+  transform: translate(-100%, -50%);
+}
+
+.market-snapshot__inventory-chart-card--right {
+  left: calc(var(--chart-point-left) + 14px);
+}
+
+.market-snapshot__inventory-chart-card--left::after,
+.market-snapshot__inventory-chart-card--right::after {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  content: '';
+  transform: translateY(-50%);
+}
+
+.market-snapshot__inventory-chart-card--left::after {
+  right: -9px;
+  border-left: 9px solid var(--color-white);
+}
+
+.market-snapshot__inventory-chart-card--right::after {
+  left: -9px;
+  border-right: 9px solid var(--color-white);
 }
 
 .market-snapshot__inventory-chart-card.dealer-info-window__content {
   min-width: 0;
   max-width: 280px;
+  overflow: visible;
+}
+
+.market-snapshot__inventory-chart-card .dealer-info-window__slideshow,
+.market-snapshot__inventory-chart-card .dealer-info-window__image-missing {
+  border-radius: var(--border-radius-md) var(--border-radius-md) 0 0;
+}
+
+.market-snapshot__inventory-chart-card .dealer-info-window__body {
+  overflow: hidden;
+  border-radius: 0 0 var(--border-radius-md) var(--border-radius-md);
+  background: var(--color-white);
 }
 
 .market-snapshot__inventory-chart-card-close {
@@ -1288,16 +1331,6 @@
   cursor: pointer;
   font-size: var(--font-size-lg);
   line-height: 1;
-}
-
-.market-snapshot__inventory-chart-card--above {
-  top: clamp(0px, calc(var(--chart-point-top) - 180px), calc(100% - 360px));
-  transform: translateX(-50%);
-}
-
-.market-snapshot__inventory-chart-card--below {
-  top: clamp(0px, calc(var(--chart-point-top) - 180px), calc(100% - 360px));
-  transform: translateX(-50%);
 }
 
 .market-snapshot__inventory-chart-empty {
@@ -4585,7 +4618,7 @@
 
   .market-snapshot__inventory-chart-legend { gap: var(--spacing-2); }
   .market-snapshot__inventory-chart-plot { min-height: 430px; margin-left: 3rem; }
-  .market-snapshot__inventory-chart-card { left: clamp(8rem, var(--chart-point-left), calc(100% - 8rem)); width: min(16rem, calc(100% - 0.5rem)); }
+  .market-snapshot__inventory-chart-card { width: min(16rem, calc(50% - 0.5rem)); }
 
   .market-snapshot__compare-grid {
     grid-template-columns: 1fr;

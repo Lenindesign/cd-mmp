@@ -1244,7 +1244,7 @@ const MarketIntelligenceSnapshot = ({
                       {activeChartPoint && (
                         <article
                           id={`${idPrefix}-chart-card`}
-                          className={`market-snapshot__inventory-chart-card dealer-info-window__content market-snapshot__inventory-chart-card--${activeChartPoint.top > 45 ? 'above' : 'below'}`}
+                          className={`market-snapshot__inventory-chart-card dealer-info-window__content market-snapshot__inventory-chart-card--${activeChartPoint.left > 50 ? 'left' : 'right'}`}
                           style={{ '--chart-point-left': `${activeChartPoint.left}%`, '--chart-point-top': `${activeChartPoint.top}%` } as CSSProperties}
                           onMouseEnter={() => showInventoryChartDeal(activeChartPoint.key)}
                           onMouseLeave={clearInventoryChartDeal}
@@ -1926,9 +1926,9 @@ const MarketIntelligenceSnapshot = ({
                                 dealer={dealer}
                                 vehicleModel={vehicle.model}
                                 index={index + 1}
+                                variant="compact"
                                 isSelected={selectedMapDealerId === dealer.id}
                                 isHovered={hoveredMapDealerId === dealer.id}
-                                variant="full"
                                 onSelect={(selected) => setSelectedMapDealerId(selected.id)}
                                 onHover={(hovered) => setHoveredMapDealerId(hovered?.id ?? null)}
                               />

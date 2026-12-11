@@ -142,6 +142,7 @@ export interface Dealer {
   };
   certifications?: string[];
   imageUrl?: string;
+  dealerPhotoUrl?: string;
 }
 
 export interface DealScore {

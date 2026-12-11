@@ -55,6 +55,7 @@ export interface LiveInventoryDealer {
   locationQuery?: string;
   rating?: number;
   reviewCount?: number;
+  dealerPhotoUrl?: string;
 }
 
 export interface LiveInventoryResponse {
@@ -157,6 +158,7 @@ export const applyLiveInventoryToDealers = (
         zipCode: liveDealer.zipCode,
         phone: liveDealer.phone,
         website: liveDealer.website,
+        dealerPhotoUrl: liveDealer.dealerPhotoUrl,
         lat: liveDealer.lat,
         lng: liveDealer.lng,
         locationQuery: liveDealer.locationQuery,
@@ -203,6 +205,7 @@ export const applyLiveInventoryToDealers = (
       zipCode: liveDealer.zipCode,
       phone: liveDealer.phone,
       website: liveDealer.website,
+      dealerPhotoUrl: liveDealer.dealerPhotoUrl ?? dealer.dealerPhotoUrl,
       lat: liveDealer.lat,
       lng: liveDealer.lng,
       inventory,
