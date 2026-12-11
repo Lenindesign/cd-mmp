@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { MapPin, List, Map, ChevronDown, Loader2, Navigation } from 'lucide-react';
+import { MapPin, List, Map, Loader2, Navigation } from 'lucide-react';
 import VehicleContextHeader, { type VehicleInfo } from './VehicleContextHeader';
 import DealerCard from './DealerCard';
 import DealerBottomSheet, { DealerDetailContent } from './DealerBottomSheet';
@@ -48,6 +48,9 @@ const sortOptions: { value: SortOption; label: string }[] = [
   { value: 'rating', label: 'Highest Rated' },
 ];
 
+type InventoryPriceFilter = 'any' | 'best-deals' | 'at-or-under-market' | 'below-target';
+type InventoryAgeFilter = 'any' | 'under-30' | '30-60' | 'over-60' | 'not-reported';
+
 const DealerLocatorMap = ({
   vehicle,
   initialLocation = { lat: 33.6846, lng: -117.8265 }, // Irvine/OC default
@@ -68,10 +71,12 @@ const DealerLocatorMap = ({
 }: DealerLocatorMapProps) => {
   const [currentView, setCurrentView] = useState<'map' | 'list'>(defaultView);
   const [sortBy, setSortBy] = useState<SortOption>('bestDeal');
+  const [trimFilter, setTrimFilter] = useState('all');
+  const [priceFilter, setPriceFilter] = useState<InventoryPriceFilter>('any');
+  const [ageFilter, setAgeFilter] = useState<InventoryAgeFilter>('any');
   const [selectedDealer, setSelectedDealer] = useState<DealerWithScore | null>(null);
   const [hoveredDealerId, setHoveredDealerId] = useState<string | null>(null);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
-  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const [location, setLocation] = useState(initialZipCode);
   const [searchZipCode, setSearchZipCode] = useState(initialSearchZipCode ?? initialZipCode.match(/\b\d{5}\b/)?.[0] ?? '');
   const [currentRadiusMiles, setCurrentRadiusMiles] = useState<DealerRadius>(radiusMiles);
@@ -174,13 +179,71 @@ const DealerLocatorMap = ({
     );
   }, [vehicle.make, vehicle.model, vehicle.msrp, vehicle.priceMin, vehicle.priceMax, searchLocation.lat, searchLocation.lng]);
 
-  const dealers = useMemo(() => {
+  const inventoryDealers = useMemo(() => {
     if (liveInventoryStatus !== 'ready') return [];
-    const dealersWithLiveInventory = liveInventory?.source === 'autotrader'
+    return liveInventory?.source === 'autotrader'
       ? (liveInventory.dealers.length > 0 ? applyLiveInventoryToDealers([], liveInventory) : [])
       : applyLiveInventoryToDealers(baseDealers, liveInventory);
-    return sortDealers(dealersWithLiveInventory, sortBy).slice(0, maxResults);
-  }, [baseDealers, liveInventory, liveInventoryStatus, sortBy, maxResults]);
+  }, [baseDealers, liveInventory, liveInventoryStatus]);
+
+  const availableTrims = useMemo(() => Array.from(new Set(
+    inventoryDealers.flatMap((dealer) => dealer.inventory.map((item) => item.trim.trim()).filter(Boolean))
+  )).sort((a, b) => a.localeCompare(b)), [inventoryDealers]);
+
+  const dealers = useMemo(() => {
+    const trimMatchedInventory = inventoryDealers.map((dealer) => ({
+      dealer,
+      inventory: dealer.inventory.filter((item) => trimFilter === 'all' || item.trim === trimFilter),
+    }));
+    const marketPrices = trimMatchedInventory.flatMap(({ inventory }) => inventory.map((item) => item.price))
+      .filter((price) => Number.isFinite(price))
+      .sort((a, b) => a - b);
+    const medianPrice = marketPrices.length
+      ? marketPrices[Math.floor((marketPrices.length - 1) / 2)]
+      : undefined;
+
+    const filteredDealers = trimMatchedInventory.flatMap(({ dealer, inventory }): DealerWithScore[] => {
+      const matchingInventory = inventory.filter((item) => {
+        const matchesPrice = priceFilter === 'any'
+          || (priceFilter === 'best-deals' && medianPrice !== undefined && item.price <= medianPrice * 0.94)
+          || (priceFilter === 'at-or-under-market' && medianPrice !== undefined && item.price <= medianPrice)
+          || (priceFilter === 'below-target' && item.price <= (vehicle.priceMax ?? Number.POSITIVE_INFINITY));
+        const days = item.daysOnLot;
+        const matchesAge = ageFilter === 'any'
+          || (ageFilter === 'under-30' && days !== undefined && days < 30)
+          || (ageFilter === '30-60' && days !== undefined && days >= 30 && days <= 60)
+          || (ageFilter === 'over-60' && days !== undefined && days > 60)
+          || (ageFilter === 'not-reported' && days === undefined);
+        return matchesPrice && matchesAge;
+      });
+
+      if (matchingInventory.length === 0) return [];
+      const prices = matchingInventory.map((item) => item.price);
+      const msrpValues = matchingInventory.map((item) => item.msrp).filter((msrp): msrp is number => msrp !== undefined);
+      return [{
+        ...dealer,
+        inventory: matchingInventory,
+        inventoryCount: matchingInventory.length,
+        lowestPrice: Math.min(...prices),
+        highestPrice: Math.max(...prices),
+        lowestMsrp: msrpValues.length ? Math.min(...msrpValues) : undefined,
+        highestMsrp: msrpValues.length ? Math.max(...msrpValues) : undefined,
+      }];
+    });
+
+    return sortDealers(filteredDealers, sortBy).slice(0, maxResults);
+  }, [inventoryDealers, trimFilter, priceFilter, ageFilter, vehicle.priceMax, sortBy, maxResults]);
+
+  useEffect(() => {
+    if (!selectedDealer) return;
+    const updatedDealer = dealers.find((dealer) => dealer.id === selectedDealer.id);
+    if (!updatedDealer) {
+      setSelectedDealer(null);
+      setIsBottomSheetOpen(false);
+    } else if (updatedDealer !== selectedDealer) {
+      setSelectedDealer(updatedDealer);
+    }
+  }, [dealers, selectedDealer]);
 
   // Center map on the #1 Best Deal dealer on initial load
   const [hasInitializedCenter, setHasInitializedCenter] = useState(false);
@@ -217,10 +280,7 @@ const DealerLocatorMap = ({
     setHoveredDealerId(dealer?.id || null);
   }, []);
 
-  const handleSortChange = (option: SortOption) => {
-    setSortBy(option);
-    setIsSortDropdownOpen(false);
-  };
+  const handleSortChange = (option: SortOption) => setSortBy(option);
 
   const handleRadiusChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const nextRadius = Number(event.target.value) as DealerRadius;
@@ -496,37 +556,38 @@ const DealerLocatorMap = ({
               ))}
             </select>
           </label>
-          <div className="dealer-locator__sort">
-            <span className="dealer-locator__sort-label">Sort:</span>
-            <div className="dealer-locator__sort-dropdown">
-              <button
-                className="dealer-locator__sort-trigger"
-                onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
-                aria-expanded={isSortDropdownOpen}
-                aria-haspopup="listbox"
-              >
-                {sortOptions.find(o => o.value === sortBy)?.label}
-                <ChevronDown size={16} className={isSortDropdownOpen ? 'rotated' : ''} />
-              </button>
-
-              {isSortDropdownOpen && (
-                <ul className="dealer-locator__sort-options" role="listbox">
-                  {sortOptions.map(option => (
-                    <li key={option.value}>
-                      <button
-                        className={`dealer-locator__sort-option ${sortBy === option.value ? 'active' : ''}`}
-                        onClick={() => handleSortChange(option.value)}
-                        role="option"
-                        aria-selected={sortBy === option.value}
-                      >
-                        {option.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
+          <label className="dealer-locator__inventory-filter">
+            <span>Sort by</span>
+            <select value={sortBy} onChange={(event) => handleSortChange(event.target.value as SortOption)} aria-label="Sort listings">
+              {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
+          <label className="dealer-locator__inventory-filter">
+            <span>Trim</span>
+            <select value={trimFilter} onChange={(event) => setTrimFilter(event.target.value)} aria-label="Filter by trim">
+              <option value="all">All trims</option>
+              {availableTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
+            </select>
+          </label>
+          <label className="dealer-locator__inventory-filter">
+            <span>Price</span>
+            <select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value as InventoryPriceFilter)} aria-label="Filter by price">
+              <option value="any">Any price</option>
+              <option value="best-deals">Best deals</option>
+              <option value="at-or-under-market">At or under market</option>
+              <option value="below-target">Below target range</option>
+            </select>
+          </label>
+          <label className="dealer-locator__inventory-filter">
+            <span>Days on lot</span>
+            <select value={ageFilter} onChange={(event) => setAgeFilter(event.target.value as InventoryAgeFilter)} aria-label="Filter by days on lot">
+              <option value="any">Any listing age</option>
+              <option value="under-30">Under 30 days</option>
+              <option value="30-60">30–60 days</option>
+              <option value="over-60">Over 60 days</option>
+              <option value="not-reported">Not reported</option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -595,6 +656,48 @@ const DealerLocatorMap = ({
             vehicleImages={vehicle.galleryImages}
             vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
             sidebarTitle={`${dealers.length} Dealers Near You`}
+            fullscreenControls={(
+              <div className="dealer-locator__toolbar-controls dealer-locator__toolbar-controls--fullscreen" role="group" aria-label="Dealer map filters">
+                <label className="dealer-locator__radius-filter">
+                  <span>Within</span>
+                  <select value={currentRadiusMiles} onChange={handleRadiusChange} aria-label="Search radius">
+                    {[10, 25, 50, 75].map((radius) => <option key={radius} value={radius}>{radius} miles</option>)}
+                  </select>
+                </label>
+                <label className="dealer-locator__inventory-filter">
+                  <span>Sort by</span>
+                  <select value={sortBy} onChange={(event) => handleSortChange(event.target.value as SortOption)} aria-label="Sort listings">
+                    {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <label className="dealer-locator__inventory-filter">
+                  <span>Trim</span>
+                  <select value={trimFilter} onChange={(event) => setTrimFilter(event.target.value)} aria-label="Filter by trim">
+                    <option value="all">All trims</option>
+                    {availableTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
+                  </select>
+                </label>
+                <label className="dealer-locator__inventory-filter">
+                  <span>Price</span>
+                  <select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value as InventoryPriceFilter)} aria-label="Filter by price">
+                    <option value="any">Any price</option>
+                    <option value="best-deals">Best deals</option>
+                    <option value="at-or-under-market">At or under market</option>
+                    <option value="below-target">Below target range</option>
+                  </select>
+                </label>
+                <label className="dealer-locator__inventory-filter">
+                  <span>Days on lot</span>
+                  <select value={ageFilter} onChange={(event) => setAgeFilter(event.target.value as InventoryAgeFilter)} aria-label="Filter by days on lot">
+                    <option value="any">Any listing age</option>
+                    <option value="under-30">Under 30 days</option>
+                    <option value="30-60">30–60 days</option>
+                    <option value="over-60">Over 60 days</option>
+                    <option value="not-reported">Not reported</option>
+                  </select>
+                </label>
+              </div>
+            )}
             sidebarContent={
               dealers.length === 0 ? (
                 <div className="dealer-locator__empty">
@@ -603,22 +706,25 @@ const DealerLocatorMap = ({
                   {liveInventoryStatus === 'ready' ? <p>No live dealers found in this area.</p> : null}
                 </div>
               ) : (
-                <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact' : ''}`} role="list">
-                  {dealers.map((dealer, idx) => (
-                    <li key={dealer.id}>
-                      <DealerCard
-                        dealer={dealer}
-                        vehicleModel={vehicle.model}
-                        index={idx + 1}
-                        isSelected={selectedDealer?.id === dealer.id}
-                        isHovered={hoveredDealerId === dealer.id}
-                        variant={cardVariant}
-                        onSelect={handleDealerSelect}
-                        onHover={handleSidebarHover}
-                      />
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <p className="dealer-locator__sidebar-hint">Select a dealer to browse its available vehicles.</p>
+                  <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact' : ''}`} role="list">
+                    {dealers.map((dealer, idx) => (
+                      <li key={dealer.id}>
+                        <DealerCard
+                          dealer={dealer}
+                          vehicleModel={vehicle.model}
+                          index={idx + 1}
+                          isSelected={selectedDealer?.id === dealer.id}
+                          isHovered={hoveredDealerId === dealer.id}
+                          variant={cardVariant}
+                          onSelect={handleDealerSelect}
+                          onHover={handleSidebarHover}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )
             }
             isDealerDetailOpen={isBottomSheetOpen}

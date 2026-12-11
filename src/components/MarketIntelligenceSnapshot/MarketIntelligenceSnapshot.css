@@ -254,11 +254,11 @@
 }
 
 .market-snapshot__field select {
-  padding-right: var(--spacing-7);
+  padding-right: 40px;
   -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M4 6L8 10L12 6' stroke='%23222222' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: calc(100% - 10px) 50%;
+  background-position: calc(100% - 14px) 50%;
   background-repeat: no-repeat;
   background-size: 16px 16px;
 }
@@ -1007,12 +1007,12 @@
 .market-snapshot__local-deal-trim-filter select {
   width: 104px;
   min-height: 28px;
-  padding: 0 30px 0 var(--spacing-2);
+  padding: 0 36px 0 var(--spacing-2);
   color: var(--color-black);
   background-color: var(--color-white);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23222' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 10px center;
+  background-position: right 14px center;
   -webkit-appearance: none;
   appearance: none;
   border: 1px solid var(--color-gray-300);
@@ -3244,7 +3244,7 @@
 .market-snapshot--full .market-snapshot__field input,
 .market-snapshot--full .market-snapshot__field select {
   min-height: 36px;
-  padding: 0 8px;
+  padding: 0 40px 0 8px;
   border-color: #cbd1d5;
   border-radius: 3px;
   font-family: var(--font-body);
@@ -3636,7 +3636,7 @@
 .market-snapshot--full .market-snapshot__field input,
 .market-snapshot--full .market-snapshot__field select {
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 40px 0 10px;
   border-color: #757575;
   border-radius: 4px;
   font-family: var(--font-body);
@@ -4509,6 +4509,12 @@
   border: 1px solid var(--color-gray-200);
   border-radius: var(--border-radius-md);
   overflow: hidden;
+}
+
+.market-snapshot__map-dealer-hint {
+  margin: 0 0 var(--spacing-3);
+  color: var(--color-gray-600);
+  font: var(--font-weight-medium) var(--font-size-xs)/1.4 var(--font-body);
 }
 
 .market-snapshot--modal .market-snapshot__local-deal-toolbar {

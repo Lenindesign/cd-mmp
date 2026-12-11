@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InfoWindow, Marker, useMarkerRef } from '@vis.gl/react-google-maps';
-import { Award, Star, ChevronLeft, ChevronRight } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Award, Star, ChevronLeft, ChevronRight, X, Images } from 'lucide-react';
 import type { DealerWithScore } from '../../services/dealerService';
 import { formatPrice, formatDistance } from '../../services/dealerService';
 import './DealerLocatorMap.css';
@@ -29,6 +30,9 @@ const DealerMarker = ({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [currentListingIndex, setCurrentListingIndex] = useState(0);
   const [hasImageError, setHasImageError] = useState(false);
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
+  const galleryTriggerRef = useRef<HTMLButtonElement>(null);
+  const galleryCloseRef = useRef<HTMLButtonElement>(null);
   const infoWindowCloseTimer = useRef<number | null>(null);
 
   const dealerListings = [...dealer.inventory].sort((a, b) => a.price - b.price);
@@ -120,6 +124,56 @@ const DealerMarker = ({
     setShowInfoWindow(false);
   }, []);
 
+  const closeGallery = useCallback(() => {
+    setIsGalleryOpen(false);
+    window.requestAnimationFrame(() => galleryTriggerRef.current?.focus());
+  }, []);
+
+  useEffect(() => {
+    if (!isGalleryOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    galleryCloseRef.current?.focus();
+    const handleGalleryKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeGallery();
+      if (event.key === 'ArrowLeft' && allImages.length > 1) {
+        setCurrentImageIndex((index) => (index + allImages.length - 1) % allImages.length);
+      }
+      if (event.key === 'ArrowRight' && allImages.length > 1) {
+        setCurrentImageIndex((index) => (index + 1) % allImages.length);
+      }
+      if (event.key === 'PageUp' && dealerListings.length > 1) {
+        event.preventDefault();
+        setCurrentListingIndex((index) => (index + dealerListings.length - 1) % dealerListings.length);
+        setCurrentImageIndex(0);
+      }
+      if (event.key === 'PageDown' && dealerListings.length > 1) {
+        event.preventDefault();
+        setCurrentListingIndex((index) => (index + 1) % dealerListings.length);
+        setCurrentImageIndex(0);
+      }
+      if (event.key === 'Tab') {
+        const dialog = document.querySelector<HTMLElement>('.dealer-photo-gallery');
+        const focusable = dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]');
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleGalleryKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleGalleryKeyDown);
+    };
+  }, [isGalleryOpen, allImages.length, closeGallery, dealerListings.length]);
+
   // Determine marker style based on state
   const getMarkerStyle = () => {
     if (dealer.dealScore.isBestDeal) {
@@ -203,6 +257,19 @@ const DealerMarker = ({
                   className="dealer-info-window__slide-image"
                   onError={() => setHasImageError(true)}
                 />
+                <button
+                  ref={galleryTriggerRef}
+                  type="button"
+                  className="dealer-info-window__gallery-open"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setIsGalleryOpen(true);
+                  }}
+                  aria-label={`Open photo gallery for ${activeListing ? `${activeListing.year} ${activeListing.make} ${activeListing.model}` : vehicleName || 'vehicle'}`}
+                >
+                  <Images size={14} aria-hidden="true" />
+                  <span>View photos</span>
+                </button>
                 {allImages.length > 1 && (
                   <>
                     <button 
@@ -334,6 +401,99 @@ const DealerMarker = ({
             </div>
           </div>
         </InfoWindow>
+      )}
+
+      {isGalleryOpen && allImages.length > 0 && !hasImageError && createPortal(
+        <div
+          className="dealer-photo-gallery"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeListing ? `${activeListing.year} ${activeListing.make} ${activeListing.model}` : vehicleName || 'Vehicle'} photo gallery`}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeGallery();
+          }}
+        >
+          <button ref={galleryCloseRef} type="button" className="dealer-photo-gallery__close" onClick={closeGallery} aria-label="Close photo gallery">
+            <X size={22} aria-hidden="true" />
+          </button>
+          <div className="dealer-photo-gallery__vehicle-bar">
+            <div className="dealer-photo-gallery__vehicle-info">
+              <strong>{activeListing ? `${activeListing.year} ${activeListing.make} ${activeListing.model} ${activeListing.trim}` : vehicleName || 'Vehicle photos'}</strong>
+              <span>{dealer.name}</span>
+              <div className="dealer-photo-gallery__vehicle-meta">
+                {activeListing && <span>{formatPrice(activeListing.price)}</span>}
+                <span>{activeListing?.isNew ? 'New vehicle' : activeListing?.mileage !== undefined ? `${activeListing.mileage.toLocaleString()} vehicle miles` : 'Vehicle mileage not reported'}</span>
+                <span>{formatDistance(dealer.distance || 0)} dealer distance</span>
+                <span>{currentImageIndex + 1} of {allImages.length} photos</span>
+              </div>
+              {listingUrl && (
+                <a className="dealer-photo-gallery__listing-link" href={listingUrl} target="_blank" rel="noopener noreferrer">
+                  Open this listing
+                </a>
+              )}
+            </div>
+            <div className="dealer-photo-gallery__vehicle-switcher" aria-label="Browse this dealer's vehicles">
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentListingIndex((index) => (index + dealerListings.length - 1) % dealerListings.length);
+                  setCurrentImageIndex(0);
+                }}
+                disabled={dealerListings.length < 2}
+                aria-label="Previous vehicle at this dealer"
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <span aria-live="polite">Vehicle {currentListingIndex + 1} of {dealerListings.length}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentListingIndex((index) => (index + 1) % dealerListings.length);
+                  setCurrentImageIndex(0);
+                }}
+                disabled={dealerListings.length < 2}
+                aria-label="Next vehicle at this dealer"
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <div className="dealer-photo-gallery__stage">
+            {allImages.length > 1 && (
+              <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--prev" onClick={() => setCurrentImageIndex((index) => (index + allImages.length - 1) % allImages.length)} aria-label="Previous photo">
+                <ChevronLeft size={28} aria-hidden="true" />
+              </button>
+            )}
+            <img
+              className="dealer-photo-gallery__image"
+              src={allImages[currentImageIndex]}
+              alt={`${activeListing ? `${activeListing.year} ${activeListing.make} ${activeListing.model}` : vehicleName || 'Vehicle'} photo ${currentImageIndex + 1}`}
+              onError={() => setHasImageError(true)}
+            />
+            {allImages.length > 1 && (
+              <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--next" onClick={() => setCurrentImageIndex((index) => (index + 1) % allImages.length)} aria-label="Next photo">
+                <ChevronRight size={28} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {allImages.length > 1 && (
+            <div className="dealer-photo-gallery__thumbnails" aria-label="Choose a photo">
+              {allImages.map((image, imageIndex) => (
+                <button
+                  key={`${image}-${imageIndex}`}
+                  type="button"
+                  className={`dealer-photo-gallery__thumbnail${imageIndex === currentImageIndex ? ' dealer-photo-gallery__thumbnail--active' : ''}`}
+                  onClick={() => setCurrentImageIndex(imageIndex)}
+                  aria-label={`Show photo ${imageIndex + 1}`}
+                  aria-current={imageIndex === currentImageIndex ? 'true' : undefined}
+                >
+                  <img src={image} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>,
+        document.body,
       )}
     </>
   );

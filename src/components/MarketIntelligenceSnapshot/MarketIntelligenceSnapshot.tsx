@@ -1366,6 +1366,75 @@ const MarketIntelligenceSnapshot = ({
                 </section>
   );
 
+  const localDealToolbar = (
+    <div className="market-snapshot__local-deal-toolbar market-snapshot__local-deal-toolbar--fullscreen">
+      {experience === 'unified' ? (
+        <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
+          <span>Sort by</span>
+          <select value={localDealSort} onChange={(event) => setLocalDealSort(event.target.value as LocalDealSort)}>
+            <option value="deal">Best deal</option>
+            <option value="price">Lowest price</option>
+            <option value="distance">Closest dealer</option>
+            {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
+            <option value="days">Most days on lot</option>
+          </select>
+        </label>
+      ) : (
+        <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
+          <span>Sort</span>
+          {([['price', 'Price'], ['savings', 'Savings'], ['distance', 'Distance']] as const).map(([sort, label]) => (
+            <button
+              key={sort}
+              type="button"
+              className={localDealSort === sort ? 'market-snapshot__local-deal-sort-button--active' : undefined}
+              aria-pressed={localDealSort === sort}
+              onClick={() => setLocalDealSort(sort)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <label className="market-snapshot__local-deal-trim-filter">
+        <span>Trim</span>
+        <select value={localDealTrim} onChange={(event) => setLocalDealTrim(event.target.value)}>
+          <option value="all">All trims</option>
+          {localDealTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
+        </select>
+      </label>
+      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+        <span>Price</span>
+        <select value={localDealPriceFilter} onChange={(event) => setLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
+          <option value="any">Any price</option>
+          <option value="great-price">Best deals</option>
+          <option value="at-or-under-market">At or under market</option>
+          <option value="below-target">Below target range</option>
+        </select>
+      </label>
+      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+        <span>Days on lot</span>
+        <select value={localDealDaysFilter} onChange={(event) => setLocalDealDaysFilter(event.target.value as LocalDealDaysFilter)}>
+          <option value="any">Any listing age</option>
+          <option value="under-30">Under 30 days</option>
+          <option value="30-60">30–60 days</option>
+          <option value="over-60">Over 60 days</option>
+          <option value="not-reported">Not reported</option>
+        </select>
+      </label>
+      {isUsed && (
+        <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+          <span>Quality</span>
+          <select value={localDealQualityFilter} onChange={(event) => setLocalDealQualityFilter(event.target.value as LocalDealQualityFilter)}>
+            <option value="all">Any history</option>
+            <option value="one-owner">One owner</option>
+            <option value="no-accidents">No reported accidents</option>
+            <option value="under-30000-miles">Under 30,000 miles</option>
+          </select>
+        </label>
+      )}
+    </div>
+  );
+
   return (
     <>
     <section
@@ -1828,7 +1897,9 @@ const MarketIntelligenceSnapshot = ({
                     listingPhotosOnly
                     showInlineSidebar
                     sidebarTitle={`${filteredMapDealers.length} dealers near you`}
-                    sidebarContent={selectedMapDealer ? (
+                    fullscreenControls={localDealToolbar}
+                    sidebarDetailTitle="Selected dealer"
+                    sidebarDetailContent={selectedMapDealer ? (
                       <div className="market-snapshot__map-dealer-detail">
                         <button
                           type="button"
@@ -1842,25 +1913,29 @@ const MarketIntelligenceSnapshot = ({
                           <DealerDetailContent dealer={selectedMapDealer} vehicleModel={vehicle.model} />
                         </div>
                       </div>
-                    ) : filteredMapDealers.length === 0 ? (
+                    ) : undefined}
+                    sidebarContent={filteredMapDealers.length === 0 ? (
                       <div className="dealer-locator__empty"><p>No dealers match the current filters.</p></div>
                     ) : (
-                      <ul className="dealer-locator__dealers market-snapshot__map-dealers" role="list">
-                        {filteredMapDealers.map((dealer, index) => (
-                          <li key={dealer.id}>
-                            <DealerCard
-                              dealer={dealer}
-                              vehicleModel={vehicle.model}
-                              index={index + 1}
-                              isSelected={selectedMapDealerId === dealer.id}
-                              isHovered={hoveredMapDealerId === dealer.id}
-                              variant="full"
-                              onSelect={(selected) => setSelectedMapDealerId(selected.id)}
-                              onHover={(hovered) => setHoveredMapDealerId(hovered?.id ?? null)}
-                            />
-                          </li>
-                        ))}
-                      </ul>
+                      <>
+                        <p className="market-snapshot__map-dealer-hint">Select a dealer to browse its available vehicles.</p>
+                        <ul className="dealer-locator__dealers market-snapshot__map-dealers" role="list">
+                          {filteredMapDealers.map((dealer, index) => (
+                            <li key={dealer.id}>
+                              <DealerCard
+                                dealer={dealer}
+                                vehicleModel={vehicle.model}
+                                index={index + 1}
+                                isSelected={selectedMapDealerId === dealer.id}
+                                isHovered={hoveredMapDealerId === dealer.id}
+                                variant="full"
+                                onSelect={(selected) => setSelectedMapDealerId(selected.id)}
+                                onHover={(hovered) => setHoveredMapDealerId(hovered?.id ?? null)}
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      </>
                     )}
                   />
                 </div>

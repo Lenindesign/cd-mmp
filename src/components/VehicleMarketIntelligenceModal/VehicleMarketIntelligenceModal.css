@@ -36,12 +36,13 @@
 .market-intelligence-modal__header,
 .market-intelligence-modal__footer {
   position: sticky;
-  z-index: 2;
   background: var(--color-white);
 }
 
 .market-intelligence-modal__header {
   top: 0;
+  z-index: 80;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-4);
@@ -324,7 +325,7 @@
 .market-intelligence-modal__score-tooltip-content {
   position: absolute;
   top: calc(100% + var(--spacing-2));
-  z-index: 5;
+  z-index: 100;
   width: min(18rem, calc(100vw - var(--spacing-8)));
   padding: var(--spacing-4);
   border: 1px solid var(--color-gray-300);
@@ -342,7 +343,7 @@
   visibility: hidden;
   opacity: 0;
   transform: translateY(-0.25rem);
-  pointer-events: none;
+  pointer-events: auto;
   transition: opacity var(--transition-fast), transform var(--transition-fast), visibility var(--transition-fast);
 }
 
@@ -899,6 +900,7 @@
 }
 
 .market-intelligence-modal__footer {
+  z-index: 2;
   bottom: 0;
   display: flex;
   align-items: center;

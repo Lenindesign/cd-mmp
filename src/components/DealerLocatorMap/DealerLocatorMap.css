@@ -222,9 +222,49 @@
 
 .dealer-locator__toolbar-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--spacing-4);
+}
+
+.dealer-locator__inventory-filter {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--color-gray-600);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dealer-locator__inventory-filter select {
+  width: 154px;
+  min-height: 36px;
+  padding: var(--spacing-2) 36px var(--spacing-2) var(--spacing-3);
+  color: var(--color-dark);
+  background-color: var(--color-white);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23222' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--border-radius-sm);
+  font: var(--font-weight-medium) var(--font-size-sm) var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.dealer-locator__inventory-filter select:focus-visible {
+  border-color: var(--color-blue-cobalt);
+  outline: 2px solid var(--color-blue-cobalt);
+  outline-offset: 2px;
 }
 
 .dealer-locator__radius-filter {
@@ -238,12 +278,17 @@
 
 .dealer-locator__radius-filter select {
   min-height: 36px;
-  padding: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-2) 36px var(--spacing-2) var(--spacing-3);
+  background-color: var(--color-white);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23222' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
   border: 1px solid var(--color-gray-300);
   border-radius: var(--border-radius-sm);
-  background: var(--color-white);
   color: var(--color-dark);
   font: inherit;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* Sort Dropdown */
@@ -609,6 +654,35 @@
   font-weight: var(--font-weight-medium);
 }
 
+.dealer-card__inventory-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1);
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--color-blue-cobalt-light);
+  border-radius: var(--border-radius-sm);
+  background: var(--color-blue-cobalt-lighter, #eef6fb);
+  color: var(--color-blue-cobalt);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.dealer-card:hover .dealer-card__inventory-open,
+.dealer-card:focus-visible .dealer-card__inventory-open {
+  border-color: var(--color-blue-cobalt);
+  background: var(--color-white);
+}
+
+.dealer-card__inventory-open svg {
+  flex: 0 0 auto;
+}
+
 .dealer-card__live-badge {
   display: inline-flex;
   align-items: center;
@@ -814,6 +888,12 @@
   flex-direction: column;
   gap: var(--spacing-1);
   width: 100%;
+}
+
+.dealer-card--compact .dealer-card__inventory-open {
+  min-height: 26px;
+  width: fit-content;
+  font-size: var(--font-size-xs);
 }
 
 .dealer-card--compact .dealer-card__inventory {
@@ -1669,6 +1749,10 @@
   grid-template-columns: minmax(240px, 32%) minmax(0, 1fr);
 }
 
+.google-map-view--with-detail {
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) minmax(300px, 1.5fr);
+}
+
 .google-map-view__sidebar {
   min-width: 0;
   min-height: 0;
@@ -1677,6 +1761,14 @@
   overflow: hidden;
   background: var(--color-white);
   border-right: 1px solid var(--color-gray-200);
+}
+
+.google-map-view__sidebar--detail {
+  border-right: 1px solid var(--color-gray-200);
+}
+
+.google-map-view__sidebar--detail .google-map-view__sidebar-content {
+  padding: 0;
 }
 
 .google-map-view__sidebar-heading {
@@ -1693,6 +1785,12 @@
   flex: 1;
   overflow: auto;
   padding: var(--spacing-3);
+}
+
+.dealer-locator__sidebar-hint {
+  margin: 0 0 var(--spacing-3);
+  color: var(--color-gray-600);
+  font: var(--font-weight-medium) var(--font-size-xs)/1.4 var(--font-body);
 }
 
 .google-map-view__sidebar-content .dealer-locator__dealers {
@@ -1718,8 +1816,28 @@
 }
 
 .google-map-view__sidebar-content .dealer-card__name {
+  min-width: 0;
+  overflow-wrap: normal;
+  word-break: normal;
   font-size: var(--font-size-md);
   line-height: 1.2;
+}
+
+.google-map-view__sidebar-content .dealer-card:not(.dealer-card--compact) .dealer-card__header {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--spacing-2);
+}
+
+.google-map-view__sidebar-content .dealer-card__badge {
+  white-space: nowrap;
+}
+
+.google-map-view__sidebar-content .dealer-card__badge--best {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
 }
 
 .google-map-view__sidebar-content .dealer-card__inventory-row,
@@ -1734,12 +1852,18 @@
   gap: var(--spacing-1);
 }
 
+.google-map-view__sidebar-content .dealer-card__inventory-open {
+  margin-top: 1px;
+}
+
 .google-map-view__sidebar-content .dealer-card__price {
   font-size: var(--font-size-lg);
 }
 
 .google-map-view__sidebar-content .dealer-card__meta-row {
-  gap: var(--spacing-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-1);
 }
 
 .google-map-view__sidebar-content .dealer-card__address {
@@ -1755,6 +1879,107 @@
 .google-map-view__sidebar-content .dealer-card__action {
   min-height: 36px;
   padding: var(--spacing-2);
+}
+
+/* Keep the results list and selected dealer detail readable side by side. */
+.google-map-view__sidebar--detail .market-snapshot__map-dealer-detail {
+  min-height: 100%;
+  background: var(--color-white);
+}
+
+.google-map-view__sidebar--detail .market-snapshot__map-dealer-back {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--spacing-3) var(--spacing-4);
+  background: var(--color-white);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__content {
+  padding: var(--spacing-4);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__header {
+  margin-bottom: var(--spacing-3);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__badge {
+  margin-bottom: var(--spacing-2);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__title {
+  margin-bottom: var(--spacing-2);
+  font-size: var(--font-size-lg);
+  line-height: 1.2;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__address-row {
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__address {
+  flex: 0 0 auto;
+  line-height: 1.4;
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__quick-actions {
+  flex-wrap: wrap;
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__rating {
+  flex-wrap: wrap;
+  margin-top: var(--spacing-2);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__hours {
+  margin-bottom: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__inventory {
+  margin-bottom: var(--spacing-3);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__section-title {
+  margin-bottom: var(--spacing-2);
+  font-size: var(--font-size-xs);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__inventory-item {
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) 0;
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__inventory-row {
+  gap: var(--spacing-2);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__inventory-details {
+  min-width: 0;
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__inventory-trim {
+  overflow-wrap: break-word;
+  line-height: 1.35;
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__inventory-price {
+  flex: 0 0 auto;
+  font-size: var(--font-size-sm);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__actions {
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-3);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__action {
+  min-width: 0;
+  padding: var(--spacing-2);
+  font-size: var(--font-size-sm);
 }
 
 .google-map-view__map-area {
@@ -1778,6 +2003,15 @@
 @media (max-width: 640px) {
   .google-map-view--with-sidebar {
     grid-template-columns: minmax(150px, 42%) minmax(0, 1fr);
+  }
+
+  .google-map-view--with-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 46%) minmax(0, 54%);
+  }
+
+  .google-map-view--with-detail .google-map-view__map-area {
+    display: none;
   }
 
   .google-map-view__sidebar-content {
@@ -1810,6 +2044,45 @@
   width: 100vw !important;
   height: 100vh !important;
   z-index: 9999 !important;
+}
+
+.google-map-view--with-detail:fullscreen,
+.google-map-view--with-detail:-webkit-full-screen {
+  grid-template-columns: minmax(280px, 340px) minmax(280px, 340px) minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .google-map-view--with-detail:fullscreen,
+  .google-map-view--with-detail:-webkit-full-screen {
+    grid-template-columns: minmax(250px, 300px) minmax(250px, 300px) minmax(0, 1fr);
+  }
+}
+
+.dealer-locator__fullscreen-controls {
+  position: fixed;
+  z-index: 10001;
+  top: var(--spacing-4);
+  left: 420px;
+  right: 64px;
+  max-height: min(30vh, 180px);
+  overflow: auto;
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--border-radius-md);
+  background: var(--color-white);
+  box-shadow: var(--shadow-lg);
+}
+
+.dealer-locator__toolbar-controls--fullscreen {
+  justify-content: flex-start;
+  gap: var(--spacing-3) var(--spacing-4);
+  padding: var(--spacing-3);
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar {
+  justify-content: flex-start;
+  gap: var(--spacing-3) var(--spacing-4);
+  padding: var(--spacing-3);
+  border: 0;
 }
 
 /* Floating Sidebar in Fullscreen Mode */
@@ -1929,6 +2202,14 @@
     right: var(--spacing-2);
     top: var(--spacing-2);
     bottom: var(--spacing-2);
+  }
+
+  .dealer-locator__fullscreen-controls {
+    top: auto;
+    right: var(--spacing-3);
+    bottom: var(--spacing-3);
+    left: var(--spacing-3);
+    max-height: 38vh;
   }
 
   .dealer-locator__fullscreen-sidebar-header {
@@ -2454,6 +2735,265 @@
 
 .dealer-info-window__slideshow:hover .dealer-info-window__nav {
   opacity: 1;
+}
+
+.dealer-info-window__gallery-open {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: var(--border-radius-full);
+  background: rgba(20, 27, 34, 0.82);
+  color: var(--color-white);
+  font: var(--font-weight-semibold) var(--font-size-xs)/1 var(--font-body);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.dealer-info-window__gallery-open:hover {
+  background: rgba(20, 27, 34, 0.96);
+}
+
+.dealer-info-window__gallery-open:focus-visible,
+.dealer-photo-gallery button:focus-visible {
+  outline: 3px solid var(--color-blue-cobalt);
+  outline-offset: 2px;
+}
+
+.dealer-photo-gallery {
+  position: fixed;
+  inset: 0;
+  z-index: 30000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-4);
+  padding: 64px 24px 24px;
+  background: rgba(34, 34, 34, 0.96);
+  color: var(--color-white);
+}
+
+.dealer-photo-gallery__close {
+  position: absolute;
+  top: var(--spacing-4);
+  right: var(--spacing-4);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-gray-300);
+  border-radius: 50%;
+  background: var(--color-white);
+  color: var(--color-gray-700);
+  cursor: pointer;
+}
+
+.dealer-photo-gallery__close:hover {
+  background: var(--color-gray-100);
+  color: var(--color-dark);
+}
+
+.dealer-photo-gallery__stage {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 1440px);
+  max-height: calc(100vh - 320px);
+  min-height: 0;
+}
+
+.dealer-photo-gallery__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.dealer-photo-gallery__nav {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  transform: translateY(-50%);
+  border: 1px solid var(--color-gray-300);
+  border-radius: 50%;
+  background: var(--color-white);
+  color: var(--color-gray-800);
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+}
+
+.dealer-photo-gallery__nav:hover {
+  background: var(--color-gray-100);
+}
+
+.dealer-photo-gallery__nav--prev { left: 16px; }
+.dealer-photo-gallery__nav--next { right: 16px; }
+
+.dealer-photo-gallery__vehicle-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-5);
+  width: min(100%, 1200px);
+  padding: var(--spacing-4) var(--spacing-5);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--border-radius-md);
+  background: var(--color-white);
+  color: var(--color-dark);
+  box-shadow: var(--shadow-lg);
+}
+
+.dealer-photo-gallery__vehicle-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 0;
+  font-size: var(--font-size-sm);
+}
+
+.dealer-photo-gallery__vehicle-info > strong {
+  font-size: var(--font-size-base);
+}
+
+.dealer-photo-gallery__vehicle-info > span {
+  color: var(--color-gray-600);
+}
+
+.dealer-photo-gallery__vehicle-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-4);
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+}
+
+.dealer-photo-gallery__vehicle-meta span:first-child {
+  color: var(--color-blue-cobalt);
+  font-weight: var(--font-weight-bold);
+}
+
+.dealer-photo-gallery__listing-link {
+  align-self: flex-start;
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--border-radius-sm);
+  background: var(--color-blue-cobalt);
+  color: var(--color-white);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.dealer-photo-gallery__listing-link:hover {
+  background: var(--color-blue-cobalt-dark);
+}
+
+.dealer-photo-gallery__vehicle-switcher {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--spacing-3);
+  color: var(--color-gray-700);
+  font-size: var(--font-size-sm);
+}
+
+.dealer-photo-gallery__vehicle-switcher button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-gray-300);
+  border-radius: 50%;
+  background: var(--color-white);
+  color: var(--color-blue-cobalt);
+  cursor: pointer;
+}
+
+.dealer-photo-gallery__vehicle-switcher button:hover:not(:disabled) {
+  border-color: var(--color-blue-cobalt);
+  background: var(--color-info-light);
+}
+
+.dealer-photo-gallery__vehicle-switcher button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.dealer-photo-gallery__thumbnails {
+  display: flex;
+  gap: 8px;
+  width: min(100%, 1100px);
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+}
+
+.dealer-photo-gallery__thumbnail {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 54px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.68;
+}
+
+.dealer-photo-gallery__thumbnail--active {
+  border-color: var(--color-blue-cobalt);
+  opacity: 1;
+}
+
+.dealer-photo-gallery__thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 640px) {
+  .dealer-photo-gallery {
+    gap: var(--spacing-3);
+    padding: 60px var(--spacing-3) var(--spacing-3);
+  }
+
+  .dealer-photo-gallery__stage {
+    max-height: calc(100vh - 360px);
+  }
+
+  .dealer-photo-gallery__nav {
+    width: 40px;
+    height: 40px;
+  }
+
+  .dealer-photo-gallery__nav--prev { left: 8px; }
+  .dealer-photo-gallery__nav--next { right: 8px; }
+
+  .dealer-photo-gallery__vehicle-bar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
+  }
+
+  .dealer-photo-gallery__vehicle-switcher {
+    justify-content: space-between;
+    font-size: var(--font-size-xs);
+  }
 }
 
 .dealer-info-window__nav:hover {

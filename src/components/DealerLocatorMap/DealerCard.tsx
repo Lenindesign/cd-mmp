@@ -73,6 +73,7 @@ const DealerCard = ({
         onMouseEnter={() => onHover?.(dealer)}
         onMouseLeave={() => onHover?.(null)}
         aria-pressed={isSelected}
+        aria-label={`${dealer.name}. ${dealer.inventoryCount} ${vehicleModel} vehicles available. Select to view all vehicles.`}
       >
         {/* Number Badge */}
         {index !== undefined && (
@@ -100,6 +101,9 @@ const DealerCard = ({
             {dealer.inventorySource === 'live' && (
               <span className="dealer-card__live-badge">Live</span>
             )}
+            <span className="dealer-card__inventory-open">
+              Browse all {dealer.inventoryCount} vehicles <ChevronRight size={12} aria-hidden="true" />
+            </span>
             <span className="dealer-card__rating-distance">
               {renderStars(dealer.rating)} · Dealer distance: {formatDistance(dealer.distance || 0)} away
             </span>
@@ -121,6 +125,7 @@ const DealerCard = ({
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
+      aria-label={`${dealer.name}. ${dealer.inventoryCount} ${vehicleModel} vehicles available. Select to view all vehicles.`}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -144,14 +149,15 @@ const DealerCard = ({
           )}
         </div>
         
-        <div className="dealer-card__inventory-row">
-          <span className="dealer-card__inventory-count">
-            {dealer.inventoryCount} {vehicleModel} in stock
-          </span>
-          {dealer.inventorySource === 'live' && (
+        {dealer.inventorySource === 'live' && (
+          <div className="dealer-card__inventory-row">
             <span className="dealer-card__live-badge">Live inventory</span>
-          )}
-        </div>
+          </div>
+        )}
+
+        <span className="dealer-card__inventory-open">
+          Browse {dealer.inventoryCount} available vehicles <ChevronRight size={14} aria-hidden="true" />
+        </span>
         
         <div className="dealer-card__price-row">
           <span className="dealer-card__price">

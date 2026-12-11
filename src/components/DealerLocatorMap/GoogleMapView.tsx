@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { APIProvider, Map, useMap } from '@vis.gl/react-google-maps';
 import { List, X } from 'lucide-react';
 import type { DealerWithScore } from '../../services/dealerService';
@@ -31,6 +31,9 @@ interface GoogleMapViewProps {
   listingPhotosOnly?: boolean;
   sidebarContent?: ReactNode;
   sidebarTitle?: string;
+  fullscreenControls?: ReactNode;
+  sidebarDetailContent?: ReactNode;
+  sidebarDetailTitle?: string;
   showInlineSidebar?: boolean;
   dealerDetailContent?: ReactNode;
   isDealerDetailOpen?: boolean;
@@ -198,11 +201,15 @@ const GoogleMapView = ({
   searchRadiusMiles,
   sidebarContent,
   sidebarTitle = 'Dealers',
+  fullscreenControls,
+  sidebarDetailContent,
+  sidebarDetailTitle = 'Selected dealer',
   dealerDetailContent,
   isDealerDetailOpen = false,
   onCloseDealerDetail,
   showInlineSidebar = false,
 }: GoogleMapViewProps) => {
+  const mapViewRef = useRef<HTMLDivElement>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -213,14 +220,20 @@ const GoogleMapView = ({
       <div className="google-map-view__sidebar-content">{sidebarContent}</div>
     </aside>
   ) : null;
-  const inlineClass = inlineSidebar ? ' google-map-view--with-sidebar' : '';
+  const inlineDetailSidebar = showInlineSidebar && sidebarDetailContent ? (
+    <aside className="google-map-view__sidebar google-map-view__sidebar--detail" aria-label={sidebarDetailTitle}>
+      <div className="google-map-view__sidebar-heading">{sidebarDetailTitle}</div>
+      <div className="google-map-view__sidebar-content">{sidebarDetailContent}</div>
+    </aside>
+  ) : null;
+  const inlineClass = inlineSidebar ? ` google-map-view--with-sidebar${inlineDetailSidebar ? ' google-map-view--with-detail' : ''}` : '';
 
   // Track fullscreen state
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
+      setIsFullscreen(document.fullscreenElement === mapViewRef.current);
       // Reset sidebar to open when entering fullscreen
-      if (document.fullscreenElement) {
+      if (document.fullscreenElement === mapViewRef.current) {
         setIsSidebarOpen(true);
       }
     };
@@ -245,7 +258,7 @@ const GoogleMapView = ({
         e.preventDefault();
         e.stopPropagation();
         
-        const mapContainer = document.querySelector('.google-map-view') as HTMLElement;
+        const mapContainer = target.closest('.google-map-view') as HTMLElement | null;
         
         try {
           if (document.fullscreenElement) {
@@ -275,6 +288,7 @@ const GoogleMapView = ({
         aria-label="Dealer map unavailable"
       >
         {inlineSidebar}
+        {inlineDetailSidebar}
         <div className="google-map-view__map-area">
           <iframe
             className="google-map-view__osm-fallback"
@@ -295,6 +309,7 @@ const GoogleMapView = ({
     return (
       <div className={`google-map-view google-map-view--error${inlineClass}`}>
         {inlineSidebar}
+        {inlineDetailSidebar}
         <div className="google-map-view__map-area">
           <p>Unable to load map</p>
           <p className="google-map-view__error-detail">{mapError}</p>
@@ -304,8 +319,9 @@ const GoogleMapView = ({
   }
 
   return (
-    <div className={`google-map-view${inlineClass}`}>
+    <div ref={mapViewRef} className={`google-map-view${inlineClass}`}>
       {inlineSidebar}
+      {inlineDetailSidebar}
       <div className="google-map-view__map-area">
       <APIProvider 
         apiKey={apiKey}
@@ -372,6 +388,12 @@ const GoogleMapView = ({
             </div>
           </div>
         </>
+      )}
+
+      {isFullscreen && fullscreenControls && (
+        <div className="dealer-locator__fullscreen-controls" role="group" aria-label="Map filters">
+          {fullscreenControls}
+        </div>
       )}
 
       {/* Dealer Detail Panel for Fullscreen Mode - overlays the dealers list */}
