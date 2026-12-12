@@ -60,9 +60,29 @@ export interface MarketSnapshotFilteredInventorySummary {
 
 const DEALER_RADIUS_OPTIONS: DealerRadius[] = [10, 25, 50, 75];
 type LocalDealSort = 'deal' | 'price' | 'savings' | 'distance' | 'mileage' | 'days';
-type LocalDealPriceFilter = 'any' | 'at-or-under-market' | 'below-target' | 'great-price';
+type LocalDealPriceFilter = 'any' | 'below-typical' | 'within-typical' | 'above-typical' | 'not-enough' | 'at-or-under-market' | 'below-target' | 'great-price';
 type LocalDealQualityFilter = 'all' | 'one-owner' | 'no-accidents' | 'under-30000-miles';
 type LocalDealDaysFilter = 'any' | 'under-30' | '30-60' | 'over-60' | 'not-reported';
+type ExteriorColorFamily = 'Black' | 'Blue' | 'Brown' | 'Gold' | 'Gray' | 'Green' | 'Orange' | 'Purple' | 'Red' | 'Silver' | 'White' | 'Yellow' | 'Other' | 'Unknown';
+
+const EXTERIOR_COLOR_ORDER: ExteriorColorFamily[] = ['Black', 'Blue', 'Brown', 'Gold', 'Gray', 'Green', 'Orange', 'Purple', 'Red', 'Silver', 'White', 'Yellow', 'Other', 'Unknown'];
+const getExteriorColorFamily = (value?: string): ExteriorColorFamily => {
+  const color = (value ?? '').trim().toLowerCase();
+  if (!color) return 'Unknown';
+  if (color.includes('black')) return 'Black';
+  if (color.includes('blue')) return 'Blue';
+  if (color.includes('brown') || color.includes('bronze')) return 'Brown';
+  if (color.includes('gold')) return 'Gold';
+  if (color.includes('gray') || color.includes('grey')) return 'Gray';
+  if (color.includes('green')) return 'Green';
+  if (color.includes('orange')) return 'Orange';
+  if (color.includes('purple') || color.includes('violet')) return 'Purple';
+  if (color.includes('red') || color.includes('burgundy')) return 'Red';
+  if (color.includes('silver')) return 'Silver';
+  if (color.includes('white') || color.includes('pearl') || color.includes('ivory')) return 'White';
+  if (color.includes('yellow')) return 'Yellow';
+  return 'Other';
+};
 
 interface MarketSignalBadge {
   label: string;
@@ -91,6 +111,56 @@ interface PriceAssessment {
 interface BuyerGuidance {
   position: string;
   positionCopy: string;
+}
+
+const DEAL_RANGE_OPTIONS: Array<{ value: LocalDealPriceFilter; label: string; tone?: string }> = [
+  { value: 'any', label: 'Any deal range' },
+  { value: 'below-typical', label: 'Below typical asking price', tone: 'great' },
+  { value: 'within-typical', label: 'Within typical range', tone: 'fair' },
+  { value: 'above-typical', label: 'Above typical asking price', tone: 'above' },
+  { value: 'not-enough', label: 'Not enough comparables', tone: 'unrated' },
+];
+
+function DealRangeFilter({ value, onChange }: { value: LocalDealPriceFilter; onChange: (value: LocalDealPriceFilter) => void }) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
+  const selected = DEAL_RANGE_OPTIONS.find((option) => option.value === value) ?? DEAL_RANGE_OPTIONS[0];
+  return (
+    <details
+      className="market-snapshot__deal-range-filter"
+      ref={detailsRef}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          detailsRef.current?.removeAttribute('open');
+          summaryRef.current?.focus();
+        }
+      }}
+    >
+      <summary ref={summaryRef} aria-label={`Deal range: ${selected.label}`}>
+        {selected.tone && <span className={`market-snapshot__deal-range-dot market-snapshot__deal-range-dot--${selected.tone}`} aria-hidden="true" />}
+        <span>{selected.label}</span><span className="market-snapshot__deal-range-chevron" aria-hidden="true" />
+      </summary>
+      <div className="market-snapshot__deal-range-options" role="listbox" aria-label="Deal range">
+        {DEAL_RANGE_OPTIONS.map((option) => (
+          <button
+            type="button"
+            role="option"
+            aria-selected={value === option.value}
+            className="market-snapshot__deal-range-option"
+            key={option.value}
+            onClick={() => {
+              onChange(option.value);
+              detailsRef.current?.removeAttribute('open');
+              summaryRef.current?.focus();
+            }}
+          >
+            {option.tone && <span className={`market-snapshot__deal-range-dot market-snapshot__deal-range-dot--${option.tone}`} aria-hidden="true" />}
+            <span>{option.label}</span>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 const formatMileageValue = (mileage?: number) =>
@@ -644,13 +714,17 @@ const MarketIntelligenceSnapshot = ({
   const [activeChartImageIndex, setActiveChartImageIndex] = useState(0);
   const [hasActiveChartImageError, setHasActiveChartImageError] = useState(false);
   const [localDealSort, setLocalDealSort] = useState<LocalDealSort>(() => getUrlFilter(
-    'sort', ['deal', 'price', 'savings', 'distance', 'mileage', 'days'], experience === 'unified' ? 'deal' : 'price'
+    'sort', experience === 'unified'
+      ? ['deal', 'price', 'distance', 'mileage']
+      : ['deal', 'price', 'savings', 'distance', 'mileage', 'days'], experience === 'unified' ? 'deal' : 'price'
   ) as LocalDealSort);
   const [localDealTrim, setLocalDealTrim] = useState(() => (
     syncFiltersWithUrl ? searchParams.get('trim') || 'all' : 'all'
   ));
   const [localDealPriceFilter, setLocalDealPriceFilter] = useState<LocalDealPriceFilter>(() => getUrlFilter(
-    'price', ['any', 'at-or-under-market', 'below-target', 'great-price'], 'any'
+    'price', experience === 'unified'
+      ? ['any', 'below-typical', 'within-typical', 'above-typical', 'not-enough']
+      : ['any', 'at-or-under-market', 'below-target', 'great-price'], 'any'
   ) as LocalDealPriceFilter);
   const [localDealMaxPrice, setLocalDealMaxPrice] = useState<number | null>(() => getUrlMaxPrice());
   const [localDealQualityFilter, setLocalDealQualityFilter] = useState<LocalDealQualityFilter>(() => getUrlFilter(
@@ -659,6 +733,10 @@ const MarketIntelligenceSnapshot = ({
   const [localDealDaysFilter, setLocalDealDaysFilter] = useState<LocalDealDaysFilter>(() => getUrlFilter(
     'days', ['any', 'under-30', '30-60', 'over-60', 'not-reported'], 'any'
   ) as LocalDealDaysFilter);
+  const [localDealColor, setLocalDealColor] = useState<ExteriorColorFamily | 'all'>(() => {
+    const color = syncFiltersWithUrl ? searchParams.get('color')?.split(',')[0] : undefined;
+    return EXTERIOR_COLOR_ORDER.includes(color as ExteriorColorFamily) ? color as ExteriorColorFamily : 'all';
+  });
   const [activeModalView, setActiveModalView] = useState<'overview' | 'listings' | 'chart' | 'map'>(() => (
     experience === 'unified'
       ? (typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches ? 'listings' : 'map')
@@ -743,51 +821,77 @@ const MarketIntelligenceSnapshot = ({
       const value = searchParams.get(key);
       return value && allowed.includes(value) ? value : fallback;
     };
-    setLocalDealSort(read('sort', ['deal', 'price', 'savings', 'distance', 'mileage', 'days'], 'deal') as LocalDealSort);
+    setLocalDealSort(read('sort', experience === 'unified'
+      ? ['deal', 'price', 'distance', 'mileage']
+      : ['deal', 'price', 'savings', 'distance', 'mileage', 'days'], 'deal') as LocalDealSort);
     setLocalDealTrim(searchParams.get('trim') || 'all');
-    setLocalDealPriceFilter(read('price', ['any', 'at-or-under-market', 'below-target', 'great-price'], 'any') as LocalDealPriceFilter);
+    const priceFilter = read('price', ['any', 'below-typical', 'within-typical', 'above-typical', 'not-enough', 'at-or-under-market', 'below-target', 'great-price'], 'any');
+    setLocalDealPriceFilter(experience === 'unified' && ['at-or-under-market', 'below-target', 'great-price'].includes(priceFilter)
+      ? 'any'
+      : priceFilter as LocalDealPriceFilter);
     const urlMaxPrice = Number(searchParams.get('maxPrice'));
     const maxPrice = Number.isFinite(urlMaxPrice) && urlMaxPrice > 0 ? Math.floor(urlMaxPrice) : null;
     setLocalDealMaxPrice(maxPrice);
     setLocalDealQualityFilter(read('quality', ['all', 'one-owner', 'no-accidents', 'under-30000-miles'], 'all') as LocalDealQualityFilter);
     setLocalDealDaysFilter(read('days', ['any', 'under-30', '30-60', 'over-60', 'not-reported'], 'any') as LocalDealDaysFilter);
-  }, [searchParams, syncFiltersWithUrl]);
+    const color = searchParams.get('color')?.split(',')[0];
+    setLocalDealColor(EXTERIOR_COLOR_ORDER.includes(color as ExteriorColorFamily) ? color as ExteriorColorFamily : 'all');
+  }, [experience, searchParams, syncFiltersWithUrl]);
 
-  const changeLocalDealSort = (value: LocalDealSort) => {
+  const updateLocalFilterPreservingScroll = (update: () => void) => {
+    const modalBody = document.querySelector<HTMLElement>('.market-intelligence-modal__body');
+    const scrollTop = modalBody?.scrollTop;
+    update();
+
+    if (!modalBody || scrollTop === undefined) return;
+    window.requestAnimationFrame(() => {
+      if (!modalBody.isConnected) return;
+      modalBody.scrollTop = scrollTop;
+      window.requestAnimationFrame(() => {
+        if (modalBody.isConnected) modalBody.scrollTop = scrollTop;
+      });
+    });
+  };
+  const changeLocalDealSort = (value: LocalDealSort) => updateLocalFilterPreservingScroll(() => {
     setLocalDealSort(value);
     writeUrlFilter('sort', value, 'deal');
-  };
-  const changeLocalDealTrim = (value: string) => {
+  });
+  const changeLocalDealTrim = (value: string) => updateLocalFilterPreservingScroll(() => {
     setLocalDealTrim(value);
     writeUrlFilter('trim', value, 'all');
-  };
-  const changeLocalDealPriceFilter = (value: LocalDealPriceFilter) => {
+  });
+  const changeLocalDealPriceFilter = (value: LocalDealPriceFilter) => updateLocalFilterPreservingScroll(() => {
     setLocalDealPriceFilter(value);
     writeUrlFilter('price', value, 'any');
-  };
-  const changeLocalDealQualityFilter = (value: LocalDealQualityFilter) => {
+  });
+  const changeLocalDealQualityFilter = (value: LocalDealQualityFilter) => updateLocalFilterPreservingScroll(() => {
     setLocalDealQualityFilter(value);
     writeUrlFilter('quality', value, 'all');
-  };
-  const changeLocalDealDaysFilter = (value: LocalDealDaysFilter) => {
+  });
+  const changeLocalDealDaysFilter = (value: LocalDealDaysFilter) => updateLocalFilterPreservingScroll(() => {
     setLocalDealDaysFilter(value);
     writeUrlFilter('days', value, 'any');
-  };
-  const clearLocalDealFilters = () => {
+  });
+  const changeLocalDealColor = (value: ExteriorColorFamily | 'all') => updateLocalFilterPreservingScroll(() => {
+    setLocalDealColor(value);
+    writeUrlFilter('color', value, 'all');
+  });
+  const clearLocalDealFilters = () => updateLocalFilterPreservingScroll(() => {
     setLocalDealTrim('all');
     setLocalDealPriceFilter('any');
     setLocalDealMaxPrice(null);
     setLocalDealQualityFilter('all');
     setLocalDealDaysFilter('any');
+    setLocalDealColor('all');
     setSelectedMapDealerId(null);
     setShowAllLocalMatches(false);
 
     if (syncFiltersWithUrl) {
       const nextParams = new URLSearchParams(searchParams);
-      ['trim', 'price', 'maxPrice', 'quality', 'days'].forEach((key) => nextParams.delete(key));
+      ['trim', 'price', 'maxPrice', 'quality', 'days', 'color'].forEach((key) => nextParams.delete(key));
       setSearchParams(nextParams, { replace: true });
     }
-  };
+  });
 
   useEffect(() => () => {
     if (activeLocalDealTimeoutRef.current !== null) {
@@ -1141,12 +1245,41 @@ const MarketIntelligenceSnapshot = ({
     .slice(0, 8);
 
   const localDealTrims = Array.from(new Set(market.matches.map((match) => getMatchTrimLabel(match) || match.unit.trim)));
+  const localColorCounts = market.matches.reduce((counts, match) => {
+    const color = getExteriorColorFamily(match.unit.exteriorColor);
+    counts.set(color, (counts.get(color) ?? 0) + 1);
+    return counts;
+  }, new Map<ExteriorColorFamily, number>());
+  const localColorOptions = EXTERIOR_COLOR_ORDER
+    .filter((color) => localColorCounts.has(color))
+    .map((color) => ({ color, count: localColorCounts.get(color) ?? 0 }));
+  const comparableListings = useMemo(() => market.matches.map(({ dealer, unit }) => ({
+    dealerId: dealer.id,
+    distanceMiles: dealer.distance,
+    unit,
+  })), [market.matches]);
+  const comparableAskingPrices = useMemo(() => market.dataSource === 'live'
+    ? new Map(market.matches.map((match) => [
+      getLocalDealKey(match),
+      getComparableAskingPrice(match.unit, comparableListings, {
+        radiusMiles,
+        zipCode: currentLocationZipCode,
+      }),
+    ]))
+    : new Map(), [comparableListings, currentLocationZipCode, market.dataSource, market.matches, radiusMiles]);
   const sortedLocalMatches = [...market.matches]
     .filter((match) => localDealTrim === 'all' || (getMatchTrimLabel(match) || match.unit.trim) === localDealTrim)
-    .filter((match) => localDealPriceFilter === 'any'
-      || (localDealPriceFilter === 'at-or-under-market' && match.unit.price <= market.averagePrice)
-      || (localDealPriceFilter === 'below-target' && match.unit.price <= targetHigh)
-      || (localDealPriceFilter === 'great-price' && getPriceBandTone({ price: match.unit.price, targetLow, targetHigh }) === 'great'))
+    .filter((match) => {
+      const comparable = comparableAskingPrices.get(getLocalDealKey(match));
+      return localDealPriceFilter === 'any'
+        || (localDealPriceFilter === 'below-typical' && comparable?.priceLabel === 'Below typical asking price')
+        || (localDealPriceFilter === 'within-typical' && comparable?.priceLabel === 'Within typical asking range')
+        || (localDealPriceFilter === 'above-typical' && comparable?.priceLabel === 'Above typical asking price')
+        || (localDealPriceFilter === 'not-enough' && comparable?.status !== 'ready')
+        || (localDealPriceFilter === 'at-or-under-market' && match.unit.price <= market.averagePrice)
+        || (localDealPriceFilter === 'below-target' && match.unit.price <= targetHigh)
+        || (localDealPriceFilter === 'great-price' && getPriceBandTone({ price: match.unit.price, targetLow, targetHigh }) === 'great');
+    })
     .filter((match) => localDealMaxPrice === null || match.unit.price <= localDealMaxPrice)
     .filter((match) => localDealQualityFilter === 'all'
       || (localDealQualityFilter === 'one-owner' && match.unit.owners === 1)
@@ -1157,6 +1290,7 @@ const MarketIntelligenceSnapshot = ({
       || (localDealDaysFilter === '30-60' && match.unit.daysOnLot !== undefined && match.unit.daysOnLot >= 30 && match.unit.daysOnLot <= 60)
       || (localDealDaysFilter === 'over-60' && match.unit.daysOnLot !== undefined && match.unit.daysOnLot > 60)
       || (localDealDaysFilter === 'not-reported' && match.unit.daysOnLot === undefined))
+    .filter((match) => localDealColor === 'all' || localDealColor === getExteriorColorFamily(match.unit.exteriorColor))
     .sort((a, b) => {
       if (localDealSort === 'distance') return (a.dealer.distance ?? radiusMiles) - (b.dealer.distance ?? radiusMiles);
       if (localDealSort === 'mileage') return (a.unit.mileage ?? Number.POSITIVE_INFINITY) - (b.unit.mileage ?? Number.POSITIVE_INFINITY);
@@ -1190,28 +1324,40 @@ const MarketIntelligenceSnapshot = ({
         || localDealPriceFilter !== 'any'
         || localDealMaxPrice !== null
         || localDealQualityFilter !== 'all'
-        || localDealDaysFilter !== 'any',
+        || localDealDaysFilter !== 'any'
+        || localDealColor !== 'all',
     };
-  }, [localDealDaysFilter, localDealMaxPrice, localDealPriceFilter, localDealQualityFilter, localDealTrim, sortedLocalMatches]);
+  }, [localDealColor, localDealDaysFilter, localDealMaxPrice, localDealPriceFilter, localDealQualityFilter, localDealTrim, sortedLocalMatches]);
 
   const activeLocalFilterChips: Array<{ key: string; label: string; remove: () => void }> = [];
   if (localDealTrim !== 'all') {
     activeLocalFilterChips.push({ key: 'trim', label: `Trim: ${localDealTrim}`, remove: () => changeLocalDealTrim('all') });
   }
+  if (localDealColor !== 'all') {
+    activeLocalFilterChips.push({
+      key: 'color',
+      label: `Exterior color: ${localDealColor}`,
+      remove: () => changeLocalDealColor('all'),
+    });
+  }
   if (localDealPriceFilter !== 'any') {
     const priceLabels: Record<LocalDealPriceFilter, string> = {
       any: 'Any price',
+      'below-typical': 'Below typical asking price',
+      'within-typical': 'Within typical range',
+      'above-typical': 'Above typical asking price',
+      'not-enough': 'Not enough comparables',
       'great-price': 'Below local range',
       'at-or-under-market': 'At or under market',
       'below-target': 'At or below typical range',
     };
-    activeLocalFilterChips.push({ key: 'price', label: `Price: ${priceLabels[localDealPriceFilter]}`, remove: () => changeLocalDealPriceFilter('any') });
+    activeLocalFilterChips.push({ key: 'price', label: `Deal range: ${priceLabels[localDealPriceFilter]}`, remove: () => changeLocalDealPriceFilter('any') });
   }
   if (localDealMaxPrice !== null) {
-    activeLocalFilterChips.push({ key: 'max-price', label: `Max price: ${formatPrice(localDealMaxPrice)}`, remove: () => {
+    activeLocalFilterChips.push({ key: 'max-price', label: `Max price: ${formatPrice(localDealMaxPrice)}`, remove: () => updateLocalFilterPreservingScroll(() => {
       setLocalDealMaxPrice(null);
       writeUrlFilter('maxPrice', '', '');
-    } });
+    }) });
   }
   if (localDealDaysFilter !== 'any') {
     const daysLabels: Record<LocalDealDaysFilter, string> = {
@@ -1350,20 +1496,6 @@ const MarketIntelligenceSnapshot = ({
   const visibleLocalMatches = showAllLocalMatches ? sortedLocalMatches : sortedLocalMatches.slice(0, 3);
   const hiddenLocalMatchCount = Math.max(0, sortedLocalMatches.length - visibleLocalMatches.length);
   const chartMetricLabel = isUsed ? 'Mileage' : 'Reported MSRP gap';
-  const comparableListings = useMemo(() => market.matches.map(({ dealer, unit }) => ({
-    dealerId: dealer.id,
-    distanceMiles: dealer.distance,
-    unit,
-  })), [market.matches]);
-  const comparableAskingPrices = useMemo(() => market.dataSource === 'live'
-    ? new Map(market.matches.map((match) => [
-      getLocalDealKey(match),
-      getComparableAskingPrice(match.unit, comparableListings, {
-        radiusMiles,
-        zipCode: currentLocationZipCode,
-      }),
-    ]))
-    : new Map(), [comparableListings, currentLocationZipCode, market.dataSource, market.matches, radiusMiles]);
   const chartMetricValues = sortedLocalMatches
     .map((match) => isUsed ? match.unit.mileage : (match.unit.msrp && match.unit.msrp > 0 ? match.unit.msrp - match.unit.price : undefined))
     .filter((value): value is number => value !== undefined);
@@ -1644,73 +1776,38 @@ const MarketIntelligenceSnapshot = ({
                                 <span className="dealer-info-window__days-on-lot">{activeChartPoint.match.unit.daysOnLot} {activeChartPoint.match.unit.daysOnLot === 1 ? 'day' : 'days'} on lot</span>
                               )}
                             </div>
-                            {!isUsed && (
-                              <p className="market-snapshot__chart-msrp-context">
-                                Reported MSRP context: {getMatchPriceContext(activeChartPoint.match, market.averagePrice)}
-                              </p>
-                            )}
                             {market.dataSource !== 'live' || liveInventoryStatus !== 'ready' ? (
                               <div className="market-snapshot__chart-comparable-context">
-                                <strong>
+                                <span className="market-snapshot__chart-price-position" data-tone="unrated">
                                   {liveInventoryStatus === 'loading'
                                     ? 'Checking current local comparables…'
                                     : liveInventoryStatus === 'error'
                                       ? 'Current local comparables are unavailable because the listing feed could not be loaded.'
                                       : 'Live comparable prices are not available for this sample inventory.'}
-                                </strong>
+                                </span>
                               </div>
                             ) : activeChartPoint.comparablePrice?.status === 'ready' ? (
                               <div className="market-snapshot__chart-comparable-context">
-                                <strong>{activeChartPoint.comparablePrice.priceLabel}</strong>
-                                <span>
-                                  {activeChartPoint.comparablePrice.gapFromMedian === 0
-                                    ? 'At the median asking price'
-                                    : `${formatPrice(Math.abs(activeChartPoint.comparablePrice.gapFromMedian ?? 0))} ${activeChartPoint.comparablePrice.gapFromMedian! < 0 ? 'below' : 'above'} median ask`}
+                                <span
+                                  className="market-snapshot__chart-price-position"
+                                  data-tone={activeChartPoint.comparablePrice.priceLabel === 'Below typical asking price'
+                                    ? 'great'
+                                    : activeChartPoint.comparablePrice.priceLabel === 'Above typical asking price'
+                                      ? 'above'
+                                      : 'fair'}
+                                >
+                                  {activeChartPoint.comparablePrice.priceLabel}
                                 </span>
-                                <span>
-                                  Typical asking range {formatPrice(activeChartPoint.comparablePrice.typicalLow!)}–{formatPrice(activeChartPoint.comparablePrice.typicalHigh!)}
-                                  {' · '}median {formatPrice(activeChartPoint.comparablePrice.median!)}
-                                </span>
-                                <small>
-                                  {activeChartPoint.comparablePrice.count} comparable listing{activeChartPoint.comparablePrice.count === 1 ? '' : 's'} · {activeChartPoint.comparablePrice.scopeLabel}
-                                </small>
-                                {isUsed && (
-                                  <small>
-                                    Owner count for this listing: {activeChartPoint.match.unit.owners === undefined
-                                      ? 'not reported'
-                                      : activeChartPoint.match.unit.owners === 1
-                                        ? 'one owner reported'
-                                        : `${activeChartPoint.match.unit.owners} owners reported`}.
-                                  </small>
-                                )}
-                                {activeChartPoint.comparablePrice.equipmentUnknownCount > 0 && (
-                                  <small>Equipment details were unavailable for {activeChartPoint.comparablePrice.equipmentUnknownCount} comparable listing{activeChartPoint.comparablePrice.equipmentUnknownCount === 1 ? '' : 's'}.</small>
-                                )}
-                                {isUsed && activeChartPoint.comparablePrice.historyUnknownCount > 0 && (
-                                  <small>History was not fully reported for {activeChartPoint.comparablePrice.historyUnknownCount} comparable listing{activeChartPoint.comparablePrice.historyUnknownCount === 1 ? '' : 's'}; unknown history is not treated as clean.</small>
-                                )}
-                                {isUsed && !activeChartPoint.comparablePrice.ownershipRefined && (
-                                  <small>Owner count did not further refine this sample.</small>
-                                )}
                               </div>
                             ) : (
                               <div className="market-snapshot__chart-comparable-context">
-                                <strong>
+                                <span className="market-snapshot__chart-price-position" data-tone="unrated">
                                   {activeChartPoint.comparablePrice?.status === 'missing-mileage'
                                     ? 'Mileage is not reported; no comparable price baseline is shown.'
                                     : activeChartPoint.comparablePrice?.status === 'missing-trim'
                                       ? 'Trim is not reported; no comparable price baseline is shown.'
                                       : `Not enough comparable listings (${activeChartPoint.comparablePrice?.count ?? 0} of ${activeChartPoint.comparablePrice?.minimumSampleSize ?? 5}).`}
-                                </strong>
-                                {isUsed && (
-                                  <span>
-                                    Owner count: {activeChartPoint.match.unit.owners === undefined
-                                      ? 'not reported'
-                                      : activeChartPoint.match.unit.owners === 1
-                                        ? 'one owner reported'
-                                        : `${activeChartPoint.match.unit.owners} owners reported`}
-                                  </span>
-                                )}
+                                </span>
                               </div>
                             )}
                             <div className="dealer-info-window__actions">
@@ -1739,15 +1836,6 @@ const MarketIntelligenceSnapshot = ({
                 </section>
   );
 
-  const renderRankingDisclosure = () => (
-    <details className="market-snapshot__ranking-disclosure">
-      <summary>How we rank</summary>
-      <div className="market-snapshot__ranking-disclosure-content">
-        <p>Price position sorts new listings by reported MSRP minus asking price, and used listings by asking price versus the average ask in the current local results. Missing MSRP does not verify a discount. The chart’s like-for-like price labels use a separate median and middle-range comparison when at least five comparable listings are available. Neither comparison predicts a negotiated price; confirm equipment, history, taxes, and dealer fees with the seller.</p>
-      </div>
-    </details>
-  );
-
   const renderLocalViewToggle = () => (
     <nav className="market-snapshot__modal-views market-snapshot__modal-views--unified market-snapshot__modal-views--toolbar" aria-label="Local inventory view">
       <button
@@ -1765,21 +1853,34 @@ const MarketIntelligenceSnapshot = ({
     </nav>
   );
 
+  const renderExteriorColorFilter = () => (
+    <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+      <span>Exterior color</span>
+      <select value={localDealColor} onChange={(event) => changeLocalDealColor(event.target.value as ExteriorColorFamily | 'all')}>
+        <option value="all">All colors</option>
+        {localColorOptions.map(({ color, count }) => (
+          <option key={color} value={color}>{color === 'Other' ? 'Other reported color' : color} ({count})</option>
+        ))}
+      </select>
+    </label>
+  );
+
   const localDealToolbar = (
     <div className="market-snapshot__local-deal-toolbar market-snapshot__local-deal-toolbar--fullscreen">
       {experience === 'unified' ? (
+        <>
         <div className="market-snapshot__sort-with-help">
           <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
             <span>Sort by</span>
             <select value={localDealSort} onChange={(event) => changeLocalDealSort(event.target.value as LocalDealSort)}>
-              <option value="deal">Price position</option>
-              <option value="price">Lowest price</option>
+              <option value="deal">Best price position</option>
+              <option value="price">Lowest asking price</option>
               <option value="distance">Closest dealer</option>
               {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
-              <option value="days">Most days on lot</option>
             </select>
           </label>
         </div>
+        </>
       ) : (
         <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
           <span>Sort</span>
@@ -1804,15 +1905,17 @@ const MarketIntelligenceSnapshot = ({
         </select>
       </label>
       <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
-        <span>Price</span>
-        <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
-          <option value="any">Any price</option>
-          <option value="great-price">Below local range</option>
-          <option value="at-or-under-market">At or under market</option>
-          <option value="below-target">At or below typical range</option>
-        </select>
+        <span>Deal range</span>
+        {experience === 'unified' ? <DealRangeFilter value={localDealPriceFilter} onChange={changeLocalDealPriceFilter} /> : (
+          <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
+            <option value="any">Any price</option>
+            <option value="great-price">Below local range</option>
+            <option value="at-or-under-market">At or under market</option>
+            <option value="below-target">At or below typical range</option>
+          </select>
+        )}
       </label>
-      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-days-filter">
         <span>Days on lot</span>
         <select value={localDealDaysFilter} onChange={(event) => changeLocalDealDaysFilter(event.target.value as LocalDealDaysFilter)}>
           <option value="any">Any listing age</option>
@@ -1822,6 +1925,7 @@ const MarketIntelligenceSnapshot = ({
           <option value="not-reported">Not reported</option>
         </select>
       </label>
+      {experience === 'unified' && renderExteriorColorFilter()}
       {isUsed && (
         <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
           <span>Quality</span>
@@ -1833,6 +1937,7 @@ const MarketIntelligenceSnapshot = ({
           </select>
         </label>
       )}
+      {experience === 'unified' && renderMarketLocationForm()}
       {experience === 'unified' && renderLocalViewToggle()}
     </div>
   );
@@ -1845,24 +1950,23 @@ const MarketIntelligenceSnapshot = ({
       aria-labelledby={`${idPrefix}-title`}
     >
       <div className="market-snapshot__inner">
-        <header className="market-snapshot__header">
-          <div className="market-snapshot__header-copy">
-            <p className="market-snapshot__eyebrow">{vehicle.year} {vehicle.make} {vehicle.model}</p>
-            <div className="market-snapshot__title-row">
-              <h2 id={`${idPrefix}-title`}>{variant === 'modal' ? 'Local Signals' : 'Local market snapshot'}</h2>
-              <p className={`market-snapshot__data-source${market.dataSource === 'live' ? ' market-snapshot__data-source--live' : ''}`}>
-                {marketDataSourceCopy}
-              </p>
+        {experience === 'unified' ? (
+          <h2 id={`${idPrefix}-title`} className="sr-only">Local Signals</h2>
+        ) : (
+          <header className="market-snapshot__header">
+            <div className="market-snapshot__header-copy">
+              <p className="market-snapshot__eyebrow">{vehicle.year} {vehicle.make} {vehicle.model}</p>
+              <div className="market-snapshot__title-row">
+                <h2 id={`${idPrefix}-title`}>{variant === 'modal' ? 'Local Signals' : 'Local market snapshot'}</h2>
+                <p className={`market-snapshot__data-source${market.dataSource === 'live' ? ' market-snapshot__data-source--live' : ''}`}>
+                  {marketDataSourceCopy}
+                </p>
+              </div>
             </div>
-          </div>
 
-          {experience !== 'unified' && renderMarketLocationForm()}
-          {experience === 'unified' && (
-            <div className="market-snapshot__header-toolbar">
-              {renderMarketLocationForm()}
-            </div>
-          )}
-        </header>
+            {renderMarketLocationForm()}
+          </header>
+        )}
 
         {variant === 'modal' && experience !== 'unified' && (
           <nav className="market-snapshot__modal-views" aria-label="Local market views">
@@ -2114,18 +2218,19 @@ const MarketIntelligenceSnapshot = ({
             <div id={`${idPrefix}-local-matches`} className="market-snapshot__local-deals-panel">
               <div className="market-snapshot__local-deal-toolbar">
                 {experience === 'unified' ? (
+                  <>
                   <div className="market-snapshot__sort-with-help">
                     <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
                       <span>Sort by</span>
                       <select value={localDealSort} onChange={(event) => changeLocalDealSort(event.target.value as LocalDealSort)}>
-                        <option value="deal">Price position</option>
-                        <option value="price">Lowest price</option>
+                        <option value="deal">Best price position</option>
+                        <option value="price">Lowest asking price</option>
                         <option value="distance">Closest dealer</option>
                         {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
-                        <option value="days">Most days on lot</option>
                       </select>
                     </label>
                   </div>
+                  </>
                 ) : (
                   <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
                     <span>Sort</span>
@@ -2154,15 +2259,17 @@ const MarketIntelligenceSnapshot = ({
                   </select>
                 </label>
                 <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
-                  <span>Price</span>
-                  <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
-                    <option value="any">Any price</option>
-                    <option value="great-price">Below local range</option>
-                    <option value="at-or-under-market">At or under market</option>
-                    <option value="below-target">At or below typical range</option>
-                  </select>
+                  <span>Deal range</span>
+                  {experience === 'unified' ? <DealRangeFilter value={localDealPriceFilter} onChange={changeLocalDealPriceFilter} /> : (
+                    <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
+                      <option value="any">Any price</option>
+                      <option value="great-price">Below local range</option>
+                      <option value="at-or-under-market">At or under market</option>
+                      <option value="below-target">At or below typical range</option>
+                    </select>
+                  )}
                 </label>
-                <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+                <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-days-filter">
                   <span>Days on lot</span>
                   <select value={localDealDaysFilter} onChange={(event) => changeLocalDealDaysFilter(event.target.value as LocalDealDaysFilter)}>
                     <option value="any">Any listing age</option>
@@ -2172,6 +2279,7 @@ const MarketIntelligenceSnapshot = ({
                     <option value="not-reported">Not reported</option>
                   </select>
                 </label>
+                {experience === 'unified' && renderExteriorColorFilter()}
                 {isUsed && (
                   <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
                     <span>Quality</span>
@@ -2183,7 +2291,8 @@ const MarketIntelligenceSnapshot = ({
                     </select>
                   </label>
                 )}
-                {experience === 'unified' && renderLocalViewToggle()}
+                {experience === 'unified' && renderMarketLocationForm()}
+                {experience === 'unified' && activeLocalFilterChips.length === 0 && renderLocalViewToggle()}
               </div>
 
               {experience === 'unified' && (activeModalView !== 'map' || activeLocalFilterChips.length > 0) && (
@@ -2199,13 +2308,6 @@ const MarketIntelligenceSnapshot = ({
                             : `${market.inventoryCount} live ${market.inventoryCount === 1 ? 'listing' : 'listings'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'}`}
                     </p>
                   )}
-                  {inventoryCoverageIsPartial && (
-                    <p className="market-snapshot__coverage-note" role="note">
-                      Inventory coverage is partial; additional matching listings may be available.
-                    </p>
-                  )}
-                  {renderLoadMoreInventory()}
-                  {activeModalView !== 'map' && renderRankingDisclosure()}
                   {activeLocalFilterChips.length > 0 && (
                     <div className="market-snapshot__active-filter-chips" role="group" aria-label="Active filters">
                       <span className="market-snapshot__active-filter-heading">Filters</span>
@@ -2222,6 +2324,7 @@ const MarketIntelligenceSnapshot = ({
                       <button type="button" className="market-snapshot__active-filter-clear" onClick={clearLocalDealFilters}>
                         Clear all
                       </button>
+                      {experience === 'unified' && renderLocalViewToggle()}
                     </div>
                   )}
                 </div>
@@ -2273,7 +2376,6 @@ const MarketIntelligenceSnapshot = ({
                               : `${market.inventoryCount} live ${market.inventoryCount === 1 ? 'listing' : 'listings'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'}`}</span>
                         {inventoryCoverageIsPartial && <span className="market-snapshot__coverage-note">Coverage may be partial; additional matching listings may be available.</span>}
                         {renderLoadMoreInventory()}
-                        {renderRankingDisclosure()}
                       </>
                     )}
                     sidebarTitle="Dealers"

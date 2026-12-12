@@ -882,7 +882,6 @@
 
 .dealer-card--compact.dealer-card--hovered {
   background: var(--color-gray-100);
-  border-left: 3px solid var(--color-blue-cobalt);
 }
 
 /* Info container - second column, holds badge, name, and meta stacked */
@@ -1251,6 +1250,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  min-height: 36px;
   gap: var(--spacing-1);
   padding: var(--spacing-2) var(--spacing-3);
   background: transparent;
@@ -1258,6 +1259,7 @@
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
   border: 2px solid var(--color-success);
   border-radius: var(--border-radius-md);
   cursor: pointer;
@@ -1278,6 +1280,19 @@
 
 .bottom-sheet__inventory-offer--secondary:hover {
   background: var(--color-blue-cobalt);
+  color: var(--color-white);
+}
+
+.bottom-sheet__inventory-offer--primary {
+  background: var(--color-blue-cobalt);
+  border-color: var(--color-blue-cobalt);
+  color: var(--color-white);
+  text-decoration: none;
+}
+
+.bottom-sheet__inventory-offer--primary:hover {
+  background: var(--color-blue-cobalt-dark);
+  border-color: var(--color-blue-cobalt-dark);
   color: var(--color-white);
 }
 
@@ -2243,6 +2258,10 @@
   .google-map-view--with-detail:-webkit-full-screen .dealer-locator__fullscreen-controls {
     left: calc(54vw + var(--spacing-3));
   }
+
+  .dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar {
+    flex-wrap: wrap;
+  }
 }
 
 .dealer-locator__fullscreen-controls {
@@ -2266,10 +2285,34 @@
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar {
+  flex-wrap: nowrap;
   justify-content: flex-start;
-  gap: var(--spacing-3) var(--spacing-4);
+  gap: var(--spacing-2);
   padding: var(--spacing-3);
   border: 0;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-trim-filter {
+  flex: 0 0 auto;
+  gap: var(--spacing-1);
+  margin-left: 0;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-sort-select select {
+  width: 148px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-trim-filter select {
+  width: 84px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter select {
+  width: 140px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__modal-views--toolbar {
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
 /* Floating Sidebar in Fullscreen Mode */

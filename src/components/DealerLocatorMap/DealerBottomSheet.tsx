@@ -213,7 +213,7 @@ export const DealerDetailContent = ({
                   )}
                   {item.dealerUrl && (
                     <a
-                      className="bottom-sheet__inventory-offer bottom-sheet__inventory-offer--secondary"
+                      className="bottom-sheet__inventory-offer bottom-sheet__inventory-offer--primary"
                       href={item.dealerUrl}
                       target="_blank"
                       rel="noopener noreferrer"

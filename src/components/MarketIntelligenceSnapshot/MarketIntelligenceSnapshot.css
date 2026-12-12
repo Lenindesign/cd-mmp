@@ -940,6 +940,38 @@
   border-bottom: 1px solid var(--color-gray-200);
 }
 
+.market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--spacing-2);
+  width: auto;
+}
+
+.market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field input,
+.market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field select {
+  min-height: 36px;
+  padding-inline: var(--spacing-2);
+}
+
+.market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field input {
+  width: 76px;
+}
+
+.market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field select {
+  width: 92px;
+}
+
 .market-snapshot__filter-scope-note {
   margin: 0;
   padding: var(--spacing-2) var(--spacing-4);
@@ -1102,6 +1134,110 @@
   outline-offset: 2px;
 }
 
+.market-snapshot__deal-range-filter {
+  position: relative;
+  width: 172px;
+  flex: 0 0 auto;
+  color: var(--color-black);
+}
+
+.market-snapshot__deal-range-filter > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 10px;
+  overflow: hidden;
+  color: var(--color-black);
+  cursor: pointer;
+  background: var(--color-white);
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--border-radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  list-style: none;
+}
+
+.market-snapshot__deal-range-filter > summary::-webkit-details-marker { display: none; }
+.market-snapshot__deal-range-filter > summary:focus-visible {
+  outline: 2px solid var(--color-blue-cobalt);
+  outline-offset: 2px;
+}
+
+.market-snapshot__deal-range-filter > summary > span:nth-child(2),
+.market-snapshot__deal-range-filter > summary > span:first-child:not(.market-snapshot__deal-range-dot) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.market-snapshot__deal-range-chevron {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.market-snapshot__deal-range-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 4px;
+  background: var(--color-white);
+  border: 1px solid var(--color-gray-300);
+  border-radius: var(--border-radius-sm);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+.market-snapshot__deal-range-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 9px;
+  color: var(--color-gray-800, #252525);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.market-snapshot__deal-range-option:hover,
+.market-snapshot__deal-range-option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--color-blue-cobalt) 8%, var(--color-white));
+}
+
+.market-snapshot__deal-range-option:focus-visible {
+  outline: 2px solid var(--color-blue-cobalt);
+  outline-offset: -2px;
+}
+
+.market-snapshot__deal-range-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: var(--color-gray-500);
+}
+
+.market-snapshot__deal-range-dot--great { background: var(--color-success-600, #07804b); }
+.market-snapshot__deal-range-dot--fair { background: var(--color-blue-cobalt); }
+.market-snapshot__deal-range-dot--above { background: var(--color-error); }
+.market-snapshot__deal-range-dot--unrated { background: var(--color-gray-500); }
+
 .market-snapshot__local-deal-table {
   display: grid;
   min-width: 0;
@@ -1124,6 +1260,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-4);
+}
+
+.market-snapshot--modal .market-snapshot__inventory-chart-heading {
+  position: static;
+  margin: 0 0 var(--spacing-4);
+  padding: 0;
+  background: transparent;
+  border-bottom: 0;
 }
 
 .market-snapshot__inventory-chart-heading h3 {
@@ -1442,6 +1586,33 @@
 .market-snapshot__chart-comparable-context strong {
   color: var(--color-black);
   font-size: var(--font-size-sm);
+}
+
+.market-snapshot__chart-price-position {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--color-gray-700);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+}
+
+.market-snapshot__chart-price-position::before {
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: 0 0 0.55rem;
+  background: var(--color-gray-500);
+  border-radius: 50%;
+  content: '';
+}
+
+.market-snapshot__chart-price-position[data-tone='great']::before { background: var(--color-success-600, #07804b); }
+.market-snapshot__chart-price-position[data-tone='fair']::before { background: var(--color-blue-cobalt); }
+.market-snapshot__chart-price-position[data-tone='above']::before { background: var(--color-error); }
+
+.market-snapshot__inventory-chart-card .dealer-info-window__actions {
+  margin-top: var(--spacing-3);
 }
 
 .market-snapshot__chart-comparable-context small {
@@ -2228,7 +2399,7 @@
 }
 
 .market-snapshot__price-tooltip-cta {
-  color: var(--color-success);
+  color: var(--color-blue-cobalt);
   font-family: var(--font-heading);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
@@ -3405,10 +3576,6 @@
     margin-left: 0;
   }
 
-  .market-snapshot--unified .market-snapshot__ranking-disclosure-content {
-    left: auto;
-    right: 0;
-  }
 }
 
 @media (max-width: 520px) {
@@ -4750,7 +4917,75 @@
 }
 
 .market-snapshot--unified .market-snapshot__local-deal-sort-select select {
-  width: 190px;
+  width: 150px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar {
+  justify-content: flex-start;
+  gap: var(--spacing-2);
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__local-deal-trim-filter {
+  margin-left: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__local-deal-trim-filter > span,
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field > label {
+  min-height: 11px;
+  color: var(--color-gray-600);
+  font-family: var(--font-heading);
+  font-size: 10px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__local-deal-trim-filter:not(.market-snapshot__local-deal-filter):not(.market-snapshot__local-deal-sort-select) select {
+  width: 82px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__local-deal-filter select {
+  width: 140px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__deal-range-filter {
+  width: 172px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__local-deal-days-filter select {
+  width: 132px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar > .market-snapshot__market-form--toolbar {
+  margin-left: auto;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar > .market-snapshot__modal-views--toolbar {
+  margin-left: 0;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field input,
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field select {
+  min-height: 28px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field input {
+  box-sizing: border-box;
+  width: 82px;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field select {
+  width: 104px;
 }
 
 .market-snapshot__sort-with-help {
@@ -4760,54 +4995,6 @@
   gap: var(--spacing-2);
   z-index: 8;
 }
-
-.market-snapshot__ranking-disclosure {
-  position: relative;
-  align-self: end;
-  padding-bottom: 2px;
-}
-
-.market-snapshot__ranking-disclosure summary {
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--spacing-2);
-  color: var(--color-blue-cobalt);
-  border: 1px solid transparent;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-  list-style: none;
-  white-space: nowrap;
-}
-
-.market-snapshot__ranking-disclosure summary::-webkit-details-marker { display: none; }
-.market-snapshot__ranking-disclosure summary::after { content: '⌄'; margin-left: 6px; font-size: 14px; }
-.market-snapshot__ranking-disclosure[open] summary::after { content: '⌃'; }
-.market-snapshot__ranking-disclosure summary:hover { background: var(--color-blue-50, #eef6fa); }
-.market-snapshot__ranking-disclosure summary:focus-visible {
-  outline: 2px solid var(--color-blue-cobalt);
-  outline-offset: 2px;
-}
-
-.market-snapshot__ranking-disclosure-content {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 30;
-  width: min(360px, calc(100vw - 32px));
-  padding: var(--spacing-3);
-  color: var(--color-gray-700);
-  background: var(--color-white);
-  border: 1px solid var(--color-gray-300);
-  border-radius: var(--border-radius-md);
-  box-shadow: var(--shadow-lg);
-  font-size: var(--font-size-xs);
-  line-height: 1.5;
-}
-
-.market-snapshot__ranking-disclosure-content p { margin: 0; }
 
 .market-snapshot__results-context {
   display: flex;
@@ -4916,8 +5103,14 @@
 }
 
 .market-snapshot__results-context .market-snapshot__active-filter-chips {
-  padding: 0 0 var(--spacing-2);
+  flex: 1 1 100%;
+  width: 100%;
+  padding: var(--spacing-2) 0;
   border: 0;
+}
+
+.market-snapshot__results-context .market-snapshot__active-filter-chips .market-snapshot__modal-views--toolbar {
+  margin-left: auto;
 }
 
 @media (max-width: 760px) {
@@ -5007,7 +5200,11 @@
 }
 
 .market-snapshot--modal .market-snapshot__local-deal-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 70;
   background: var(--color-white);
+  box-shadow: 0 2px 6px rgb(17 24 39 / 8%);
 }
 
 .market-snapshot--modal .market-snapshot__local-deal-sort button {
@@ -5119,6 +5316,12 @@
   .market-snapshot--modal .market-snapshot__local-deal-header,
   .market-snapshot--modal .market-snapshot__local-deal-row {
     min-width: 680px;
+  }
+}
+
+@media (max-width: 760px) {
+  .market-snapshot--modal .market-snapshot__inventory-chart-heading {
+    margin-bottom: var(--spacing-4);
   }
 }
 .market-snapshot--full .market-snapshot__price-context-panel {
