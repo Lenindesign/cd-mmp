@@ -9,6 +9,7 @@ import './DealerLocatorMap.css';
 interface DealerDetailContentProps {
   dealer: DealerWithScore;
   vehicleModel: string;
+  showDealerName?: boolean;
   averageLocalPrice?: number;
   onMakeOffer?: (dealer: DealerWithScore, vehicle: VehicleInventoryItem) => void;
   onCompareVehicle?: (vehicle: VehicleInventoryItem) => void;
@@ -20,6 +21,7 @@ interface DealerDetailContentProps {
 export const DealerDetailContent = ({
   dealer,
   vehicleModel,
+  showDealerName = true,
   averageLocalPrice,
   onMakeOffer,
   onCompareVehicle,
@@ -82,9 +84,11 @@ export const DealerDetailContent = ({
           </span>
         )}
         
-        <h2 className="bottom-sheet__title">
-          {dealer.name}
-        </h2>
+        {showDealerName && (
+          <h2 className="bottom-sheet__title">
+            {dealer.name}
+          </h2>
+        )}
         
         <div className="bottom-sheet__address-row">
           <address className="bottom-sheet__address">

@@ -1,3 +1,6 @@
+import { isVerifiedRav4HybridIdentity } from '../src/services/hybridInventoryIdentity';
+import { fetchPagedRecords } from './autotraderPagination';
+
 export interface LiveInventoryVehicle {
   year: number;
   make: string;
@@ -58,10 +61,21 @@ export interface LiveInventoryDealer {
 export interface LiveInventoryResponse {
   dealers: LiveInventoryDealer[];
   fetchedAt: string;
-  source?: 'dealer-feeds' | 'autotrader';
+  source?: 'dealer-feeds' | 'autotrader' | 'test-fixture';
   totalResultCount?: number;
   zip?: string;
   searchRadius?: number;
+  coverage?: {
+    complete: boolean;
+    pagesFetched: number;
+    pageLimit: number;
+    stopReason: 'provider-page-ended' | 'no-new-records' | 'page-budget-reached' | 'page-request-failed';
+    pageOnly?: boolean;
+    pageSize?: number;
+    hasMore?: boolean;
+    nextFirstRecord?: number;
+    providerTotalResultCount?: number;
+  };
 }
 
 interface InventoryRequest {
@@ -75,6 +89,7 @@ interface InventoryRequest {
   listingTypes?: Array<'NEW' | 'USED' | 'CERTIFIED'>;
   numRecords?: number;
   firstRecord?: number;
+  pageOnly?: boolean;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -177,38 +192,98 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
   const zip = (request.zip || '33101').replace(/\D/g, '').slice(0, 5);
   if (zip.length !== 5) throw new Error('A five-digit ZIP code is required for Autotrader inventory');
   const radius = request.radius ?? 25;
-  const { makeCode, modelCode } = await getAutotraderCodes(request.make, request.model);
+  // Autotrader exposes RAV4 as one catalog model. Requesting the editorial
+  // “RAV4 Hybrid” label directly can fail before inventory is returned.
+  const isRav4HybridSearch = normalizeLabel(request.make) === 'toyota'
+    && normalizeLabel(request.model) === 'rav4hybrid';
+  const providerModel = isRav4HybridSearch ? 'RAV4' : request.model;
+  const { makeCode, modelCode } = await getAutotraderCodes(request.make, providerModel);
+  const pageSize = 100;
+  const pageLimit = request.pageOnly ? 1 : 3;
   const params = new URLSearchParams({
     zip,
     searchRadius: String(radius),
     makeCode,
     modelCode,
-    numRecords: String(Math.min(100, Math.max(1, Math.round(request.numRecords ?? 100)))),
+    numRecords: String(pageSize),
     firstRecord: String(Math.max(0, Math.round(request.firstRecord ?? 0))),
     sortBy: 'distanceASC',
   });
   const selectedYear = request.year ?? new Date().getFullYear();
-  params.set('startYear', String(request.startYear ?? Math.max(1990, selectedYear - 2)));
-  params.set('endYear', String(request.endYear ?? selectedYear + 2));
+  // Local Hub results describe the selected model year. Callers may explicitly
+  // widen this window, but we do not silently mix adjacent model years.
+  params.set('startYear', String(request.startYear ?? selectedYear));
+  params.set('endYear', String(request.endYear ?? selectedYear));
   const listingTypes = request.listingTypes?.length
     ? request.listingTypes
     : ['NEW', 'USED', 'CERTIFIED'] as const;
   listingTypes.forEach(listingType => params.append('listingType', listingType));
 
   const cookie = process.env.AUTOTRADER_COOKIE;
-  const response = await fetch(`https://autotrader.com/rest/lsc/listing/car-and-driver?${params}`, {
-    headers: {
-      'X-CoxAuto-Caller-Id': 'car-and-driver',
-      Accept: 'application/json',
-      ...(cookie ? { Cookie: cookie } : {}),
+  let returnedSearchRadius: number | undefined;
+  let providerTotalResultCount: number | undefined;
+  let providerPageLength = 0;
+  const pagedResults = await fetchPagedRecords<JsonRecord>({
+    pageSize,
+    pageLimit,
+    firstRecord: Math.max(0, Math.round(request.firstRecord ?? 0)),
+    fetchPage: async (firstRecord) => {
+      const pageParams = new URLSearchParams(params);
+      pageParams.set('firstRecord', String(firstRecord));
+      const response = await fetch(`https://autotrader.com/rest/lsc/listing/car-and-driver?${pageParams}`, {
+        headers: {
+          'X-CoxAuto-Caller-Id': 'car-and-driver',
+          Accept: 'application/json',
+          ...(cookie ? { Cookie: cookie } : {}),
+        },
+      });
+      if (!response.ok) throw new Error(`Autotrader inventory failed with ${response.status}`);
+      const payload = asRecord(await responseJson(response));
+      returnedSearchRadius = numericValue(payload?.searchRadius) ?? returnedSearchRadius;
+      providerTotalResultCount = numericValue(payload?.totalResultCount) ?? providerTotalResultCount;
+      const page = Array.isArray(payload?.listings)
+        ? payload.listings.map(asRecord).filter((item): item is JsonRecord => Boolean(item))
+        : [];
+      providerPageLength = page.length;
+      return page;
+    },
+    getIdentity: (record) => {
+      const owner = asRecord(record.owner);
+      const vin = textValue(record.vin).toLowerCase();
+      const id = [record.listingId, record.id, record.vehicleId, record.stockNumber]
+        .map(value => typeof value === 'string' || typeof value === 'number' ? String(value).trim().toLowerCase() : '')
+        .find(Boolean);
+      return vin ? `vin:${vin}` : id ? `${textValue(owner?.id).toLowerCase()}:${id}` : JSON.stringify(record);
     },
   });
-  if (!response.ok) throw new Error(`Autotrader inventory failed with ${response.status}`);
-  const payload = asRecord(await responseJson(response));
-  const listings = Array.isArray(payload?.listings) ? payload.listings : [];
+  const listings = pagedResults.records.filter((record) => {
+    const recordYear = numericValue(record.year);
+    return recordYear === undefined || (
+      recordYear >= (request.startYear ?? selectedYear)
+      && recordYear <= (request.endYear ?? selectedYear)
+    );
+  });
+  const requestedFirstRecord = Math.max(0, Math.round(request.firstRecord ?? 0));
+  const hasMore = providerTotalResultCount !== undefined
+    ? requestedFirstRecord + providerPageLength < providerTotalResultCount
+    : providerPageLength === pageSize;
+  const coverage = {
+    complete: pagedResults.stopReason === 'provider-page-ended' || !hasMore,
+    pagesFetched: pagedResults.pagesFetched,
+    pageLimit: request.pageOnly ? 3 : pageLimit,
+    stopReason: request.pageOnly && hasMore ? 'page-budget-reached' : pagedResults.stopReason,
+    ...(request.pageOnly ? {
+      pageOnly: true,
+      pageSize,
+      hasMore,
+      nextFirstRecord: hasMore ? requestedFirstRecord + pageSize : undefined,
+      providerTotalResultCount,
+    } : {}),
+  } as const;
   const fetchedAt = new Date().toISOString();
   const dealers = new Map<string, LiveInventoryDealer>();
 
+  let matchingListingCount = 0;
   for (const value of listings) {
     const listing = asRecord(value);
     const owner = asRecord(listing?.owner);
@@ -233,6 +308,16 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     const mileageObject = asRecord(listing.mileage);
     const trim = asRecord(listing.trim);
     const fuelType = asRecord(listing.fuelType);
+    const trimName = textValue(trim?.name, listing.classSeries, listing.style);
+    if (isRav4HybridSearch) {
+      // Do not assume a generic RAV4 result is a hybrid. Missing or
+      // contradictory powertrain identity stays out of this cohort.
+      if (!isVerifiedRav4HybridIdentity({
+        model: textValue(asRecord(listing.model)?.name, listing.model),
+        trim: trimName,
+        fuelType: textValue(fuelType?.name),
+      })) continue;
+    }
     const bodyStyles = Array.isArray(listing.bodyStyles) ? listing.bodyStyles : [];
     const bodyStyle = bodyStyles.map(asRecord).map(item => textValue(item?.name)).find(Boolean);
     const rankedFeatures = asRecord(listing.rankedFeatures);
@@ -280,8 +365,8 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     const vehicle: LiveInventoryVehicle = {
       year: numericValue(listing.year) ?? request.year ?? 0,
       make: textValue(asRecord(listing.make)?.name) || request.make,
-      model: textValue(listing.model) || request.model,
-      trim: textValue(trim?.name, listing.classSeries, listing.style),
+      model: isRav4HybridSearch ? request.model : textValue(listing.model) || request.model,
+      trim: trimName,
       price,
       msrp,
       vin: textValue(listing.vin) || undefined,
@@ -306,6 +391,7 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       isNew: textValue(listing.listingType).toUpperCase() === 'NEW',
       dealerUrl: vehicleUrl,
     };
+    matchingListingCount += 1;
     const current = dealers.get(dealerId) ?? {
       dealerId,
       name: dealerName,
@@ -351,9 +437,12 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
     dealers: [...dealers.values()],
     fetchedAt,
     source: 'autotrader',
-    totalResultCount: numericValue(payload?.totalResultCount) ?? listings.length,
+    // The provider total is for the broader base model (and can include
+    // excluded powertrains). Report only records retained in this response.
+    totalResultCount: matchingListingCount,
     zip,
-    searchRadius: numericValue(payload?.searchRadius) ?? radius,
+    searchRadius: returnedSearchRadius ?? radius,
+    coverage,
   };
 };
 

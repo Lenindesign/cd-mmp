@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "id": "toyota-rav4-hybrid-2026-autotrader-alias",
+      "canonical": {
+        "make": "Toyota",
+        "model": "RAV4 Hybrid",
+        "year": 2026,
+        "powertrain": "hybrid-electric"
+      },
+      "provider": {
+        "name": "Autotrader",
+        "makeKey": "Toyota",
+        "modelKey": "RAV4"
+      },
+      "status": "alias",
+      "scope": {
+        "years": [2026],
+        "matchingRule": "Retain only listings with structured model, trim, or fuelType identifying a non-plug-in hybrid; apply exact requested model year and condition downstream.",
+        "excludedIdentity": ["gasoline-only", "plug-in hybrid", "PHEV", "ambiguous or missing powertrain identity"]
+      },
+      "source": "Local provider observation: exact Autotrader RAV4 Hybrid search option was absent; generic RAV4 returned mixed gasoline and hybrid records, including structured 2026 hybrid records. Confirmed in server/liveInventory.ts and src/services/hybridInventoryIdentity.ts; live-function parity remains pending because the active local browser is configured to proxy another function.",
+      "coverageStatus": "pending"
+    },
+    {
+      "id": "kia-telluride-2026-us-unsupported",
+      "canonical": {
+        "make": "Kia",
+        "model": "Telluride",
+        "year": 2026,
+        "powertrain": "gasoline"
+      },
+      "provider": {
+        "name": "Autotrader",
+        "makeKey": "Kia",
+        "modelKey": "UNSUPPORTED"
+      },
+      "status": "unsupported",
+      "scope": {
+        "years": [2026],
+        "matchingRule": "Do not substitute another year or provider alias for the unsupported U.S. model year.",
+        "excludedIdentity": ["2025 Telluride", "2027 Telluride"]
+      },
+      "source": "Product research note: Kia skipped the U.S. 2026 Telluride model year; the local catalog's 2026 row is stale. The 2025 route was separately verified and must remain distinct.",
+      "coverageStatus": "verified"
+    }
+  ]
+}

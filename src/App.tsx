@@ -9,11 +9,14 @@ import { AuthProvider } from './contexts/AuthContext';
 import { CarFinderProvider, useCarFinder } from './contexts/CarFinderContext';
 import { CarFinderChat } from './components/CarFinderChat';
 import { getVehicleBySlug } from './services/vehicleService';
+import { vehicleDatabase } from './data/vehicles';
+import { articleVehicleContexts } from './data/articleVehicleContexts';
 import { BEST_BUYING_DEALS_PATH, ZERO_PERCENT_APR_DEALS_PATH, CASH_BACK_DEALS_PATH, EV_INCENTIVES_PATH, EV_INCENTIVE_SAMPLES_PATH } from './constants/dealRoutes';
 import './App.css';
 
 // Lazy load pages for code splitting
 const VehiclePage = lazy(() => import('./pages/VehiclePage/VehiclePage'));
+const LocalMarketHubMethodologyPage = lazy(() => import('./pages/LocalMarketHubMethodologyPage/LocalMarketHubMethodologyPage'));
 const VehiclePageVariant = lazy(() => import('./pages/VehiclePage/VehiclePageVariant'));
 const VehiclePageVariantB = lazy(() => import('./pages/VehiclePage/VehiclePageVariantB'));
 const VehiclePageVariantC = lazy(() => import('./pages/VehiclePage/VehiclePageVariantC'));
@@ -130,14 +133,28 @@ const CarFinderChatGate = () => {
   const location = useLocation();
   const isOnboardingPage = location.pathname.startsWith('/onboarding') || location.pathname === '/sign-in' || location.pathname === '/sign-up';
   const isImmersivePage = isOnboardingPage || location.pathname.endsWith('/local-market-hub');
+  const pathSegments = location.pathname.split('/').filter(Boolean);
+  const vehicleRouteSlug = pathSegments.length >= 3 && /^\d{4}$/.test(pathSegments[0])
+    ? pathSegments.slice(0, 3).join('/')
+    : '';
+  const articleSlug = pathSegments.length === 2 && ['news', 'article'].includes(pathSegments[0])
+    ? pathSegments[1]
+    : '';
+  const articleVehicleContext = articleVehicleContexts[articleSlug as keyof typeof articleVehicleContexts];
+  const contextVehicle = getVehicleBySlug(vehicleRouteSlug) ?? (articleVehicleContext
+    ? vehicleDatabase.find(vehicle => Number(vehicle.year) === articleVehicleContext.year
+      && vehicle.make === articleVehicleContext.make
+      && vehicle.model === articleVehicleContext.model)
+    : undefined);
 
   if (isImmersivePage || !carFinderEnabled) return null;
 
   return (
     <CarFinderChat
       floating
-      defaultOpen
+      defaultOpen={false}
       position="bottom-right"
+      contextVehicle={contextVehicle}
       onVehicleSelect={(vehicle) => {
         window.location.href = `/${vehicle.year}/${vehicle.make.toLowerCase()}/${vehicle.model.toLowerCase().replace(/\s+/g, '-')}`;
       }}
@@ -266,6 +283,7 @@ const vehicleDetailRoutes = (
   <>
     <Route path="/vehicle/:year/:make/:model" element={<LegacyVehicleRedirect />} />
     <Route path="/:year/:make/:model/local-market-hub" element={<VehiclePage marketHubOnly />} />
+    <Route path="/:year/:make/:model/local-market-hub/how-it-works" element={<LocalMarketHubMethodologyPage />} />
     <Route path="/:year/:make/:model/reliability-recalls" element={<ReliabilityRecallsPage />} />
     <Route path="/:year/:make/:model" element={<VehiclePage />} />
     <Route path="/:year/:make/:model/snapshot-v3" element={<VehiclePage marketSnapshotVariant="compact" />} />

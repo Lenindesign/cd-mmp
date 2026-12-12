@@ -29,6 +29,8 @@ export interface DealerLocatorMapProps {
   onLocationChange?: (location: MarketLocation) => void;
   onRadiusChange?: (radiusMiles: DealerRadius) => void;
   showVehiclePreview?: boolean;
+  /** Hides map and view switch when the caller needs a dealer list only. */
+  showMap?: boolean;
   defaultView?: 'map' | 'list';
   maxResults?: number;
   cardVariant?: 'full' | 'compact';
@@ -62,6 +64,7 @@ const DealerLocatorMap = ({
   onLocationChange,
   onRadiusChange,
   showVehiclePreview = true,
+  showMap = true,
   defaultView = 'list',
   maxResults = 20,
   cardVariant = 'full',
@@ -123,6 +126,7 @@ const DealerLocatorMap = ({
   useEffect(() => {
     if (isInventoryExternallyProvided) return undefined;
     let cancelled = false;
+    const controller = new AbortController();
 
     setFetchedLiveInventory(null);
     setFetchedInventoryStatus('loading');
@@ -132,6 +136,7 @@ const DealerLocatorMap = ({
       year: vehicle.year,
       zip: searchZipCode || undefined,
       radius: currentRadiusMiles,
+      signal: controller.signal,
     })
       .then((inventory) => {
         if (!cancelled) {
@@ -149,6 +154,7 @@ const DealerLocatorMap = ({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [currentRadiusMiles, isInventoryExternallyProvided, searchZipCode, vehicle.make, vehicle.model, vehicle.year]);
 
@@ -181,7 +187,7 @@ const DealerLocatorMap = ({
 
   const inventoryDealers = useMemo(() => {
     if (liveInventoryStatus !== 'ready') return [];
-    return liveInventory?.source === 'autotrader'
+    return liveInventory?.source === 'autotrader' || liveInventory?.source === 'test-fixture'
       ? (liveInventory.dealers.length > 0 ? applyLiveInventoryToDealers([], liveInventory) : [])
       : applyLiveInventoryToDealers(baseDealers, liveInventory);
   }, [baseDealers, liveInventory, liveInventoryStatus]);
@@ -592,7 +598,7 @@ const DealerLocatorMap = ({
       </div>
 
       {/* View Toggle (Mobile) */}
-      <div className="dealer-locator__view-toggle">
+      {showMap && <div className="dealer-locator__view-toggle">
         <button
           className={`dealer-locator__view-btn ${currentView === 'list' ? 'active' : ''}`}
           onClick={() => setCurrentView('list')}
@@ -609,10 +615,10 @@ const DealerLocatorMap = ({
           <Map size={18} />
           <span>Map</span>
         </button>
-      </div>
+      </div>}
 
       {/* Main Content Area */}
-      <div className={`dealer-locator__content ${isBottomSheetOpen ? 'dealer-locator__content--panel-open' : ''}`}>
+      <div className={`dealer-locator__content ${showMap ? '' : 'dealer-locator__content--list-only'} ${isBottomSheetOpen ? 'dealer-locator__content--panel-open' : ''}`}>
         {/* Dealer List */}
         <div className={`dealer-locator__list ${currentView === 'map' ? 'dealer-locator__list--hidden-mobile' : ''} ${isBottomSheetOpen ? 'dealer-locator__list--panel-open' : ''}`}>
           {dealers.length === 0 ? (
@@ -642,7 +648,7 @@ const DealerLocatorMap = ({
         </div>
 
         {/* Map View */}
-        <div className={`dealer-locator__map ${currentView === 'list' ? 'dealer-locator__map--hidden-mobile' : ''} ${isBottomSheetOpen ? 'dealer-locator__map--panel-open' : ''}`}>
+        {showMap && <div className={`dealer-locator__map ${currentView === 'list' ? 'dealer-locator__map--hidden-mobile' : ''} ${isBottomSheetOpen ? 'dealer-locator__map--panel-open' : ''}`}>
           <GoogleMapView
             dealers={dealers}
             center={mapViewCenter}
@@ -742,7 +748,7 @@ const DealerLocatorMap = ({
               ) : null
             }
           />
-        </div>
+        </div>}
 
         {/* Dealer Detail Panel (inside content area so it matches map height) */}
         {selectedDealer && (

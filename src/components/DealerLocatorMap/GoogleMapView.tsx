@@ -27,11 +27,11 @@ interface GoogleMapViewProps {
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
   vehicleName?: string;
-  localAveragePrice?: number;
   searchRadiusMiles?: number;
   listingPhotosOnly?: boolean;
   sidebarContent?: ReactNode;
   sidebarTitle?: string;
+  sidebarSummary?: ReactNode;
   fullscreenControls?: ReactNode;
   sidebarDetailContent?: ReactNode;
   sidebarDetailTitle?: string;
@@ -61,7 +61,6 @@ const MapContent = ({
   onDealerSelect,
   onDealerHover,
   vehicleName,
-  localAveragePrice,
   searchRadiusMiles,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
   const map = useMap();
@@ -184,7 +183,6 @@ const MapContent = ({
           onClick={() => handleMarkerClick(dealer)}
           onHover={handleMarkerHover}
           vehicleName={vehicleName}
-          localAveragePrice={localAveragePrice}
         />
       ))}
     </>
@@ -201,10 +199,10 @@ const GoogleMapView = ({
   apiKey,
   mapId,
   vehicleName,
-  localAveragePrice,
   searchRadiusMiles,
   sidebarContent,
   sidebarTitle = 'Dealers',
+  sidebarSummary,
   fullscreenControls,
   sidebarDetailContent,
   sidebarDetailTitle = 'Selected dealer',
@@ -220,13 +218,16 @@ const GoogleMapView = ({
   const resolvedMapId = mapId?.trim() || 'DEMO_MAP_ID';
   const inlineSidebar = showInlineSidebar && sidebarContent ? (
     <aside className="google-map-view__sidebar" aria-label={sidebarTitle}>
-      <div className="google-map-view__sidebar-heading">{sidebarTitle}</div>
+      <div className="google-map-view__sidebar-header">
+        <h2 className="google-map-view__sidebar-heading">{sidebarTitle}</h2>
+        {sidebarSummary && <div className="google-map-view__sidebar-summary" role="status" aria-live="polite">{sidebarSummary}</div>}
+      </div>
       <div className="google-map-view__sidebar-content">{sidebarContent}</div>
     </aside>
   ) : null;
   const inlineDetailSidebar = showInlineSidebar && sidebarDetailContent ? (
     <aside className="google-map-view__sidebar google-map-view__sidebar--detail" aria-label={sidebarDetailTitle}>
-      <div className="google-map-view__sidebar-heading">{sidebarDetailTitle}</div>
+      <h2 className="google-map-view__sidebar-heading">{sidebarDetailTitle}</h2>
       <div className="google-map-view__sidebar-content">{sidebarDetailContent}</div>
     </aside>
   ) : null;
@@ -357,7 +358,6 @@ const GoogleMapView = ({
             onDealerSelect={onDealerSelect}
             onDealerHover={onDealerHover}
             vehicleName={vehicleName}
-            localAveragePrice={localAveragePrice}
             searchRadiusMiles={searchRadiusMiles}
           />
         </Map>

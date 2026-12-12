@@ -18,6 +18,7 @@ import DealerMapModal from '../../components/DealerLocatorMap/DealerMapModal';
 import SignInToSaveModal from '../../components/SignInToSaveModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { vehicleDatabase } from '../../data/vehicles';
+import { articleVehicleContexts } from '../../data/articleVehicleContexts';
 import './ArticlePage.css';
 
 // Get vehicles from database for related articles
@@ -142,11 +143,7 @@ const sampleArticle: ArticleData = {
     'That makes it quicker than the BRZ and every WRX STI model we\'ve tested, including an S209.',
     'We don\'t expect the Solterra to hold the title for long, with both the electric Uncharted and the Trailseeker as potential upstarts.',
   ],
-  relatedVehicle: {
-    make: 'Subaru',
-    model: 'Solterra',
-    year: 2026,
-  },
+  relatedVehicle: articleVehicleContexts['solterra-quickest-subaru'],
   relatedArticles: [
     {
       id: '1',

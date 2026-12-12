@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -48,6 +49,9 @@ interface VehicleMarketIntelligenceModalProps {
   onRadiusChange: (radiusMiles: DealerRadius) => void;
   liveInventory?: LiveInventoryResponse | null;
   liveInventoryStatus?: 'loading' | 'ready' | 'error';
+  onLoadMoreInventory?: () => void;
+  isLoadingMoreInventory?: boolean;
+  requireLiveInventory?: boolean;
   experience?: MarketSnapshotExperience;
 }
 
@@ -214,8 +218,22 @@ const VehicleMarketIntelligenceModal = ({
   onRadiusChange,
   liveInventory = null,
   liveInventoryStatus = 'loading',
+  onLoadMoreInventory,
+  isLoadingMoreInventory,
+  requireLiveInventory = false,
   experience = 'unified',
 }: VehicleMarketIntelligenceModalProps) => {
+  const modalBodyRef = useRef<HTMLDivElement>(null);
+  const [isHeaderCompact, setIsHeaderCompact] = useState(false);
+  const handleModalBodyScroll = (event: UIEvent<HTMLDivElement>) => {
+    const nextCompactState = event.currentTarget.scrollTop > 64;
+    setIsHeaderCompact((current) => current === nextCompactState ? current : nextCompactState);
+  };
+
+  useEffect(() => {
+    if (!isOpen) setIsHeaderCompact(false);
+  }, [isOpen]);
+
   const [marketWindow, setMarketWindow] = useState<MarketWindow>('90d');
   const [listingSort, setListingSort] = useState<ListingSort>('price');
   const [shortlistCompareKeys, setShortlistCompareKeys] = useState<string[]>([]);
@@ -251,9 +269,22 @@ const VehicleMarketIntelligenceModal = ({
     };
   }, [isOpen, onClose]);
 
+  const inventoryForMarket = useMemo<LiveInventoryResponse | null>(() => (
+    liveInventoryStatus === 'error' || (requireLiveInventory && liveInventoryStatus === 'loading')
+      ? {
+          dealers: [],
+          fetchedAt: '',
+          source: 'autotrader',
+          totalResultCount: 0,
+          zip: location.zipCode,
+          searchRadius: radiusMiles,
+        }
+      : liveInventory
+  ), [liveInventory, liveInventoryStatus, location.zipCode, radiusMiles, requireLiveInventory]);
+
   const marketData = useMemo(() => {
     const year = parseInt(vehicle.year, 10);
-    const localMarket = getVehicleMarketInventory({ vehicle, location, radiusMiles, liveInventory });
+    const localMarket = getVehicleMarketInventory({ vehicle, location, radiusMiles, liveInventory: inventoryForMarket });
     const dealers = localMarket.dealers;
     const comparisonYear = localMarket.condition === 'new' ? year - 1 : Math.max(year, 2026);
     const comparisonCondition = localMarket.condition === 'new' ? 'used' : 'new';
@@ -261,7 +292,7 @@ const VehicleMarketIntelligenceModal = ({
       vehicle: { ...vehicle, year: String(comparisonYear), condition: comparisonCondition },
       location,
       radiusMiles,
-      liveInventory,
+      liveInventory: inventoryForMarket,
     });
     const comparisonUsesSameSource = localMarket.dataSource === 'sample' || comparisonMarket.dataSource === 'live';
 
@@ -418,7 +449,7 @@ const VehicleMarketIntelligenceModal = ({
         ? `Autotrader returned ${localInventory} matching ${localMarket.condition} listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles of ${location.label}.${localMarket.fetchedAt ? ` Feed updated ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(localMarket.fetchedAt))}.` : ''} Asking prices and availability can change; taxes and fees are not included.`
         : `Sample preview modeled from ${localInventory} listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles of ${location.label}. Live Autotrader data is not available in this session.`,
     };
-  }, [liveInventory, location, marketWindow, radiusMiles, vehicle]);
+  }, [inventoryForMarket, location, marketWindow, radiusMiles, vehicle]);
 
   const forSaleListings = useMemo<Listing[]>(() => marketData.listings.map(({ dealer, unit }) => ({
     id: unit.vin ?? unit.stockNumber ?? `${dealer.id}-${unit.year}-${unit.trim}-${unit.price}`,
@@ -514,7 +545,9 @@ const VehicleMarketIntelligenceModal = ({
     ],
     [marketData, radiusMiles]
   );
-  const observedPriceGap = Math.max(0, marketData.averageAskingPrice - marketData.bestPrice.vehicle.price);
+  const observedPriceGap = marketData.bestPrice
+    ? Math.max(0, marketData.averageAskingPrice - marketData.bestPrice.vehicle.price)
+    : 0;
   if (!isOpen) return null;
 
   if (!marketData.bestPrice || !marketData.bestDeal || !marketData.bestNegotiation) {
@@ -527,7 +560,7 @@ const VehicleMarketIntelligenceModal = ({
           aria-labelledby="market-intelligence-modal-title"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="market-intelligence-modal__header">
+          <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
             <div className="market-intelligence-modal__header-main">
               <div className="market-intelligence-modal__hero-copy">
                 <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
@@ -535,7 +568,11 @@ const VehicleMarketIntelligenceModal = ({
                   {vehicle.year} {vehicle.make} {vehicle.model}
                 </h2>
                 <p className="market-intelligence-modal__subhead">
-                  {liveInventoryStatus === 'loading' ? 'Searching local inventory' : 'Local market results'}
+              {liveInventoryStatus === 'loading'
+                ? 'Searching local inventory'
+                : liveInventoryStatus === 'error'
+                  ? 'Local inventory unavailable'
+                  : 'Local market results'}
                 </p>
               </div>
               <button className="market-intelligence-modal__close" onClick={onClose} aria-label="Close market intelligence">
@@ -543,13 +580,15 @@ const VehicleMarketIntelligenceModal = ({
               </button>
             </div>
           </div>
-          <div className="market-intelligence-modal__body">
+          <div className="market-intelligence-modal__body" ref={modalBodyRef} onScroll={handleModalBodyScroll}>
             <MarketIntelligenceSnapshot
               vehicle={vehicle}
               location={location}
               radiusMiles={radiusMiles}
-              liveInventory={liveInventory}
+              liveInventory={inventoryForMarket}
               liveInventoryStatus={liveInventoryStatus}
+              onLoadMoreInventory={onLoadMoreInventory}
+              isLoadingMoreInventory={isLoadingMoreInventory}
               onLocationChange={onLocationChange}
               onRadiusChange={onRadiusChange}
               onSeeLocalInventory={() => undefined}
@@ -561,7 +600,9 @@ const VehicleMarketIntelligenceModal = ({
             <p className="market-intelligence-modal__source-note" role="status">
               {liveInventoryStatus === 'loading'
                 ? 'Searching Autotrader for listings near this ZIP code…'
-                : 'No matching local listings were returned for this ZIP code and distance. Try another ZIP code or expand the search radius.'}
+                : liveInventoryStatus === 'error'
+                  ? `Live listings could not be loaded near ZIP ${location.zipCode ?? ''}. Try again or change the search area.`
+                  : 'No matching local listings were returned for this ZIP code and distance. Try another ZIP code or expand the search radius.'}
             </p>
           </div>
         </div>
@@ -582,7 +623,7 @@ const VehicleMarketIntelligenceModal = ({
         aria-labelledby="market-intelligence-modal-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="market-intelligence-modal__header">
+        <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
           <div className="market-intelligence-modal__header-main">
             <div className="market-intelligence-modal__hero-copy">
               <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
@@ -590,7 +631,7 @@ const VehicleMarketIntelligenceModal = ({
                 {vehicle.year} {vehicle.make} {vehicle.model}
               </h2>
               <p className="market-intelligence-modal__subhead">
-                Your next {vehicle.make} {vehicle.model}. The whole local picture. {vehicle.bodyStyle} · {radiusMiles} mi radius.
+                Your next {vehicle.make} {vehicle.model}. The whole local picture. {vehicle.bodyStyle} · <span className="market-intelligence-modal__subhead-radius">{radiusMiles} mi radius</span>.
               </p>
               <p className="market-intelligence-modal__source-note">{marketData.sourceNote}</p>
             </div>
@@ -649,13 +690,15 @@ const VehicleMarketIntelligenceModal = ({
           </div>
         </div>
 
-        <div className="market-intelligence-modal__body">
+        <div className="market-intelligence-modal__body" ref={modalBodyRef} onScroll={handleModalBodyScroll}>
           <MarketIntelligenceSnapshot
             vehicle={vehicle}
             location={location}
             radiusMiles={radiusMiles}
-            liveInventory={liveInventory}
+            liveInventory={inventoryForMarket}
             liveInventoryStatus={liveInventoryStatus}
+            onLoadMoreInventory={onLoadMoreInventory}
+            isLoadingMoreInventory={isLoadingMoreInventory}
             onLocationChange={onLocationChange}
             onRadiusChange={onRadiusChange}
             onSeeLocalInventory={() => document.getElementById('market-intelligence-modal-local-signals-local-matches')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
@@ -1122,6 +1165,9 @@ const VehicleMarketIntelligenceModal = ({
             </div>
           </div>
           <div className="market-intelligence-modal__footer-actions">
+            <Link className="market-intelligence-modal__methodology-link" to={`/${vehicle.slug}/local-market-hub/how-it-works`}>
+              How the Local Market Hub works
+            </Link>
             <Button as="a" href="#find-dealers" size="small">
               View Local Inventory
             </Button>

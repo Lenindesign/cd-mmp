@@ -1,5 +1,5 @@
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { getVehicleBySlug, type Vehicle } from '../../services/vehicleService';
 import { addRecentlyViewed } from '../../services/recentlyViewedService';
@@ -8,7 +8,6 @@ import { getVehicleTrims, getRecommendedTrimName } from '../../services/trimServ
 import Hero from '../../components/Hero';
 import QuickSpecs from '../../components/QuickSpecs';
 import FuelEconomy from '../../components/FuelEconomy';
-import PriceHistory from '../../components/PriceHistory';
 import BuyingPotential from '../../components/BuyingPotential';
 import AdSidebar from '../../components/AdSidebar';
 import TrimSelector from '../../components/TrimSelector';
@@ -36,7 +35,7 @@ import {
   resolveMarketLocationFromZip,
   type DealerRadius,
 } from '../../services/marketIntelligenceService';
-import { fetchLiveInventoryForVehicle, type LiveInventoryResponse } from '../../services/liveInventoryService';
+import { fetchLiveInventoryForVehicle, mergeLiveInventoryPages, type LiveInventoryResponse } from '../../services/liveInventoryService';
 import './VehiclePage.css';
 
 interface VehiclePageProps {
@@ -128,6 +127,9 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const [marketIntelligenceRadius, setMarketIntelligenceRadius] = useState<DealerRadius>(initialRadius);
   const [liveInventory, setLiveInventory] = useState<LiveInventoryResponse | null>(null);
   const [liveInventoryStatus, setLiveInventoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [nextInventoryFirstRecord, setNextInventoryFirstRecord] = useState<number | null>(null);
+  const [isLoadingMoreInventory, setIsLoadingMoreInventory] = useState(false);
+  const inventoryRequestController = useRef<AbortController | null>(null);
   const [calculatorTradeInEstimate, setCalculatorTradeInEstimate] = useState<CalculatorTradeInEstimate | null>(null);
   
   // Use props if provided (for home page), otherwise use URL params
@@ -169,19 +171,79 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   useEffect(() => {
     if (!vehicle) return undefined;
     let cancelled = false;
+    const controller = new AbortController();
+    inventoryRequestController.current = controller;
     setLiveInventory(null);
     setLiveInventoryStatus('loading');
+    setNextInventoryFirstRecord(null);
     fetchLiveInventoryForVehicle({
       make: vehicle.make,
       model: vehicle.model,
       year: Number(vehicle.year),
       zip: marketLocation.zipCode,
       radius: marketIntelligenceRadius,
+      signal: controller.signal,
+      firstRecord: 0,
+      pageOnly: true,
     })
-      .then((response) => {
-        if (!cancelled) {
-          setLiveInventory(response);
-          setLiveInventoryStatus('ready');
+      .then(async (response) => {
+        if (cancelled) return;
+        let aggregate = response;
+        setLiveInventory(aggregate);
+        setLiveInventoryStatus('ready');
+
+        // Older upstream functions may ignore pageOnly. In that case their
+        // existing response remains usable, but we do not issue duplicate pages.
+        if (response.coverage?.pageOnly !== true) return;
+        let nextFirstRecord = response.coverage.nextFirstRecord ?? null;
+        setNextInventoryFirstRecord(nextFirstRecord);
+        for (let pageIndex = 0; pageIndex < 2 && nextFirstRecord !== null; pageIndex += 1) {
+          try {
+            const page = await fetchLiveInventoryForVehicle({
+              make: vehicle.make,
+              model: vehicle.model,
+              year: Number(vehicle.year),
+              zip: marketLocation.zipCode,
+              radius: marketIntelligenceRadius,
+              signal: controller.signal,
+              firstRecord: nextFirstRecord,
+              pageOnly: true,
+            });
+            if (cancelled) return;
+            if (page.coverage?.pageOnly !== true) {
+              nextFirstRecord = null;
+              break;
+            }
+            const beforeCount = aggregate.totalResultCount ?? 0;
+            aggregate = mergeLiveInventoryPages(aggregate, page);
+            if ((aggregate.totalResultCount ?? 0) <= beforeCount && page.coverage.hasMore) {
+              aggregate = {
+                ...aggregate,
+                coverage: { ...aggregate.coverage!, complete: false, hasMore: false, stopReason: 'no-new-records' },
+              };
+              nextFirstRecord = null;
+            } else {
+              nextFirstRecord = page.coverage.nextFirstRecord ?? null;
+            }
+            setLiveInventory(aggregate);
+            setNextInventoryFirstRecord(nextFirstRecord);
+            if (page.coverage.stopReason === 'page-request-failed') break;
+          } catch {
+            if (cancelled || controller.signal.aborted) return;
+            aggregate = {
+              ...aggregate,
+              coverage: aggregate.coverage ? {
+                ...aggregate.coverage,
+                complete: false,
+                hasMore: true,
+                nextFirstRecord: nextFirstRecord ?? undefined,
+                stopReason: 'page-request-failed',
+              } : undefined,
+            };
+            setLiveInventory(aggregate);
+            setNextInventoryFirstRecord(nextFirstRecord);
+            break;
+          }
         }
       })
       .catch(() => {
@@ -193,8 +255,50 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
 
     return () => {
       cancelled = true;
+      controller.abort();
+      if (inventoryRequestController.current === controller) inventoryRequestController.current = null;
     };
   }, [vehicle, marketLocation.zipCode, marketIntelligenceRadius]);
+
+  const loadMoreInventory = useCallback(async () => {
+    const firstRecord = nextInventoryFirstRecord;
+    const controller = inventoryRequestController.current;
+    if (firstRecord === null || !vehicle || !liveInventory || !controller || isLoadingMoreInventory) return;
+    setIsLoadingMoreInventory(true);
+    try {
+      const page = await fetchLiveInventoryForVehicle({
+        make: vehicle.make,
+        model: vehicle.model,
+        year: Number(vehicle.year),
+        zip: marketLocation.zipCode,
+        radius: marketIntelligenceRadius,
+        signal: controller.signal,
+        firstRecord,
+        pageOnly: true,
+      });
+      if (page.coverage?.pageOnly !== true) {
+        setNextInventoryFirstRecord(null);
+        return;
+      }
+      const merged = mergeLiveInventoryPages(liveInventory, page);
+      if ((merged.totalResultCount ?? 0) <= (liveInventory.totalResultCount ?? 0) && page.coverage.hasMore) {
+        merged.coverage = { ...merged.coverage!, complete: false, hasMore: false, stopReason: 'no-new-records' };
+        setNextInventoryFirstRecord(null);
+      } else {
+        setNextInventoryFirstRecord(page.coverage.nextFirstRecord ?? null);
+      }
+      setLiveInventory(merged);
+    } catch {
+      if (!controller.signal.aborted && liveInventory.coverage) {
+        setLiveInventory({
+          ...liveInventory,
+          coverage: { ...liveInventory.coverage, complete: false, hasMore: true, stopReason: 'page-request-failed' },
+        });
+      }
+    } finally {
+      setIsLoadingMoreInventory(false);
+    }
+  }, [isLoadingMoreInventory, liveInventory, marketIntelligenceRadius, marketLocation.zipCode, nextInventoryFirstRecord, vehicle]);
 
   // Google One Tap integration for high-intent MMP page
   const { shouldShowOneTap, isAuthenticated } = useGoogleOneTap({
@@ -321,6 +425,9 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           radiusMiles={marketIntelligenceRadius}
           liveInventory={liveInventory}
           liveInventoryStatus={liveInventoryStatus}
+          onLoadMoreInventory={loadMoreInventory}
+          isLoadingMoreInventory={isLoadingMoreInventory}
+          requireLiveInventory
           onLocationChange={setMarketLocation}
           onRadiusChange={setMarketIntelligenceRadius}
           experience={marketExperience}
@@ -382,6 +489,8 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
               radiusMiles={marketIntelligenceRadius}
               liveInventory={liveInventory}
               liveInventoryStatus={liveInventoryStatus}
+              onLoadMoreInventory={loadMoreInventory}
+              isLoadingMoreInventory={isLoadingMoreInventory}
               onLocationChange={setMarketLocation}
               onRadiusChange={setMarketIntelligenceRadius}
               onSeeLocalInventory={openLocalMarketHub}
@@ -420,47 +529,6 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           altText="Nissan Advertisement"
           link="https://www.nissanusa.com"
         />
-        
-        {/* Content with Sidebar - Part 2 */}
-        <div className="content-with-sidebar content-with-sidebar--no-bottom-padding">
-          <div className="content-main">
-            <PriceHistory
-              vehicleYear={parseInt(vehicle.year)}
-              make={vehicle.make}
-              model={vehicle.model}
-              trim={trimData[0]?.name || 'Base'}
-              asNewValue={vehicle.priceMin}
-              previousYearValue={Math.round(vehicle.priceMin * 0.85)}
-              currentValue={Math.round(vehicle.priceMin * 0.78)}
-              forecastYear1Value={Math.round(vehicle.priceMin * 0.70)}
-              forecastYear2Value={Math.round(vehicle.priceMin * 0.62)}
-              expertTip={`Vehicle value drops most during first year of ownership. Consider shopping for a 1-3 year old ${vehicle.make} ${vehicle.model} for the best bang for your buck.`}
-              shopUrl={`/vehicles/${vehicle.year}/${vehicle.make.toLowerCase()}/${vehicle.model.toLowerCase()}`}
-              tradeInUrl="#trade-in"
-              competitors={[
-                {
-                  name: `${vehicle.year} Honda Accord`,
-                  asNewValue: 29500,
-                  currentValue: 23600,
-                  depreciationPercent: 20.0
-                },
-                {
-                  name: `${vehicle.year} Toyota Camry`,
-                  asNewValue: 28400,
-                  currentValue: 23440,
-                  depreciationPercent: 17.5
-                },
-                {
-                  name: `${vehicle.year} Mazda 6`,
-                  asNewValue: 26800,
-                  currentValue: 20770,
-                  depreciationPercent: 22.5
-                },
-              ]}
-            />
-          </div>
-          <AdSidebar />
-        </div>
         
         {/* Full Width Ad Banner - After Incentives */}
         <AdBanner 
@@ -529,6 +597,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
               rating: supabaseRating,
             }}
             showVehiclePreview={true}
+            showMap={false}
             defaultView="list"
             initialLocation={{ lat: marketLocation.lat, lng: marketLocation.lng }}
             initialZipCode={marketLocation.label}
@@ -557,6 +626,8 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         radiusMiles={marketIntelligenceRadius}
         liveInventory={liveInventory}
         liveInventoryStatus={liveInventoryStatus}
+        onLoadMoreInventory={loadMoreInventory}
+        isLoadingMoreInventory={isLoadingMoreInventory}
         onLocationChange={setMarketLocation}
         onRadiusChange={setMarketIntelligenceRadius}
         experience={marketExperience}

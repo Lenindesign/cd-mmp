@@ -1,13 +1,17 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fetchLiveInventory } from './server/liveInventory'
+import { createLiveInventoryTestFixture } from './server/liveInventoryTestFixture'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   if (env.AUTOTRADER_LIVE_INVENTORY) process.env.AUTOTRADER_LIVE_INVENTORY = env.AUTOTRADER_LIVE_INVENTORY;
   if (env.AUTOTRADER_COOKIE) process.env.AUTOTRADER_COOKIE = env.AUTOTRADER_COOKIE;
-  const inventoryProxyUrl = env.AUTOTRADER_INVENTORY_PROXY_URL?.replace(/\/+$/, '');
+  const inventoryProxyUrl = env.AUTOTRADER_USE_LOCAL_INVENTORY_ADAPTER === 'true'
+    ? ''
+    : env.AUTOTRADER_INVENTORY_PROXY_URL?.replace(/\/+$/, '');
+  const useInventoryTestFixture = env.AUTOTRADER_INVENTORY_TEST_FIXTURE === 'true';
 
   return {
   plugins: [
@@ -23,6 +27,13 @@ export default defineConfig(({ mode }) => {
 
           try {
             const url = new URL(req.url, 'http://localhost');
+            if (useInventoryTestFixture) {
+              const fixture = await createLiveInventoryTestFixture(url);
+              res.statusCode = fixture.status;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(fixture.body));
+              return;
+            }
             if (inventoryProxyUrl) {
               const upstreamUrl = new URL('/.netlify/functions/live-inventory', inventoryProxyUrl);
               upstreamUrl.search = url.search;
@@ -55,6 +66,7 @@ export default defineConfig(({ mode }) => {
               listingTypes: listingTypes.length ? listingTypes : undefined,
               numRecords: Number(url.searchParams.get('numRecords')) || undefined,
               firstRecord: url.searchParams.has('firstRecord') ? Number(url.searchParams.get('firstRecord')) : undefined,
+              pageOnly: url.searchParams.get('pageOnly') === 'true',
             });
 
             res.statusCode = 200;

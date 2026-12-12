@@ -344,17 +344,20 @@ const Header = ({ onAccountPromptOpen }: HeaderProps) => {
 
           {/* Actions */}
           <div className="header__actions">
-            {/* Show My Garage button for authenticated users, Subscribe for others */}
-            {isAuthenticated ? (
-              <button
-                className="header__saved-btn"
-                onClick={() => setShowSavedSidebar(true)}
-                aria-label="My Garage"
-              >
-                <Bookmark size={18} fill="currentColor" />
-                <span className="header__saved-btn-text">My Garage</span>
-              </button>
-            ) : (
+            <button
+              className="header__saved-btn"
+              onClick={() => {
+                if (isAuthenticated) setShowSavedSidebar(true);
+                else handleAccountPromptOpen();
+              }}
+              aria-label={isAuthenticated ? 'My Garage' : 'My Garage. Sign in to access your saved vehicles.'}
+              title={isAuthenticated ? 'My Garage' : 'Sign in to access your saved vehicles'}
+            >
+              <Bookmark size={18} fill="currentColor" />
+              <span className="header__saved-btn-text">My Garage</span>
+            </button>
+
+            {!isAuthenticated && (
               <Button 
                 variant="primary"
                 size="small"
@@ -552,7 +555,7 @@ const Header = ({ onAccountPromptOpen }: HeaderProps) => {
 
       {/* Saved Vehicles Sidebar */}
       <SavedVehiclesSidebar
-        isOpen={showSavedSidebar}
+        isOpen={isAuthenticated && showSavedSidebar}
         onClose={() => setShowSavedSidebar(false)}
       />
     </header>

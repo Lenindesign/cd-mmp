@@ -61,10 +61,22 @@ export interface LiveInventoryDealer {
 export interface LiveInventoryResponse {
   dealers: LiveInventoryDealer[];
   fetchedAt: string;
-  source?: 'dealer-feeds' | 'autotrader';
+  source?: 'dealer-feeds' | 'autotrader' | 'test-fixture';
   totalResultCount?: number;
   zip?: string;
   searchRadius?: number;
+  coverage?: {
+    complete: boolean;
+    pagesFetched: number;
+    pageLimit: number;
+    stopReason: 'provider-page-ended' | 'no-new-records' | 'page-budget-reached' | 'page-request-failed';
+    /** Present only when the server returned one provider page for incremental loading. */
+    pageOnly?: boolean;
+    pageSize?: number;
+    hasMore?: boolean;
+    nextFirstRecord?: number;
+    providerTotalResultCount?: number;
+  };
 }
 
 interface FetchLiveInventoryOptions {
@@ -73,6 +85,9 @@ interface FetchLiveInventoryOptions {
   year: number;
   zip?: string;
   radius?: number;
+  signal?: AbortSignal;
+  firstRecord?: number;
+  pageOnly?: boolean;
 }
 
 export const fetchLiveInventoryForVehicle = async ({
@@ -81,6 +96,9 @@ export const fetchLiveInventoryForVehicle = async ({
   year,
   zip,
   radius,
+  signal,
+  firstRecord,
+  pageOnly,
 }: FetchLiveInventoryOptions): Promise<LiveInventoryResponse> => {
   const params = new URLSearchParams({
     make,
@@ -88,14 +106,68 @@ export const fetchLiveInventoryForVehicle = async ({
     year: String(year),
     ...(zip ? { zip } : {}),
     ...(radius ? { radius: String(radius) } : {}),
+    ...(firstRecord !== undefined ? { firstRecord: String(firstRecord) } : {}),
+    ...(pageOnly ? { pageOnly: 'true' } : {}),
   });
 
-  const response = await fetch(`/.netlify/functions/live-inventory?${params}`);
+  const response = await fetch(`/.netlify/functions/live-inventory?${params}`, { signal });
   if (!response.ok) {
     throw new Error(`Live inventory request failed with ${response.status}`);
   }
 
   return response.json() as Promise<LiveInventoryResponse>;
+};
+
+const listingIdentity = (vehicle: LiveInventoryVehicle): string => {
+  if (vehicle.vin?.trim()) return `vin:${vehicle.vin.trim().toLowerCase()}`;
+  if (vehicle.stockNumber?.trim()) return `stock:${vehicle.stockNumber.trim().toLowerCase()}`;
+  return [vehicle.year, vehicle.make, vehicle.model, vehicle.trim, vehicle.price, vehicle.dealerUrl]
+    .map((part) => String(part ?? '').trim().toLowerCase())
+    .join('|');
+};
+
+/** Merge incremental provider pages, deduplicating listings and recomputing dealer totals. */
+export const mergeLiveInventoryPages = (
+  current: LiveInventoryResponse,
+  next: LiveInventoryResponse,
+): LiveInventoryResponse => {
+  const dealers = new Map(current.dealers.map((dealer) => [dealer.dealerId, { ...dealer, inventory: [...dealer.inventory] }]));
+  for (const incoming of next.dealers) {
+    const dealer = dealers.get(incoming.dealerId);
+    if (!dealer) {
+      dealers.set(incoming.dealerId, { ...incoming, inventory: [...incoming.inventory] });
+      continue;
+    }
+    const seen = new Set(dealer.inventory.map(listingIdentity));
+    dealer.inventory.push(...incoming.inventory.filter((vehicle) => {
+      const identity = listingIdentity(vehicle);
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    }));
+    dealer.inventoryCount = dealer.inventory.length;
+    const prices = dealer.inventory.map((vehicle) => vehicle.price).filter((price) => Number.isFinite(price) && price > 0);
+    const msrps = dealer.inventory.map((vehicle) => vehicle.msrp).filter((price): price is number => Number.isFinite(price) && (price ?? 0) > 0);
+    if (prices.length) {
+      dealer.lowestPrice = Math.min(...prices);
+      dealer.highestPrice = Math.max(...prices);
+    }
+    if (msrps.length) {
+      dealer.lowestMsrp = Math.min(...msrps);
+      dealer.highestMsrp = Math.max(...msrps);
+    }
+  }
+  const mergedDealers = [...dealers.values()];
+  const listingCount = mergedDealers.reduce((total, dealer) => total + dealer.inventory.length, 0);
+  return {
+    ...next,
+    dealers: mergedDealers,
+    totalResultCount: listingCount,
+    coverage: next.coverage ? {
+      ...next.coverage,
+      pagesFetched: (current.coverage?.pagesFetched ?? 0) + (next.coverage.pagesFetched ?? 0),
+    } : current.coverage,
+  };
 };
 
 const toVehicleInventoryItem = (
@@ -140,7 +212,7 @@ export const applyLiveInventoryToDealers = (
     return dealers;
   }
 
-  if (liveInventory.source === 'autotrader') {
+  if (liveInventory.source === 'autotrader' || liveInventory.source === 'test-fixture') {
     const bestDealDealerId = liveInventory.dealers
       .filter((dealer) => dealer.inventory.length > 0)
       .reduce<typeof liveInventory.dealers[number] | null>((best, dealer) => (

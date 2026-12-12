@@ -63,6 +63,7 @@ export const handler: Handler = async (event) => {
       listingTypes: listingTypes.length ? listingTypes : undefined,
       numRecords: Number(query.get('numRecords')) || undefined,
       firstRecord: query.has('firstRecord') ? Number(query.get('firstRecord')) : undefined,
+      pageOnly: query.get('pageOnly') === 'true',
     });
 
     return {

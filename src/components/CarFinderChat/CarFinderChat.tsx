@@ -33,6 +33,8 @@ interface CarFinderChatProps {
   floating?: boolean;
   /** Position for floating mode */
   position?: 'bottom-right' | 'bottom-left';
+  /** Vehicle associated with the current single-vehicle page, when unambiguous. */
+  contextVehicle?: Pick<Vehicle, 'year' | 'make' | 'model' | 'bodyStyle' | 'fuelType'>;
 }
 
 interface Message {
@@ -48,6 +50,7 @@ interface Message {
 interface AutotraderChatListing {
   vehicle: LiveInventoryVehicle;
   dealer: LiveInventoryDealer;
+  matchReasons: string[];
 }
 
 interface ConversationContext {
@@ -58,6 +61,7 @@ interface ConversationContext {
   features?: string[];
   priorities?: string[];
   makes?: string[];
+  vehicleFocus?: { year: number; make: string; model: string };
   zipCode?: string;
 }
 
@@ -141,13 +145,25 @@ const parseUserIntent = (message: string): Partial<ConversationContext> => {
   
   // Make extraction
   const makes: string[] = [];
+  const isExploringAlternatives = /similar|alternative|compare|other options|different/i.test(lowerMessage);
   const knownMakes = ['Toyota', 'Honda', 'Ford', 'Chevrolet', 'BMW', 'Mercedes', 'Audi', 'Lexus', 'Mazda', 'Hyundai', 'Kia', 'Subaru', 'Volkswagen', 'Nissan', 'Jeep', 'Ram', 'Tesla', 'Porsche', 'Volvo', 'Acura'];
   knownMakes.forEach(make => {
     if (lowerMessage.includes(make.toLowerCase())) {
       makes.push(make);
     }
   });
-  if (makes.length > 0) context.makes = makes;
+  if (makes.length > 0 && !isExploringAlternatives) context.makes = makes;
+
+  const mentionedVehicle = vehicleDatabase.find(vehicle =>
+    lowerMessage.includes(vehicle.make.toLowerCase()) && lowerMessage.includes(vehicle.model.toLowerCase())
+  );
+  if (mentionedVehicle) {
+    context.vehicleFocus = {
+      year: Number(mentionedVehicle.year),
+      make: mentionedVehicle.make,
+      model: mentionedVehicle.model,
+    };
+  }
 
   const zipMatch = lowerMessage.match(/\b(?:zip(?:\s+code)?\s*(?:is\s*)?[:#]?\s*|near(?:by)?\s+|in\s+)(\d{5})\b/i)
     ?? lowerMessage.trim().match(/^(\d{5})$/);
@@ -161,7 +177,7 @@ const fetchAutotraderListings = async (
   zipCode: string,
   budget?: ConversationContext['budget']
 ): Promise<{ listings: AutotraderChatListing[]; hadErrors: boolean }> => {
-  const candidates = vehicles.slice(0, 3);
+  const candidates = vehicles.slice(0, 5);
   const responses = await Promise.allSettled(candidates.map((vehicle) => fetchLiveInventoryForVehicle({
     make: vehicle.make,
     model: vehicle.model,
@@ -170,19 +186,46 @@ const fetchAutotraderListings = async (
     radius: 25,
   })));
 
-  const listings = responses.flatMap((response) => {
+  const listings = responses.flatMap((response, candidateIndex) => {
     if (response.status !== 'fulfilled') return [];
     return response.value.dealers.flatMap((dealer) => dealer.inventory
       .filter((vehicle) => !budget || (vehicle.price >= budget.min && vehicle.price <= budget.max))
-      .map((vehicle) => ({ vehicle, dealer })));
+      .map((vehicle) => {
+        const candidate = candidates[candidateIndex];
+        const matchReasons = [
+          `${candidate.bodyStyle} match`,
+          ...(budget && vehicle.price <= budget.max ? ['within budget'] : []),
+          ...(vehicle.isNew ? ['new'] : ['used']),
+        ];
+        return { vehicle, dealer, matchReasons };
+      }));
   });
   const uniqueListings = Array.from(new Map(listings.map((listing) => [
     listing.vehicle.vin || listing.vehicle.dealerUrl || `${listing.dealer.dealerId}-${listing.vehicle.stockNumber || listing.vehicle.year + listing.vehicle.make + listing.vehicle.model + listing.vehicle.price}`,
     listing,
   ])).values());
 
+  // Keep the first results varied across the recommended models instead of
+  // letting a single model's large dealer feed crowd out the other matches.
+  const ordered = uniqueListings.sort((a, b) => {
+    const aCandidate = candidates.findIndex((candidate) => candidate.make.toLowerCase() === a.vehicle.make.toLowerCase() && candidate.model.toLowerCase() === a.vehicle.model.toLowerCase());
+    const bCandidate = candidates.findIndex((candidate) => candidate.make.toLowerCase() === b.vehicle.make.toLowerCase() && candidate.model.toLowerCase() === b.vehicle.model.toLowerCase());
+    const modelRank = (aCandidate < 0 ? candidates.length : aCandidate) - (bCandidate < 0 ? candidates.length : bCandidate);
+    return modelRank || a.vehicle.price - b.vehicle.price;
+  });
+  const balanced: AutotraderChatListing[] = [];
+  const modelCounts = new Map<string, number>();
+  for (const listing of ordered) {
+    const modelKey = `${listing.vehicle.make}-${listing.vehicle.model}`.toLowerCase();
+    const count = modelCounts.get(modelKey) ?? 0;
+    if (count >= 2) continue;
+    balanced.push(listing);
+    modelCounts.set(modelKey, count + 1);
+    if (balanced.length === 8) break;
+  }
+
   return {
-    listings: uniqueListings.sort((a, b) => a.vehicle.price - b.vehicle.price).slice(0, 8),
+    listings: balanced,
     hadErrors: responses.some((response) => response.status === 'rejected'),
   };
 };
@@ -243,29 +286,78 @@ const searchVehicles = (context: ConversationContext): Vehicle[] => {
       )
     );
   }
+
+  // Honor seat counts where the catalog has a known value. Unknown capacity
+  // stays eligible because it is better to disclose a data gap than guess.
+  if (context.seatingCapacity) {
+    results = results.filter(v => !v.seatingCapacity || v.seatingCapacity >= context.seatingCapacity!);
+  }
   
-  // Sort by relevance (rating + editor's choice)
+  // Apply user constraints first; then rank by fit and editorial quality.
   results.sort((a, b) => {
-    let scoreA = a.staffRating;
-    let scoreB = b.staffRating;
+    let scoreA = 0;
+    let scoreB = 0;
+
+    const addPreferenceFit = (vehicle: Vehicle) => {
+      let score = vehicle.staffRating;
+      if (vehicle.editorsChoice) score += 0.5;
+      if (vehicle.tenBest) score += 0.3;
+      if (context.vehicleFocus && vehicle.make.toLowerCase() === context.vehicleFocus.make.toLowerCase() && vehicle.model.toLowerCase() === context.vehicleFocus.model.toLowerCase()) score += 4;
+      if (context.budget) {
+        const midpoint = (context.budget.min + context.budget.max) / 2;
+        const price = vehicle.priceMin;
+        score += Math.max(0, 1 - Math.abs(price - midpoint) / Math.max(midpoint, 1)) * 2;
+      }
+      if (context.seatingCapacity && vehicle.seatingCapacity) {
+        score += vehicle.seatingCapacity >= context.seatingCapacity ? 1.5 : -2;
+      }
+      if (context.features?.includes('AWD') && /AWD|4WD/.test(vehicle.drivetrain)) score += 1.5;
+      if (context.features?.length) {
+        const searchableDetails = [...(vehicle.features ?? []), ...(vehicle.tags ?? [])].join(' ').toLowerCase();
+        for (const feature of context.features) {
+          const terms = feature === 'reliability' ? ['reliable', 'reliability', 'warranty']
+            : feature === 'performance' ? ['performance', 'sport', 'horsepower', 'power']
+              : feature === 'safety' ? ['safety', 'driver assist', 'collision']
+                : feature === 'towing' ? ['towing', 'tow', 'payload']
+                  : feature === 'commuting' ? ['commute', 'fuel efficient', 'comfort']
+                    : feature === 'luxury' ? ['luxury', 'premium', 'leather'] : [];
+          if (terms.some(term => searchableDetails.includes(term))) score += 1;
+        }
+      }
+      if (context.priorities?.includes('fuel-efficiency')) {
+        const mpg = parseInt(vehicle.mpg?.split('/')[1] || vehicle.mpg?.match(/\d+/)?.[0] || '0', 10);
+        score += mpg / 100;
+      }
+      if (context.priorities?.includes('performance') && vehicle.horsepower) score += vehicle.horsepower / 1000;
+      if (context.priorities?.includes('family-friendly') && vehicle.cargoSpace) score += vehicle.cargoSpace / 100;
+      return score;
+    };
     
-    if (a.editorsChoice) scoreA += 0.5;
-    if (b.editorsChoice) scoreB += 0.5;
-    if (a.tenBest) scoreA += 0.3;
-    if (b.tenBest) scoreB += 0.3;
-    
-    // Prioritize fuel efficiency if requested
-    if (context.priorities?.includes('fuel-efficiency')) {
-      const mpgA = parseInt(a.mpg?.split('/')[1] || '0');
-      const mpgB = parseInt(b.mpg?.split('/')[1] || '0');
-      scoreA += mpgA / 100;
-      scoreB += mpgB / 100;
-    }
-    
+    scoreA = addPreferenceFit(a);
+    scoreB = addPreferenceFit(b);
     return scoreB - scoreA;
   });
   
   return results.slice(0, 5);
+};
+
+const describeMatchingApproach = (context: ConversationContext): string => {
+  const filters = [
+    ...(context.budget ? [`asking price up to ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(context.budget.max)}`] : []),
+    ...(context.bodyStyles ?? []),
+    ...(context.fuelTypes ?? []),
+    ...(context.makes ?? []),
+    ...(context.seatingCapacity ? [`${context.seatingCapacity}+ seats`] : []),
+  ];
+  const priorities = [
+    ...(context.priorities?.includes('fuel-efficiency') ? ['fuel economy'] : []),
+    ...(context.priorities?.includes('family-friendly') ? ['family practicality'] : []),
+    ...(context.features ?? []),
+  ];
+  if (!filters.length && !priorities.length) return '';
+  const filteredBy = filters.length ? `Filtered for ${filters.join(', ')}` : 'Filtered to your stated vehicle needs';
+  const rankedBy = priorities.length ? `, then prioritized ${priorities.join(', ')}` : ', then ranked by expert ratings and awards';
+  return `${filteredBy}${rankedBy}.`;
 };
 
 // Generate AI response based on context and results
@@ -332,6 +424,7 @@ const CarFinderChat = ({
   defaultOpen = false,
   floating = false,
   position = 'bottom-right',
+  contextVehicle,
 }: CarFinderChatProps) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -346,6 +439,28 @@ const CarFinderChat = ({
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const pageContextKey = contextVehicle ? `${contextVehicle.year}-${contextVehicle.make}-${contextVehicle.model}` : 'generic';
+  const previousPageContextKeyRef = useRef(pageContextKey);
+  const seededPromptContextKeyRef = useRef<string | null>(null);
+  const conversationGenerationRef = useRef(0);
+  const resetAfterCloseRef = useRef(false);
+  const restoreFabFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (previousPageContextKeyRef.current === pageContextKey) return;
+    if (isOpen) {
+      resetAfterCloseRef.current = true;
+    } else {
+      conversationGenerationRef.current += 1;
+      seededPromptContextKeyRef.current = null;
+      setMessages([]);
+      setConversationContext({});
+      setInputValue('');
+      setIsTyping(false);
+    }
+    previousPageContextKeyRef.current = pageContextKey;
+  }, [isOpen, pageContextKey]);
 
   const findZipFromCurrentLocation = useCallback(() => {
     if (!navigator.geolocation) {
@@ -389,12 +504,56 @@ const CarFinderChat = ({
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 100);
+    } else if (restoreFabFocusRef.current) {
+      fabRef.current?.focus();
+      restoreFabFocusRef.current = false;
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !contextVehicle || messages.length > 0 || inputValue.trim() || seededPromptContextKeyRef.current === pageContextKey) return;
+    const powertrain = contextVehicle.fuelType === 'Electric' ? ' electric'
+      : contextVehicle.fuelType === 'Hybrid' || contextVehicle.fuelType === 'Plug-in Hybrid' ? ` ${contextVehicle.fuelType.toLowerCase()}` : '';
+    const bodyStyle = contextVehicle.bodyStyle.toUpperCase() === 'SUV' ? 'SUVs' : `${contextVehicle.bodyStyle.toLowerCase()}s`;
+    setInputValue(`Compare the ${contextVehicle.year} ${contextVehicle.make} ${contextVehicle.model} with similar${powertrain} ${bodyStyle}.`);
+    seededPromptContextKeyRef.current = pageContextKey;
+  }, [contextVehicle, inputValue, isOpen, messages.length, pageContextKey]);
+
+  const closeChat = () => {
+    restoreFabFocusRef.current = true;
+    if (resetAfterCloseRef.current) {
+      conversationGenerationRef.current += 1;
+      setMessages([]);
+      setConversationContext({});
+      setInputValue('');
+      setIsTyping(false);
+      seededPromptContextKeyRef.current = null;
+      resetAfterCloseRef.current = false;
+    }
+    setIsOpen(false);
+  };
+
+  const openChat = () => {
+    if (contextVehicle && messages.length === 0 && !inputValue.trim()) {
+      const powertrain = contextVehicle.fuelType === 'Electric' ? ' electric' : contextVehicle.fuelType === 'Hybrid' || contextVehicle.fuelType === 'Plug-in Hybrid' ? ` ${contextVehicle.fuelType.toLowerCase()}` : '';
+      const bodyStyle = contextVehicle.bodyStyle.toUpperCase() === 'SUV' ? 'SUVs' : `${contextVehicle.bodyStyle.toLowerCase()}s`;
+      setInputValue(`Compare the ${contextVehicle.year} ${contextVehicle.make} ${contextVehicle.model} with similar${powertrain} ${bodyStyle}.`);
+      seededPromptContextKeyRef.current = pageContextKey;
+    }
+    setIsOpen(true);
+  };
+
+  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && floating) {
+      event.stopPropagation();
+      closeChat();
+    }
+  };
 
   // Send message
   const sendMessage = useCallback(async (content: string) => {
     if (!content.trim()) return;
+    const conversationGeneration = conversationGenerationRef.current;
     
     // Add user message
     const userMessage: Message = {
@@ -430,7 +589,7 @@ const CarFinderChat = ({
         const inventoryResult = await fetchAutotraderListings(vehicles, updatedContext.zipCode, updatedContext.budget);
         listings = inventoryResult.listings;
         responseContent = listings.length
-          ? `I found ${listings.length} current Autotrader listing${listings.length === 1 ? '' : 's'} near ${updatedContext.zipCode}, based on your preferences. Asking prices and availability can change.`
+          ? `I found ${listings.length} current Autotrader listing${listings.length === 1 ? '' : 's'} near ${updatedContext.zipCode}. ${describeMatchingApproach(updatedContext)} Asking prices and availability can change.`
           : inventoryResult.hadErrors
             ? `I couldn’t reach live Autotrader inventory right now. Please try again in a moment.`
             : `Autotrader returned no local listings matching these recommendations near ${updatedContext.zipCode}. Try another ZIP code or broaden your preferences.`;
@@ -440,6 +599,7 @@ const CarFinderChat = ({
     }
     
     // Add assistant message
+    if (conversationGenerationRef.current !== conversationGeneration) return;
     const assistantMessage: Message = {
       id: `assistant-${Date.now()}`,
       role: 'assistant',
@@ -475,8 +635,11 @@ const CarFinderChat = ({
 
   // Reset conversation
   const resetConversation = () => {
+    conversationGenerationRef.current += 1;
     setMessages([]);
     setConversationContext({});
+    setInputValue('');
+    setIsTyping(false);
     setResultMode('autotrader');
     inputRef.current?.focus();
   };
@@ -533,12 +696,13 @@ const CarFinderChat = ({
   if (floating && !isOpen) {
     return (
       <button
+        ref={fabRef}
         className={`car-finder-chat__fab car-finder-chat__fab--${position}`}
-        onClick={() => setIsOpen(true)}
-        aria-label="Open car finder chat"
+        onClick={openChat}
+        aria-label={contextVehicle ? `Ask about the ${contextVehicle.make} ${contextVehicle.model}` : 'Open car finder chat'}
       >
         <Sparkles size={24} />
-        <span className="car-finder-chat__fab-label">Find My Car</span>
+        <span className="car-finder-chat__fab-label">{contextVehicle ? `Ask about ${contextVehicle.model}` : 'Find My Car'}</span>
       </button>
     );
   }
@@ -546,6 +710,7 @@ const CarFinderChat = ({
   return (
     <div 
       className={`car-finder-chat ${floating ? 'car-finder-chat--floating' : ''} ${floating ? `car-finder-chat--${position}` : ''} ${isExpanded ? 'car-finder-chat--expanded' : ''}`}
+      onKeyDown={handlePanelKeyDown}
     >
       {/* Header */}
       <div className="car-finder-chat__header">
@@ -582,8 +747,9 @@ const CarFinderChat = ({
               </button>
               <button
                 className="car-finder-chat__header-btn"
-                onClick={() => setIsOpen(false)}
+                onClick={closeChat}
                 title="Close"
+                aria-label="Close car finder"
               >
                 <X size={18} />
               </button>
@@ -697,31 +863,32 @@ const CarFinderChat = ({
                   {resultMode === 'autotrader' && message.listings && message.listings.length > 0 && (
                     <div className="car-finder-chat__autotrader-listings">
                       <p className="car-finder-chat__autotrader-heading">Live Autotrader listings</p>
-                      {message.listings.map(({ vehicle, dealer }, index) => (
+                      {message.listings.map(({ vehicle, dealer, matchReasons }, index) => (
                         <article className="car-finder-chat__autotrader-card" key={vehicle.vin || vehicle.dealerUrl || `${dealer.dealerId}-${index}`}>
                           <OptimizedImage
                             src={vehicle.imageUrl ?? vehicle.imageUrls?.[0] ?? ''}
                             alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} listing photo`}
-                            aspectRatio="16/9"
+                            aspectRatio="4/3"
                             wrapperClassName="car-finder-chat__autotrader-photo"
                           />
                           <div className="car-finder-chat__autotrader-copy">
-                            <strong>{vehicle.year} {vehicle.make} {vehicle.model}{vehicle.trim ? ` ${vehicle.trim}` : ''}</strong>
-                            <span className="car-finder-chat__autotrader-price">{formatPrice(vehicle.price)}</span>
-                            <span>{dealer.name} · {dealer.distance != null ? `${dealer.distance.toFixed(1)} mi` : 'Distance unavailable'}</span>
-                            {vehicle.mileage != null && <span>{vehicle.mileage.toLocaleString()} mi</span>}
-                            {vehicle.daysOnLot != null && <span>{vehicle.daysOnLot} days on lot</span>}
-                            {vehicle.dealerUrl && <a href={vehicle.dealerUrl} target="_blank" rel="noopener noreferrer">View listing</a>}
+                            <div className="car-finder-chat__autotrader-primary">
+                              <strong>{vehicle.year} {vehicle.make} {vehicle.model}{vehicle.trim ? ` ${vehicle.trim}` : ''}</strong>
+                              <span className="car-finder-chat__autotrader-price">{formatPrice(vehicle.price)}</span>
+                            </div>
+                            <span className="car-finder-chat__autotrader-dealer">{dealer.name} · {dealer.distance != null ? `${dealer.distance.toFixed(1)} mi away` : 'Distance unavailable'}</span>
+                            <span className="car-finder-chat__autotrader-meta">
+                              {vehicle.mileage != null ? `${vehicle.mileage.toLocaleString()} mi` : vehicle.isNew ? 'New' : 'Mileage not reported'}
+                              {vehicle.daysOnLot != null ? ` · ${vehicle.daysOnLot} days listed` : ''}
+                            </span>
+                            <span className="car-finder-chat__autotrader-reasons">{matchReasons.join(' · ')}</span>
+                            {vehicle.dealerUrl && <a href={vehicle.dealerUrl} target="_blank" rel="noopener noreferrer">View listing <ChevronRight size={13} /></a>}
                           </div>
                         </article>
                       ))}
                     </div>
                   )}
 
-                  {resultMode === 'autotrader' && message.role === 'assistant' && message.vehicles?.length && !message.listings?.length && (
-                    <p className="car-finder-chat__source-note">No live listing cards for this response. Switch to Editorial to see model recommendations.</p>
-                  )}
-                  
                   {message.role === 'assistant' && (
                     <div className="car-finder-chat__feedback">
                       <span className="car-finder-chat__feedback-label">Was this helpful?</span>

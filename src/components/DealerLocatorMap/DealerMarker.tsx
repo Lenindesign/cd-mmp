@@ -14,7 +14,6 @@ interface DealerMarkerProps {
   onClick?: () => void;
   onHover?: (dealer: DealerWithScore | null) => void;
   vehicleName?: string;
-  localAveragePrice?: number;
 }
 
 const DealerMarker = ({
@@ -25,7 +24,6 @@ const DealerMarker = ({
   onClick,
   onHover,
   vehicleName,
-  localAveragePrice,
 }: DealerMarkerProps) => {
   const [markerRef, marker] = useMarkerRef();
   const [showInfoWindow, setShowInfoWindow] = useState(false);
@@ -38,6 +36,11 @@ const DealerMarker = ({
   const infoWindowCloseTimer = useRef<number | null>(null);
 
   const dealerListings = [...dealer.inventory].sort((a, b) => a.price - b.price);
+  const matchingVehicleCount = dealer.inventory.length;
+  const previewPrice = dealer.inventory
+    .map(({ price }) => price)
+    .filter((price) => Number.isFinite(price) && price > 0)
+    .sort((a, b) => a - b)[0];
   const dealerInventorySignature = dealerListings
     .map((unit) => unit.vin ?? unit.stockNumber ?? `${unit.year}-${unit.trim}-${unit.price}`)
     .join('|');
@@ -45,28 +48,6 @@ const DealerMarker = ({
   const isBestDealListing = Boolean(
     activeListing && dealer.dealScore.isBestDeal && activeListing.price === dealer.lowestPrice,
   );
-  const activeListingPriceContext = activeListing
-    ? activeListing.isNew
-      ? activeListing.msrp && activeListing.msrp > 0
-        ? activeListing.msrp > activeListing.price
-          ? `${formatPrice(activeListing.msrp - activeListing.price)} below reported MSRP`
-          : activeListing.msrp < activeListing.price
-            ? `${formatPrice(activeListing.price - activeListing.msrp)} above reported MSRP`
-            : 'At reported MSRP'
-        : 'MSRP not reported'
-      : localAveragePrice !== undefined
-        ? localAveragePrice > activeListing.price
-          ? `${formatPrice(localAveragePrice - activeListing.price)} below local average`
-          : localAveragePrice < activeListing.price
-            ? `${formatPrice(activeListing.price - localAveragePrice)} above local average`
-            : 'At local average'
-        : 'Local price comparison unavailable'
-    : null;
-  const isActiveListingPriceFavorable = activeListing
-    ? activeListing.isNew
-      ? activeListing.msrp !== undefined && activeListing.msrp > activeListing.price
-      : localAveragePrice !== undefined && localAveragePrice > activeListing.price
-    : false;
   const activeListingMissingData = activeListing ? [
     activeListing.daysOnLot === undefined ? 'days on lot' : null,
     !activeListing.isNew && activeListing.mileage === undefined ? 'mileage' : null,
@@ -82,6 +63,7 @@ const DealerMarker = ({
     ? `https://www.autotrader.com/cars-for-sale/all-cars?vin=${encodeURIComponent(activeListing.vin)}`
     : undefined);
   const imageSignature = allImages.join('|');
+  const isCompactPreview = isHovered && !showInfoWindow && !isSelected;
 
   useEffect(() => {
     setCurrentListingIndex(0);
@@ -133,15 +115,14 @@ const DealerMarker = ({
       infoWindowCloseTimer.current = null;
     }
     onHover?.(dealer);
-    setShowInfoWindow(true);
   }, [dealer, onHover]);
 
   const handleMouseLeave = useCallback(() => {
-    onHover?.(null);
     // Keep the popup alive briefly while the pointer travels from the map pin
     // into the InfoWindow. Without this bridge, the popup closes under the
     // pointer and appears to chase it.
     infoWindowCloseTimer.current = window.setTimeout(() => {
+      onHover?.(null);
       setShowInfoWindow(false);
       infoWindowCloseTimer.current = null;
     }, 180);
@@ -155,8 +136,9 @@ const DealerMarker = ({
   }, []);
 
   const handleInfoWindowLeave = useCallback(() => {
+    onHover?.(null);
     setShowInfoWindow(false);
-  }, []);
+  }, [onHover]);
 
   const closeGallery = useCallback(() => {
     setIsGalleryOpen(false);
@@ -269,7 +251,7 @@ const DealerMarker = ({
         }}
       />
 
-      {/* Info Window - show on hover (pin or sidebar) OR when dealer sidebar is active */}
+      {/* Show a compact text preview on hover; expand the listing card after selection or click. */}
       {(showInfoWindow || isSelected || isHovered) && marker && (
         <InfoWindow
           anchor={marker}
@@ -280,10 +262,33 @@ const DealerMarker = ({
           className="dealer-info-window"
         >
           <div
-            className="dealer-info-window__content"
+            className={`dealer-info-window__content${isCompactPreview ? ' dealer-info-window__content--preview' : ''}`}
             onMouseEnter={handleInfoWindowEnter}
             onMouseLeave={handleInfoWindowLeave}
           >
+            {isCompactPreview ? (
+              <button
+                type="button"
+                className="dealer-info-window__preview"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleClick();
+                }}
+                aria-label={`View ${matchingVehicleCount} matching ${matchingVehicleCount === 1 ? 'car' : 'cars'} at ${dealer.name}`}
+              >
+                <span className="dealer-info-window__preview-dealer">{dealer.name}</span>
+                <strong className="dealer-info-window__preview-count">
+                  {matchingVehicleCount} matching {matchingVehicleCount === 1 ? 'car' : 'cars'}
+                </strong>
+                {previewPrice !== undefined && (
+                  <span className="dealer-info-window__preview-price">
+                    <span className="dealer-info-window__preview-from">From</span> {formatPrice(previewPrice)}
+                  </span>
+                )}
+                <span className="dealer-info-window__preview-hint">View matching cars <ChevronRight size={13} aria-hidden="true" /></span>
+              </button>
+            ) : (
+              <>
             {/* Vehicle Image Slideshow */}
             {allImages.length > 0 && !hasImageError && (
               <div className="dealer-info-window__slideshow">
@@ -419,12 +424,6 @@ const DealerMarker = ({
                   </span>
                 )}
               </div>
-              {activeListingPriceContext && (
-                <p className={`dealer-info-window__price-context${isActiveListingPriceFavorable ? ' dealer-info-window__price-context--favorable' : ''}`}>
-                  Price context: {activeListingPriceContext}
-                </p>
-              )}
-              
               <div className="dealer-info-window__actions">
                 {listingUrl && (
                   <a
@@ -446,6 +445,8 @@ const DealerMarker = ({
                 </a>
               </div>
             </div>
+              </>
+            )}
           </div>
         </InfoWindow>
       )}
