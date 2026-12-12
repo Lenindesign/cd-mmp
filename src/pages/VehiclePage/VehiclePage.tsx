@@ -314,7 +314,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           type="website"
         />
         <VehicleMarketIntelligenceModal
-          isOpen={isMarketIntelligenceOpen}
+          isOpen={marketHubOnly || isMarketIntelligenceOpen}
           onClose={() => navigate(`/${vehicle.slug}`)}
           vehicle={vehicle}
           location={marketLocation}

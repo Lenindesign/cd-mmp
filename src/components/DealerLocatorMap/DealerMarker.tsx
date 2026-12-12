@@ -14,6 +14,7 @@ interface DealerMarkerProps {
   onClick?: () => void;
   onHover?: (dealer: DealerWithScore | null) => void;
   vehicleName?: string;
+  localAveragePrice?: number;
 }
 
 const DealerMarker = ({
@@ -24,6 +25,7 @@ const DealerMarker = ({
   onClick,
   onHover,
   vehicleName,
+  localAveragePrice,
 }: DealerMarkerProps) => {
   const [markerRef, marker] = useMarkerRef();
   const [showInfoWindow, setShowInfoWindow] = useState(false);
@@ -40,6 +42,38 @@ const DealerMarker = ({
     .map((unit) => unit.vin ?? unit.stockNumber ?? `${unit.year}-${unit.trim}-${unit.price}`)
     .join('|');
   const activeListing = dealerListings[currentListingIndex] ?? dealerListings[0];
+  const isBestDealListing = Boolean(
+    activeListing && dealer.dealScore.isBestDeal && activeListing.price === dealer.lowestPrice,
+  );
+  const activeListingPriceContext = activeListing
+    ? activeListing.isNew
+      ? activeListing.msrp && activeListing.msrp > 0
+        ? activeListing.msrp > activeListing.price
+          ? `${formatPrice(activeListing.msrp - activeListing.price)} below reported MSRP`
+          : activeListing.msrp < activeListing.price
+            ? `${formatPrice(activeListing.price - activeListing.msrp)} above reported MSRP`
+            : 'At reported MSRP'
+        : 'MSRP not reported'
+      : localAveragePrice !== undefined
+        ? localAveragePrice > activeListing.price
+          ? `${formatPrice(localAveragePrice - activeListing.price)} below local average`
+          : localAveragePrice < activeListing.price
+            ? `${formatPrice(activeListing.price - localAveragePrice)} above local average`
+            : 'At local average'
+        : 'Local price comparison unavailable'
+    : null;
+  const isActiveListingPriceFavorable = activeListing
+    ? activeListing.isNew
+      ? activeListing.msrp !== undefined && activeListing.msrp > activeListing.price
+      : localAveragePrice !== undefined && localAveragePrice > activeListing.price
+    : false;
+  const activeListingMissingData = activeListing ? [
+    activeListing.daysOnLot === undefined ? 'days on lot' : null,
+    !activeListing.isNew && activeListing.mileage === undefined ? 'mileage' : null,
+    !activeListing.isNew && activeListing.owners === undefined ? 'owner history' : null,
+    !activeListing.isNew && activeListing.accidents === undefined ? 'accident history' : null,
+    !activeListing.isNew && activeListing.titleStatus === undefined ? 'title status' : null,
+  ].filter((value): value is string => Boolean(value)) : [];
   const listingImages = activeListing
     ? Array.from(new Set([...(activeListing.imageUrls ?? []), activeListing.imageUrl].filter((image): image is string => Boolean(image))))
     : [];
@@ -198,19 +232,21 @@ const DealerMarker = ({
   };
 
   const style = getMarkerStyle();
-  const markerScale = style.scale >= 1.3 ? 13 : style.scale > 1 ? 12 : 11;
+  const markerScale = style.scale >= 1.3 ? 1.1 : style.scale > 1 ? 1 : 0.92;
   const markerLabel = index !== undefined
     ? String(index)
     : dealer.dealScore.isBestDeal
       ? '★'
       : '';
   const markerIcon = {
-    path: 'M 0,-1 A 1,1 0 1 1 0,1 A 1,1 0 1 1 0,-1',
+    path: 'M 0,0 C -3,-4 -12,-11 -12,-17 A 12,12 0 1 1 12,-17 C 12,-11 3,-4 0,0 Z',
     fillColor: style.background,
     fillOpacity: 1,
     strokeColor: style.borderColor,
-    strokeWeight: 3,
+    strokeWeight: 2,
     scale: markerScale,
+    anchor: { x: 0, y: 0 },
+    labelOrigin: { x: 0, y: -17 },
   };
 
   return (
@@ -315,19 +351,20 @@ const DealerMarker = ({
             )}
             
             <div className="dealer-info-window__body">
-              {dealer.dealScore.isBestDeal && (
-                <span className="dealer-info-window__badge">
-                  <Award size={10} />
-                  Best Deal
-                </span>
-              )}
-              
               <h3 className="dealer-info-window__name">{dealer.name}</h3>
 
               {activeListing && (
                 <>
-                  <div className="dealer-info-window__vehicle-title">
-                    {activeListing.year} {activeListing.make} {activeListing.model} {activeListing.trim}
+                  <div className="dealer-info-window__vehicle-heading">
+                    <div className="dealer-info-window__vehicle-title">
+                      {activeListing.year} {activeListing.make} {activeListing.model} {activeListing.trim}
+                    </div>
+                    {isBestDealListing && (
+                      <span className="dealer-info-window__badge">
+                        <Award size={10} />
+                        Best Deal
+                      </span>
+                    )}
                   </div>
                   <div className="dealer-info-window__vehicle-mileage">
                     {activeListing.isNew
@@ -336,6 +373,11 @@ const DealerMarker = ({
                         ? `Vehicle mileage: ${activeListing.mileage.toLocaleString()} mi`
                         : 'Vehicle mileage: not reported'}
                   </div>
+                  {activeListingMissingData.length > 0 && (
+                    <p className="dealer-info-window__data-note">
+                      Not reported: {activeListingMissingData.join(', ')}
+                    </p>
+                  )}
                 </>
               )}
 
@@ -377,6 +419,11 @@ const DealerMarker = ({
                   </span>
                 )}
               </div>
+              {activeListingPriceContext && (
+                <p className={`dealer-info-window__price-context${isActiveListingPriceFavorable ? ' dealer-info-window__price-context--favorable' : ''}`}>
+                  Price context: {activeListingPriceContext}
+                </p>
+              )}
               
               <div className="dealer-info-window__actions">
                 {listingUrl && (

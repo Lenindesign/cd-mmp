@@ -209,6 +209,73 @@ const average = (values: number[]) => {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 };
 
+const distanceInMiles = (originLat: number, originLng: number, destinationLat: number, destinationLng: number) => {
+  const toRadians = (degrees: number) => degrees * (Math.PI / 180);
+  const latDelta = toRadians(destinationLat - originLat);
+  const lngDelta = toRadians(destinationLng - originLng);
+  const arc = Math.sin(latDelta / 2) ** 2
+    + Math.cos(toRadians(originLat)) * Math.cos(toRadians(destinationLat)) * Math.sin(lngDelta / 2) ** 2;
+
+  return 3959 * 2 * Math.atan2(Math.sqrt(arc), Math.sqrt(1 - arc));
+};
+
+const hasValidCoordinates = (dealer: Pick<DealerWithScore, 'lat' | 'lng'>) =>
+  Number.isFinite(dealer.lat) && Number.isFinite(dealer.lng)
+  && Math.abs(dealer.lat) <= 90 && Math.abs(dealer.lng) <= 180
+  // The Autotrader adapter uses 0,0 as a placeholder when it has no dealer
+  // coordinates. Treat that sentinel as missing so it is never used as a map
+  // location or a real distance origin.
+  && (dealer.lat !== 0 || dealer.lng !== 0);
+
+const distanceFromLocation = (
+  location: MarketLocation,
+  dealer: Pick<DealerWithScore, 'lat' | 'lng' | 'distance'>
+) => {
+  if (!hasValidCoordinates(location)) return undefined;
+  if (hasValidCoordinates(dealer)) {
+    return distanceInMiles(location.lat, location.lng, dealer.lat, dealer.lng);
+  }
+  // Autotrader listings currently provide a search distance but no dealer
+  // coordinates; its adapter represents missing coordinates as 0,0. Use the
+  // feed's distance for those dealers instead of dropping valid local results.
+  return Number.isFinite(dealer.distance) && (dealer.distance ?? -1) >= 0
+    ? dealer.distance
+    : undefined;
+};
+
+const getListingIdentity = (dealerId: string, unit: Pick<VehicleInventoryItem, 'vin' | 'dealerUrl' | 'stockNumber'>) => {
+  const vin = unit.vin?.trim().toUpperCase();
+  if (vin) return `vin:${vin}`;
+  const listingUrl = unit.dealerUrl?.trim();
+  if (listingUrl) return `url:${listingUrl}`;
+  const stockNumber = unit.stockNumber?.trim().toUpperCase();
+  return stockNumber ? `stock:${dealerId}:${stockNumber}` : undefined;
+};
+
+const dedupeDealerInventory = (dealers: DealerWithScore[]) => {
+  const seenListings = new Set<string>();
+  return [...dealers]
+    .sort((a, b) => (a.distance ?? Number.POSITIVE_INFINITY) - (b.distance ?? Number.POSITIVE_INFINITY))
+    .map((dealer) => {
+      const inventory = dealer.inventory.filter((unit) => {
+        const identity = getListingIdentity(dealer.id, unit);
+        if (!identity) return true;
+        if (seenListings.has(identity)) return false;
+        seenListings.add(identity);
+        return true;
+      });
+      const prices = inventory.map(({ price }) => price);
+      return {
+        ...dealer,
+        inventory,
+        inventoryCount: inventory.length,
+        lowestPrice: prices.length ? Math.min(...prices) : 0,
+        highestPrice: prices.length ? Math.max(...prices) : 0,
+      };
+    })
+    .filter((dealer) => dealer.inventory.length > 0);
+};
+
 export const getVehicleMarketCondition = (vehicle: Vehicle): VehicleCondition =>
   vehicle.condition === 'used' || parseInt(vehicle.year, 10) < CURRENT_MODEL_YEAR ? 'used' : 'new';
 
@@ -217,13 +284,11 @@ const getAdjacentYearCount = ({
   location,
   radiusMiles,
   targetYear,
-  condition,
 }: {
   vehicle: Vehicle;
   location: MarketLocation;
   radiusMiles: DealerRadius;
   targetYear: number;
-  condition: VehicleCondition;
 }) => {
   const dealers = getDealersForVehicle(
     vehicle.make,
@@ -240,7 +305,7 @@ const getAdjacentYearCount = ({
   return dealers.reduce(
     (count, dealer) =>
       count +
-      dealer.inventory.filter((unit) => condition === 'new' || !unit.isNew).length,
+      dealer.inventory.length,
     0
   );
 };
@@ -324,8 +389,26 @@ export const getVehicleMarketInventory = ({
   );
 
   const dealersWithLiveInventory = applyLiveInventoryToDealers(rawDealers, liveInventory ?? null);
+  const requestedZip = location.zipCode?.replace(/\D/g, '').slice(0, 5);
+  const responseZip = liveInventory?.zip?.replace(/\D/g, '').slice(0, 5);
+  const liveResponseMatchesLocation = liveInventory?.source !== 'autotrader'
+    || (Boolean(requestedZip) && requestedZip === responseZip
+      && (liveInventory.searchRadius === undefined || liveInventory.searchRadius >= radiusMiles));
+  // Recalculate from dealer coordinates when available; otherwise use the
+  // source's distance-from-search value. Never accept an unknown distance as
+  // local just because the feed returned the listing.
   const localLiveDealers = dealersWithLiveInventory
-    .filter((dealer) => dealer.inventorySource === 'live' && (dealer.distance === undefined || dealer.distance <= radiusMiles))
+    .filter(() => liveResponseMatchesLocation)
+    .filter((dealer) => dealer.inventorySource === 'live')
+    .map((dealer) => ({
+      ...dealer,
+      distance: hasValidCoordinates(dealer)
+        ? distanceFromLocation(location, dealer)
+        : requestedZip !== undefined && requestedZip === responseZip
+          ? distanceFromLocation(location, dealer)
+          : undefined,
+    }))
+    .filter((dealer) => dealer.distance !== undefined && dealer.distance <= radiusMiles)
     .map((dealer) => ({
       ...dealer,
       inventory: dealer.inventory.filter((unit) =>
@@ -333,9 +416,16 @@ export const getVehicleMarketInventory = ({
       ),
     }))
     .filter((dealer) => dealer.inventory.length > 0);
-  const dataSource = localLiveDealers.length > 0 ? 'live' : 'sample';
+  // A successful live response with no verifiably local inventory is a real
+  // zero-result state. Do not replace it with nearby-looking sample listings.
+  const dataSource = liveInventory !== null && liveInventory !== undefined ? 'live' : 'sample';
   const sourceDealers = dataSource === 'live' ? localLiveDealers : rawDealers;
-  const dealersWithPrices = sourceDealers
+  const localSourceDealers = dataSource === 'live'
+    ? sourceDealers
+    : sourceDealers
+      .map((dealer) => ({ ...dealer, distance: distanceFromLocation(location, dealer) }))
+      .filter((dealer) => dealer.distance !== undefined && dealer.distance <= radiusMiles);
+  const dealersWithPrices = dedupeDealerInventory(localSourceDealers)
     .map((dealer) => {
       const inventory = dealer.inventory.filter((unit) => unit.isNew === (condition === 'new'));
       const prices = inventory.map((unit) => unit.price);
@@ -382,23 +472,40 @@ export const getVehicleMarketInventory = ({
   const mileages = matches
     .map(({ unit }) => unit.mileage)
     .filter((value): value is number => value !== undefined);
-  const getLiveYearCount = (targetYear: number) => liveInventory?.dealers
-    .filter((dealer) => dealer.distance === undefined || dealer.distance <= radiusMiles)
-    .flatMap((dealer) => dealer.inventory)
-    .filter((unit) => unit.year === targetYear && unit.isNew === (condition === 'new')).length ?? 0;
+  const getLiveYearCount = (targetYear: number) => {
+    if (!liveResponseMatchesLocation) return 0;
+    const seenListings = new Set<string>();
+    return liveInventory?.dealers
+      .filter((dealer) => {
+        const distance = (hasValidCoordinates(dealer) || (requestedZip !== undefined && requestedZip === responseZip))
+          ? distanceFromLocation(location, dealer)
+          : undefined;
+        return distance !== undefined && distance <= radiusMiles;
+      })
+      .flatMap((dealer) => dealer.inventory
+        .filter((unit) => unit.year === targetYear
+          && unit.make.toLowerCase() === vehicle.make.toLowerCase()
+          && unit.model.toLowerCase() === vehicle.model.toLowerCase())
+        .map((unit) => ({ dealer, unit })))
+      .filter(({ dealer, unit }) => {
+        const identity = getListingIdentity(dealer.dealerId, unit);
+        if (!identity) return true;
+        if (seenListings.has(identity)) return false;
+        seenListings.add(identity);
+        return true;
+      }).length ?? 0;
+  };
   const previousYearCount = dataSource === 'live' ? getLiveYearCount(year - 1) : getAdjacentYearCount({
     vehicle,
     location,
     radiusMiles,
     targetYear: year - 1,
-    condition,
   });
   const twoYearsAgoCount = dataSource === 'live' ? getLiveYearCount(year - 2) : getAdjacentYearCount({
     vehicle,
     location,
     radiusMiles,
     targetYear: year - 2,
-    condition,
   });
   const followingYearCount = dataSource === 'live' ? getLiveYearCount(year + 1) : condition === 'used'
     ? getAdjacentYearCount({
@@ -406,7 +513,6 @@ export const getVehicleMarketInventory = ({
         location,
         radiusMiles,
         targetYear: year + 1,
-        condition,
       })
     : 0;
   const twoYearsAheadCount = dataSource === 'live' ? getLiveYearCount(year + 2) : condition === 'used'
@@ -415,7 +521,6 @@ export const getVehicleMarketInventory = ({
         location,
         radiusMiles,
         targetYear: year + 2,
-        condition,
       })
     : 0;
 

@@ -1204,6 +1204,22 @@
   color: var(--color-gray-500);
 }
 
+.bottom-sheet__inventory-price-context {
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.bottom-sheet__inventory-price-context--favorable {
+  color: var(--color-success-700, #176b3a);
+}
+
+.bottom-sheet__inventory-data-note {
+  color: var(--color-gray-500);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
 .bottom-sheet__inventory-price {
   display: flex;
   flex-direction: column;
@@ -1256,8 +1272,20 @@
   color: var(--color-white);
 }
 
+.bottom-sheet__inventory-offer--compared,
+.bottom-sheet__inventory-offer--compared:hover {
+  background: var(--color-blue-cobalt);
+  color: var(--color-white);
+}
+
+.bottom-sheet__inventory-offer:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .bottom-sheet__inventory-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-2);
 }
@@ -2119,7 +2147,7 @@
 
 .google-map-view--with-detail:fullscreen,
 .google-map-view--with-detail:-webkit-full-screen {
-  grid-template-columns: clamp(240px, 20vw, 300px) clamp(240px, 20vw, 300px) minmax(0, 1fr);
+  grid-template-columns: clamp(260px, 20vw, 320px) clamp(280px, 22vw, 360px) minmax(0, 1fr);
 }
 
 .google-map-view--with-sidebar:fullscreen,
@@ -2128,11 +2156,24 @@
   grid-template-columns: clamp(280px, 30vw, 360px) minmax(0, 1fr) !important;
 }
 
+.google-map-view--with-sidebar.google-map-view--with-detail:fullscreen,
+.google-map-view--with-sidebar.google-map-view--with-detail:-webkit-full-screen {
+  grid-template-columns: clamp(260px, 20vw, 320px) clamp(280px, 22vw, 360px) minmax(0, 1fr) !important;
+}
+
 .google-map-view--with-sidebar:fullscreen > .google-map-view__map-area,
 .google-map-view--with-sidebar:-webkit-full-screen > .google-map-view__map-area {
+  display: block !important;
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
   width: auto;
   height: 100%;
+}
+
+.google-map-view--with-sidebar.google-map-view--with-detail:fullscreen > .google-map-view__map-area,
+.google-map-view--with-sidebar.google-map-view--with-detail:-webkit-full-screen > .google-map-view__map-area {
+  grid-column: 3;
 }
 
 .google-map-view:fullscreen .dealer-locator__fullscreen-controls,
@@ -2143,7 +2184,7 @@
 
 .google-map-view--with-detail:fullscreen .dealer-locator__fullscreen-controls,
 .google-map-view--with-detail:-webkit-full-screen .dealer-locator__fullscreen-controls {
-  left: calc((clamp(240px, 20vw, 300px) * 2) + var(--spacing-4));
+  left: calc(clamp(260px, 20vw, 320px) + clamp(280px, 22vw, 360px) + var(--spacing-4));
 }
 
 @media (max-width: 1100px) {
@@ -2154,7 +2195,7 @@
 
   .google-map-view--with-detail:fullscreen,
   .google-map-view--with-detail:-webkit-full-screen {
-    grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(220px, 26vw) minmax(240px, 28vw) minmax(0, 1fr) !important;
   }
 
   .google-map-view:fullscreen .dealer-locator__fullscreen-controls,
@@ -2165,7 +2206,7 @@
 
   .google-map-view--with-detail:fullscreen .dealer-locator__fullscreen-controls,
   .google-map-view--with-detail:-webkit-full-screen .dealer-locator__fullscreen-controls {
-    left: calc(40vw + var(--spacing-3));
+    left: calc(54vw + var(--spacing-3));
   }
 }
 
@@ -3230,6 +3271,18 @@
   line-height: 1.35;
 }
 
+.dealer-info-window__vehicle-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dealer-info-window__vehicle-heading .dealer-info-window__badge {
+  flex: 0 0 auto;
+  margin: -2px 0 8px;
+}
+
 .dealer-info-window__inventory-nav {
   display: flex;
   align-items: center;
@@ -3310,6 +3363,13 @@
   font-size: 12px;
 }
 
+.dealer-info-window__data-note {
+  margin: 3px 0 0;
+  color: var(--color-gray-500);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
 .dealer-info-window__price-row {
   margin-bottom: 10px;
   display: flex;
@@ -3328,6 +3388,18 @@
   color: var(--color-gray-600);
   font-size: 12px;
   white-space: nowrap;
+}
+
+.dealer-info-window__price-context {
+  margin: -6px 0 10px;
+  color: var(--color-gray-600);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.dealer-info-window__price-context--favorable {
+  color: var(--color-success-700, #176b3a);
+  font-weight: var(--font-weight-semibold);
 }
 
 .dealer-info-window__actions {

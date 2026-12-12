@@ -27,6 +27,7 @@ interface GoogleMapViewProps {
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
   vehicleName?: string;
+  localAveragePrice?: number;
   searchRadiusMiles?: number;
   listingPhotosOnly?: boolean;
   sidebarContent?: ReactNode;
@@ -60,6 +61,7 @@ const MapContent = ({
   onDealerSelect,
   onDealerHover,
   vehicleName,
+  localAveragePrice,
   searchRadiusMiles,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
   const map = useMap();
@@ -182,6 +184,7 @@ const MapContent = ({
           onClick={() => handleMarkerClick(dealer)}
           onHover={handleMarkerHover}
           vehicleName={vehicleName}
+          localAveragePrice={localAveragePrice}
         />
       ))}
     </>
@@ -198,6 +201,7 @@ const GoogleMapView = ({
   apiKey,
   mapId,
   vehicleName,
+  localAveragePrice,
   searchRadiusMiles,
   sidebarContent,
   sidebarTitle = 'Dealers',
@@ -353,6 +357,7 @@ const GoogleMapView = ({
             onDealerSelect={onDealerSelect}
             onDealerHover={onDealerHover}
             vehicleName={vehicleName}
+            localAveragePrice={localAveragePrice}
             searchRadiusMiles={searchRadiusMiles}
           />
         </Map>

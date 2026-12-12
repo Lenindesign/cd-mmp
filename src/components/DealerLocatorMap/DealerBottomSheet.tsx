@@ -9,14 +9,22 @@ import './DealerLocatorMap.css';
 interface DealerDetailContentProps {
   dealer: DealerWithScore;
   vehicleModel: string;
+  averageLocalPrice?: number;
   onMakeOffer?: (dealer: DealerWithScore, vehicle: VehicleInventoryItem) => void;
+  onCompareVehicle?: (vehicle: VehicleInventoryItem) => void;
+  isVehicleCompared?: (vehicle: VehicleInventoryItem) => boolean;
+  isVehicleCompareDisabled?: (vehicle: VehicleInventoryItem) => boolean;
 }
 
 // Reusable dealer detail content component (without modal wrapper)
 export const DealerDetailContent = ({
   dealer,
   vehicleModel,
+  averageLocalPrice,
   onMakeOffer,
+  onCompareVehicle,
+  isVehicleCompared,
+  isVehicleCompareDisabled,
 }: DealerDetailContentProps) => {
   const { user, isAuthenticated, addSavedVehicle, removeSavedVehicle } = useAuth();
   const [showSignUpModal, setShowSignUpModal] = useState(false);
@@ -128,6 +136,31 @@ export const DealerDetailContent = ({
         <ul className="bottom-sheet__inventory-list">
           {dealer.inventory.map((item, index) => {
             const saved = isVehicleSaved(item);
+            const missingVehicleData = [
+              item.daysOnLot === undefined ? 'listing age' : null,
+              !item.isNew && item.mileage === undefined ? 'mileage' : null,
+              !item.isNew && item.owners === undefined ? 'owner history' : null,
+              !item.isNew && item.accidents === undefined ? 'accident history' : null,
+              !item.isNew && item.titleStatus === undefined ? 'title status' : null,
+            ].filter((value): value is string => Boolean(value));
+            const priceContext = item.isNew
+              ? item.msrp && item.msrp > 0
+                ? item.msrp > item.price
+                  ? `${formatPrice(item.msrp - item.price)} below reported MSRP`
+                  : item.msrp < item.price
+                    ? `${formatPrice(item.price - item.msrp)} above reported MSRP`
+                    : 'At reported MSRP'
+                : 'MSRP not reported'
+              : averageLocalPrice !== undefined
+                ? averageLocalPrice > item.price
+                  ? `${formatPrice(averageLocalPrice - item.price)} below local average`
+                  : averageLocalPrice < item.price
+                    ? `${formatPrice(item.price - averageLocalPrice)} above local average`
+                    : 'At local average'
+                : 'Local comparison unavailable';
+            const isPriceContextFavorable = item.isNew
+              ? item.msrp !== undefined && item.msrp > item.price
+              : averageLocalPrice !== undefined && averageLocalPrice > item.price;
             return (
               <li key={index} className="bottom-sheet__inventory-item">
                 <div className="bottom-sheet__inventory-row">
@@ -147,15 +180,33 @@ export const DealerDetailContent = ({
                         <> · {item.daysOnLot} {item.daysOnLot === 1 ? 'day' : 'days'} on lot</>
                       )}
                     </span>
+                    <span className={`bottom-sheet__inventory-price-context${isPriceContextFavorable ? ' bottom-sheet__inventory-price-context--favorable' : ''}`}>
+                      {priceContext}
+                    </span>
+                    {missingVehicleData.length > 0 && (
+                      <span className="bottom-sheet__inventory-data-note">Not reported: {missingVehicleData.join(', ')}</span>
+                    )}
                   </div>
                   <span className="bottom-sheet__inventory-price">
                     {formatPrice(item.price)}
                     {item.msrp && item.msrp !== item.price && (
-                      <small>MSRP {formatPrice(item.msrp)}</small>
+                      <small>Reported MSRP {formatPrice(item.msrp)}</small>
                     )}
                   </span>
                 </div>
                 <div className="bottom-sheet__inventory-actions">
+                  {onCompareVehicle && (
+                    <button
+                      type="button"
+                      className={`bottom-sheet__inventory-offer bottom-sheet__inventory-offer--secondary${isVehicleCompared?.(item) ? ' bottom-sheet__inventory-offer--compared' : ''}`}
+                      aria-pressed={isVehicleCompared?.(item) ?? false}
+                      aria-label={`${isVehicleCompared?.(item) ? 'Remove' : 'Add'} ${item.year} ${item.make} ${item.model} ${item.trim} ${isVehicleCompared?.(item) ? 'from' : 'to'} comparison`}
+                      disabled={isVehicleCompareDisabled?.(item) ?? false}
+                      onClick={() => onCompareVehicle(item)}
+                    >
+                      {isVehicleCompared?.(item) ? 'Added to compare' : 'Compare'}
+                    </button>
+                  )}
                   {item.dealerUrl && (
                     <a
                       className="bottom-sheet__inventory-offer bottom-sheet__inventory-offer--secondary"
