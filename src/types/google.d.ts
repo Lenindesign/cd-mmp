@@ -34,6 +34,7 @@ interface GoogleMapsGeocoder {
 
 interface GoogleMapsCircle {
   setMap: (map: unknown | null) => void;
+  getBounds: () => unknown;
 }
 
 interface GoogleMapsCircleOptions {

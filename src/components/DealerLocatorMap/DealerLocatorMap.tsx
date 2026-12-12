@@ -652,6 +652,7 @@ const DealerLocatorMap = ({
           <GoogleMapView
             dealers={dealers}
             center={mapViewCenter}
+            searchCenter={initialLocation}
             selectedDealerId={selectedDealer?.id}
             hoveredDealerId={hoveredDealerId}
             onDealerSelect={handleDealerSelect}
@@ -661,6 +662,7 @@ const DealerLocatorMap = ({
             vehicleImage={vehicle.image}
             vehicleImages={vehicle.galleryImages}
             vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+            searchRadiusMiles={currentRadiusMiles}
             sidebarTitle={`${dealers.length} Dealers Near You`}
             fullscreenControls={(
               <div className="dealer-locator__toolbar-controls dealer-locator__toolbar-controls--fullscreen" role="group" aria-label="Dealer map filters">

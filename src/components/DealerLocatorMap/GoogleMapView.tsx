@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { APIProvider, Map, useMap } from '@vis.gl/react-google-maps';
+import { APIProvider, Map, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { List, X } from 'lucide-react';
 import type { DealerWithScore } from '../../services/dealerService';
 import DealerMarker from './DealerMarker';
@@ -18,6 +18,7 @@ import './DealerLocatorMap.css';
 interface GoogleMapViewProps {
   dealers: DealerWithScore[];
   center: { lat: number; lng: number };
+  searchCenter?: { lat: number; lng: number };
   selectedDealerId?: string | null;
   hoveredDealerId?: string | null;
   onDealerSelect?: (dealer: DealerWithScore) => void;
@@ -56,6 +57,7 @@ const wait = (milliseconds: number) => new Promise((resolve) => window.setTimeou
 const MapContent = ({
   dealers,
   center,
+  searchCenter,
   selectedDealerId,
   hoveredDealerId,
   onDealerSelect,
@@ -64,6 +66,8 @@ const MapContent = ({
   searchRadiusMiles,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
   const map = useMap();
+  const mapsLibrary = useMapsLibrary('maps');
+  const radiusCenter = searchCenter ?? center;
   const dealerLocationKey = dealers
     .map((dealer) => `${dealer.id}:${dealer.lat},${dealer.lng}:${dealer.locationQuery ?? ''}`)
     .join('|');
@@ -86,22 +90,27 @@ const MapContent = ({
   const selectedMapDealer = mapDealers.find((dealer) => dealer.id === selectedDealerId);
 
   useEffect(() => {
-    const Circle = window.google?.maps?.Circle;
-    if (!map || !Circle || !searchRadiusMiles) return undefined;
-    const radiusCircle = new Circle({
+    if (!map || !mapsLibrary || !searchRadiusMiles) return undefined;
+    let radiusCircle: { setMap: (map: null) => void; getBounds: () => unknown } | null = null;
+    const circle = new mapsLibrary.Circle({
       map,
-      center,
+      center: radiusCenter,
       radius: searchRadiusMiles * 1609.344,
       clickable: false,
       fillColor: '#1B5F8A',
-      fillOpacity: 0.055,
+      fillOpacity: 0.07,
       strokeColor: '#1B5F8A',
-      strokeOpacity: 0.45,
-      strokeWeight: 1,
-      zIndex: 1,
+      strokeOpacity: 0.8,
+      strokeWeight: 2,
+      zIndex: 2,
     });
-    return () => radiusCircle.setMap(null);
-  }, [map, center.lat, center.lng, searchRadiusMiles]);
+    radiusCircle = circle;
+    const bounds = circle.getBounds();
+    if (bounds) map.fitBounds(bounds as Parameters<typeof map.fitBounds>[0], 32);
+    return () => {
+      radiusCircle?.setMap(null);
+    };
+  }, [map, mapsLibrary, radiusCenter.lat, radiusCenter.lng, searchRadiusMiles]);
 
   useEffect(() => {
     if (map && selectedMapDealer) {
@@ -192,6 +201,7 @@ const MapContent = ({
 const GoogleMapView = ({
   dealers,
   center,
+  searchCenter,
   selectedDealerId,
   hoveredDealerId,
   onDealerSelect,
@@ -353,6 +363,7 @@ const GoogleMapView = ({
           <MapContent
             dealers={dealers}
             center={center}
+            searchCenter={searchCenter}
             selectedDealerId={selectedDealerId}
             hoveredDealerId={hoveredDealerId}
             onDealerSelect={onDealerSelect}

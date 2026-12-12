@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { X, Heart, TrendingDown, FileText } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { cdAudienceSnapshot } from '../../data/cdAudienceSnapshot';
 import './ExitIntentModal.css';
 
 interface ExitIntentModalProps {
@@ -115,7 +117,7 @@ const ExitIntentModal = ({
   // Never show modal if user is authenticated
   if (isAuthenticated || !isVisible) return null;
 
-  return (
+  return createPortal((
     <div className={`exit-modal__overlay ${isClosing ? 'exit-modal__overlay--closing' : ''} ${animationStyle === 'elegant' ? 'exit-modal__overlay--elegant' : ''}`} onClick={handleClose}>
       <div className={`exit-modal ${isClosing ? 'exit-modal--closing' : ''} ${animationStyle === 'elegant' ? 'exit-modal--elegant' : ''}`} onClick={(e) => e.stopPropagation()}>
         <button className="exit-modal__close" onClick={handleClose} aria-label="Close modal">
@@ -188,19 +190,16 @@ const ExitIntentModal = ({
 
             {/* Stats */}
             <div className="exit-modal__stats">
-              <div className="exit-modal__stat">
-                <span className="exit-modal__stat-value">2.3M+</span>
-                <span className="exit-modal__stat-label">Active Members</span>
-              </div>
-              <div className="exit-modal__stat">
-                <span className="exit-modal__stat-value">15K+</span>
-                <span className="exit-modal__stat-label">Reviews & Articles</span>
-              </div>
-              <div className="exit-modal__stat">
-                <span className="exit-modal__stat-value">500K+</span>
-                <span className="exit-modal__stat-label">Cars Saved Daily</span>
-              </div>
+              {cdAudienceSnapshot.metrics.map((metric) => (
+                <div className="exit-modal__stat" key={metric.label}>
+                  <span className="exit-modal__stat-value">{metric.value}</span>
+                  <span className="exit-modal__stat-label">{metric.label}</span>
+                </div>
+              ))}
             </div>
+            <p className="exit-modal__stats-source">
+              Unique users · {cdAudienceSnapshot.period} · {cdAudienceSnapshot.source}
+            </p>
           </div>
         </div>
 
@@ -270,7 +269,7 @@ const ExitIntentModal = ({
         </div>
       </div>
     </div>
-  );
+  ), document.body);
 };
 
 export default ExitIntentModal;

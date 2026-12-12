@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
+  z-index: 10000;
   padding: var(--spacing-6);
   animation: overlayFadeIn 0.3s ease-out;
   overflow-y: auto;
@@ -562,6 +562,13 @@
   gap: var(--spacing-6);
 }
 
+.exit-modal__stats-source {
+  margin: var(--spacing-2) 0 0;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
 .exit-modal__stat {
   display: flex;
   flex-direction: column;
@@ -848,7 +855,8 @@
   
   /* Hide logo and stats on mobile */
   .exit-modal__logo,
-  .exit-modal__stats {
+  .exit-modal__stats,
+  .exit-modal__stats-source {
     display: none;
   }
   
@@ -936,7 +944,8 @@
   }
   
   .exit-modal__logo,
-  .exit-modal__stats {
+  .exit-modal__stats,
+  .exit-modal__stats-source {
     display: none;
   }
   
