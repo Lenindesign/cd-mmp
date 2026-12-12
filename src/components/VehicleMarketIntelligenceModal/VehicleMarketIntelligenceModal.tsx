@@ -116,6 +116,24 @@ const ScoreTooltip = ({
   </span>
 );
 
+const ShortlistComparisonPhoto = ({ src, alt }: { src?: string; alt: string }) => {
+  const [failed, setFailed] = useState(!src);
+
+  if (failed) {
+    return (
+      <div className="market-intelligence-modal__shortlist-comparison-photo-missing" role="img" aria-label={`${alt}: photo unavailable`}>
+        Photo unavailable
+      </div>
+    );
+  }
+
+  return (
+    <div className="market-intelligence-modal__shortlist-comparison-photo">
+      <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
+    </div>
+  );
+};
+
 const windowOptions: { value: MarketWindow; label: string }[] = [
   { value: '30d', label: '30 days' },
   { value: '90d', label: '90 days' },
@@ -826,6 +844,14 @@ const VehicleMarketIntelligenceModal = ({
             </div>
             <p className="market-intelligence-modal__shortlist-status" role="status">
               {marketData.listings.length} vehicles · {selectedShortlistListings.length} of 3 selected to compare
+              {selectedShortlistListings.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('market-intelligence-shortlist-comparison')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                >
+                  View comparison
+                </button>
+              )}
             </p>
             <div className="market-intelligence-modal__table-wrap">
               <table className="market-intelligence-modal__table">
@@ -897,7 +923,7 @@ const VehicleMarketIntelligenceModal = ({
               </button>
             )}
             {selectedShortlistListings.length > 0 && (
-              <div className="market-intelligence-modal__shortlist-comparison" aria-labelledby="market-intelligence-shortlist-comparison-title">
+              <div id="market-intelligence-shortlist-comparison" className="market-intelligence-modal__shortlist-comparison" aria-labelledby="market-intelligence-shortlist-comparison-title">
                 <div className="market-intelligence-modal__shortlist-comparison-heading">
                   <h4 id="market-intelligence-shortlist-comparison-title">Side-by-side comparison</h4>
                   <span>{selectedShortlistListings.length} of 3 vehicles</span>
@@ -905,10 +931,15 @@ const VehicleMarketIntelligenceModal = ({
                 <div className="market-intelligence-modal__shortlist-comparison-grid">
                   {selectedShortlistListings.map((match) => {
                     const listingKey = getLocalListingKey(match);
+                    const title = `${match.unit.year} ${match.unit.make} ${match.unit.model}${match.unit.trim ? ` ${match.unit.trim}` : ''}`;
                     return (
                       <article key={listingKey}>
+                        <ShortlistComparisonPhoto
+                          src={match.unit.imageUrl ?? match.unit.imageUrls?.[0]}
+                          alt={title}
+                        />
                         <div className="market-intelligence-modal__shortlist-comparison-title">
-                          <strong>{match.unit.year} {match.unit.make} {match.unit.model} {match.unit.trim}</strong>
+                          <strong>{title}</strong>
                           <button type="button" aria-label={`Remove ${match.unit.year} ${match.unit.make} ${match.unit.model} ${match.unit.trim} from comparison`} onClick={() => toggleShortlistCompare(match)}>Remove</button>
                         </div>
                         <dl>

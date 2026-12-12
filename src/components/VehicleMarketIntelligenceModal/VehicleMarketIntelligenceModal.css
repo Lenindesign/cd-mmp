@@ -810,9 +810,31 @@
 }
 
 .market-intelligence-modal__shortlist-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
   margin: 0 0 var(--spacing-2);
   color: var(--color-gray-600);
   font-size: var(--font-size-sm);
+}
+
+.market-intelligence-modal__shortlist-status button {
+  flex: 0 0 auto;
+  padding: 4px 0;
+  color: var(--color-blue-cobalt);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.market-intelligence-modal__shortlist-status button:focus-visible {
+  outline: 2px solid var(--color-blue-cobalt);
+  outline-offset: 2px;
 }
 
 .market-intelligence-modal__listing-price {
@@ -875,6 +897,7 @@
 
 .market-intelligence-modal__shortlist-comparison {
   margin-top: var(--spacing-5);
+  scroll-margin-top: 96px;
   padding: var(--spacing-4);
   border: 1px solid var(--color-gray-200);
   border-radius: var(--border-radius-lg);
@@ -908,10 +931,39 @@
 
 .market-intelligence-modal__shortlist-comparison-grid article {
   min-width: 0;
-  padding: var(--spacing-4);
+  padding: var(--spacing-3);
   border: 1px solid var(--color-gray-200);
   border-radius: var(--border-radius-md);
   background: var(--color-white);
+}
+
+.market-intelligence-modal__shortlist-comparison-photo,
+.market-intelligence-modal__shortlist-comparison-photo-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--border-radius-sm);
+  background: var(--color-gray-50);
+}
+
+.market-intelligence-modal__shortlist-comparison-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.market-intelligence-modal__shortlist-comparison-photo-missing {
+  color: var(--color-gray-600);
+  font-size: var(--font-size-sm);
+}
+
+.market-intelligence-modal__shortlist-comparison-photo + .market-intelligence-modal__shortlist-comparison-title,
+.market-intelligence-modal__shortlist-comparison-photo-missing + .market-intelligence-modal__shortlist-comparison-title {
+  margin-top: var(--spacing-3);
 }
 
 .market-intelligence-modal__shortlist-comparison-title > strong {

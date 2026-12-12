@@ -4966,6 +4966,18 @@
 
 .market-snapshot--unified .market-snapshot__local-deal-toolbar > .market-snapshot__modal-views--toolbar {
   margin-left: 0;
+  align-self: flex-end;
+  box-sizing: border-box;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.market-snapshot--unified .market-snapshot__local-deal-toolbar > .market-snapshot__modal-views--toolbar button,
+.dealer-locator__fullscreen-controls .market-snapshot__modal-views--toolbar button {
+  box-sizing: border-box;
+  height: 26px;
+  min-height: 26px;
 }
 
 .market-snapshot--unified .market-snapshot__local-deal-toolbar .market-snapshot__market-form--toolbar .market-snapshot__field {
