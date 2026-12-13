@@ -3287,6 +3287,72 @@
   object-fit: cover;
 }
 
+.dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-bar {
+  width: min(100%, 1180px);
+  padding: 14px 18px;
+  border-radius: var(--border-radius-lg);
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title action"
+    "dealer meta";
+  align-items: center;
+  gap: 5px 20px;
+  font-size: var(--font-size-sm);
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-info > strong {
+  grid-area: title;
+  max-width: none;
+  font-size: var(--font-size-md);
+  line-height: 1.25;
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-info > span {
+  grid-area: dealer;
+  max-width: none;
+  font-size: var(--font-size-sm);
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-meta {
+  grid-area: meta;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  font-size: var(--font-size-xs);
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-meta span:first-child {
+  font-size: var(--font-size-sm);
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__listing-link {
+  grid-area: action;
+  justify-self: end;
+  padding: 9px 14px;
+  font-size: var(--font-size-sm);
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__stage {
+  max-height: calc(100vh - 270px);
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__thumbnails {
+  width: min(100%, 1180px);
+  gap: 10px;
+  padding: 4px 4px 10px;
+}
+
+.dealer-photo-gallery--chart .dealer-photo-gallery__thumbnail {
+  flex-basis: 92px;
+  width: 92px;
+  height: 64px;
+  border-radius: var(--border-radius-md);
+}
+
 @media (max-width: 640px) {
   .dealer-photo-gallery {
     gap: var(--spacing-3);
@@ -3320,6 +3386,43 @@
 
   .dealer-photo-gallery__vehicle-meta {
     flex-wrap: wrap;
+  }
+
+  .dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-bar {
+    padding: var(--spacing-3);
+  }
+
+  .dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-info {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title action"
+      "dealer dealer"
+      "meta meta";
+    gap: var(--spacing-2) var(--spacing-3);
+  }
+
+  .dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-info > strong {
+    font-size: var(--font-size-sm);
+  }
+
+  .dealer-photo-gallery--chart .dealer-photo-gallery__vehicle-meta {
+    justify-content: flex-start;
+    gap: var(--spacing-1) var(--spacing-3);
+  }
+
+  .dealer-photo-gallery--chart .dealer-photo-gallery__listing-link {
+    padding: 8px 10px;
+    font-size: var(--font-size-xs);
+  }
+
+  .dealer-photo-gallery--chart .dealer-photo-gallery__stage {
+    max-height: calc(100vh - 330px);
+  }
+
+  .dealer-photo-gallery--chart .dealer-photo-gallery__thumbnail {
+    flex-basis: 80px;
+    width: 80px;
+    height: 56px;
   }
 
   .dealer-photo-gallery__vehicle-switcher {

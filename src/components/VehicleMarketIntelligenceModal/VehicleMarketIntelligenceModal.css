@@ -765,6 +765,10 @@
   border-top: 1px solid var(--color-gray-200);
 }
 
+.market-intelligence-modal__section#market-intelligence-price-context {
+  border-top: 0;
+}
+
 .market-intelligence-modal__section.market-intelligence-modal__section--expert-tip {
   margin-top: var(--spacing-8);
   padding: var(--spacing-5);

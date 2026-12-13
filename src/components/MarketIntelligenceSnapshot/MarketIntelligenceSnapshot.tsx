@@ -1,6 +1,7 @@
-import { type CSSProperties, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation as useRouterLocation, useSearchParams } from 'react-router-dom';
-import { Award, ChevronLeft, ChevronRight } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Award, ChevronLeft, ChevronRight, Images, X } from 'lucide-react';
 import GoogleMapView from '../DealerLocatorMap/GoogleMapView';
 import DealerCard from '../DealerLocatorMap/DealerCard';
 import { DealerDetailContent } from '../DealerLocatorMap/DealerBottomSheet';
@@ -668,6 +669,9 @@ const MarketIntelligenceSnapshot = ({
   const [pinnedInventoryChartDealKey, setPinnedInventoryChartDealKey] = useState<string | null>(null);
   const [activeChartImageIndex, setActiveChartImageIndex] = useState(0);
   const [hasActiveChartImageError, setHasActiveChartImageError] = useState(false);
+  const [isChartGalleryOpen, setIsChartGalleryOpen] = useState(false);
+  const chartGalleryTriggerRef = useRef<HTMLButtonElement>(null);
+  const chartGalleryCloseRef = useRef<HTMLButtonElement>(null);
   const [localDealSort, setLocalDealSort] = useState<LocalDealSort>(() => getUrlFilter(
     'sort', experience === 'unified'
       ? ['deal', 'price', 'distance', 'mileage']
@@ -1487,11 +1491,46 @@ const MarketIntelligenceSnapshot = ({
     setHasActiveChartImageError(false);
   }, [activeChartPoint?.key, activeChartImageSignature]);
 
-  const changeActiveChartImage = (offset: number) => {
+  const changeActiveChartImage = useCallback((offset: number) => {
     if (activeChartImages.length < 2) return;
     setHasActiveChartImageError(false);
     setActiveChartImageIndex((current) => (current + offset + activeChartImages.length) % activeChartImages.length);
-  };
+  }, [activeChartImages.length]);
+  const closeChartGallery = useCallback(() => {
+    setIsChartGalleryOpen(false);
+    window.requestAnimationFrame(() => chartGalleryTriggerRef.current?.focus());
+  }, []);
+
+  useEffect(() => {
+    if (!isChartGalleryOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    chartGalleryCloseRef.current?.focus();
+    const handleGalleryKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeChartGallery();
+      if (event.key === 'ArrowLeft' && activeChartImages.length > 1) changeActiveChartImage(-1);
+      if (event.key === 'ArrowRight' && activeChartImages.length > 1) changeActiveChartImage(1);
+      if (event.key === 'Tab') {
+        const dialog = document.querySelector<HTMLElement>('.dealer-photo-gallery');
+        const focusable = dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]');
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleGalleryKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleGalleryKeyDown);
+    };
+  }, [isChartGalleryOpen, activeChartImages.length, changeActiveChartImage, closeChartGallery]);
   const bestOpportunityPoint = [...localChartPoints]
     .filter(({ metricValue, comparablePrice }) => metricValue !== undefined && (!isUsed || comparablePrice?.status === 'ready'))
     .sort((a, b) => {
@@ -1663,6 +1702,20 @@ const MarketIntelligenceSnapshot = ({
                                 className="dealer-info-window__slide-image"
                                 onError={() => setHasActiveChartImageError(true)}
                               />
+                              <button
+                                ref={chartGalleryTriggerRef}
+                                type="button"
+                                className="dealer-info-window__gallery-open"
+                                aria-label={`Open photo gallery for ${getVehicleMatchTitle(activeChartPoint.match)}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  pinInventoryChartDeal(activeChartPoint.key);
+                                  setIsChartGalleryOpen(true);
+                                }}
+                              >
+                                <Images size={14} aria-hidden="true" />
+                                <span>View photos</span>
+                              </button>
                               {activeChartImages.length > 1 && (
                                 <>
                                   <button
@@ -1781,6 +1834,74 @@ const MarketIntelligenceSnapshot = ({
                       ? `Lower asking prices appear to the left; lower vehicle mileage appears near the bottom. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because mileage was not reported. ` : ''}Price comparisons use local comparable asking prices, not sale prices.`
                       : `Lower asking prices appear to the left; larger reported MSRP gaps appear higher. Dots at $0 are listed at reported MSRP. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because MSRP was not reported. ` : ''}Available incentives can change the final price and are not included in this comparison.`}
                   </p>
+                  {isChartGalleryOpen && activeChartPoint && activeChartImages.length > 0 && !hasActiveChartImageError && createPortal(
+                    <div
+                      className="dealer-photo-gallery dealer-photo-gallery--chart"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={`${getVehicleMatchTitle(activeChartPoint.match)} photo gallery`}
+                      onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) closeChartGallery();
+                      }}
+                    >
+                      <button ref={chartGalleryCloseRef} type="button" className="dealer-photo-gallery__close" onClick={closeChartGallery} aria-label="Close photo gallery">
+                        <X size={22} aria-hidden="true" />
+                      </button>
+                      <div className="dealer-photo-gallery__vehicle-bar">
+                        <div className="dealer-photo-gallery__vehicle-info">
+                          <strong>{getVehicleMatchTitle(activeChartPoint.match)}</strong>
+                          <span>{activeChartPoint.match.dealer.name}</span>
+                          <div className="dealer-photo-gallery__vehicle-meta">
+                            <span>{formatPrice(activeChartPoint.match.unit.price)}</span>
+                            <span>{activeChartPoint.match.unit.isNew ? 'New vehicle' : formatMileageValue(activeChartPoint.match.unit.mileage)}</span>
+                            {activeChartPoint.match.unit.daysOnLot !== undefined && <span>{activeChartPoint.match.unit.daysOnLot} days on lot</span>}
+                            <span>{activeChartImageIndex + 1} of {activeChartImages.length} photos</span>
+                          </div>
+                          <a className="dealer-photo-gallery__listing-link" href={getListingUrl(activeChartPoint.match)} target="_blank" rel="noopener noreferrer">
+                            Open this listing
+                          </a>
+                        </div>
+                      </div>
+                      <div className="dealer-photo-gallery__stage">
+                        {activeChartImages.length > 1 && (
+                          <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--prev" onClick={() => changeActiveChartImage(-1)} aria-label="Previous photo">
+                            <ChevronLeft size={28} aria-hidden="true" />
+                          </button>
+                        )}
+                        <img
+                          className="dealer-photo-gallery__image"
+                          src={activeChartImageUrl}
+                          alt={`${getVehicleMatchTitle(activeChartPoint.match)} photo ${activeChartImageIndex + 1}`}
+                          onError={() => setHasActiveChartImageError(true)}
+                        />
+                        {activeChartImages.length > 1 && (
+                          <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--next" onClick={() => changeActiveChartImage(1)} aria-label="Next photo">
+                            <ChevronRight size={28} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                      {activeChartImages.length > 1 && (
+                        <div className="dealer-photo-gallery__thumbnails" aria-label="Choose a photo">
+                          {activeChartImages.map((imageUrl, index) => (
+                            <button
+                              key={`${imageUrl}-${index}`}
+                              type="button"
+                              className={`dealer-photo-gallery__thumbnail${index === activeChartImageIndex ? ' dealer-photo-gallery__thumbnail--active' : ''}`}
+                              onClick={() => {
+                                setHasActiveChartImageError(false);
+                                setActiveChartImageIndex(index);
+                              }}
+                              aria-label={`Show photo ${index + 1}`}
+                              aria-current={index === activeChartImageIndex ? 'true' : undefined}
+                            >
+                              <img src={imageUrl} alt="" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>,
+                    document.body,
+                  )}
                 </section>
   );
 
