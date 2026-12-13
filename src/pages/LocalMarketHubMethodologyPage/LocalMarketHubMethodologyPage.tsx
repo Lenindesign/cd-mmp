@@ -27,8 +27,22 @@ const LocalMarketHubMethodologyPage = () => {
         <section>
           <h2>Location, model, and filters</h2>
           <p>Your ZIP code and selected radius define the search area. Results are limited to the selected model year, make, model, new or used condition, and any filters you choose. A listing without a verifiable location or vehicle identity is not treated as a confirmed local match.</p>
+          <p>Use the New and Used controls to switch between separate searches. New listings are compared with other new listings, and used listings with other used listings; the Hub does not combine the two conditions into one price comparison.</p>
           <p>Widening the radius searches farther from your ZIP code. Inventory feeds can return only part of a large search, so the Hub may label coverage as partial; more matching listings could be available.</p>
           <p>Changing a filter narrows the dealer list, map pins, and chart together. Clear filters to return to the broader results for that ZIP code and radius.</p>
+        </section>
+
+        <section>
+          <h2>New and used vehicles need different comparisons</h2>
+          <p>For new vehicles, compare the same model year and trim, then check equipment, the window sticker, reported MSRP, and current incentives. MSRP and advertised price are separate figures; neither tells you the final out-the-door price.</p>
+          <p>For used vehicles, mileage, condition, ownership, and reported title or accident history matter. Missing details remain unknown; they are not treated as clean history. Review a vehicle history report and have the car inspected before buying.</p>
+          <p>In either search, ask the seller for an itemized out-the-door quote and confirm the listing is still available. Incentives, fees, taxes, equipment, and financing can change the total.</p>
+        </section>
+
+        <section>
+          <h2>When to use the Hub or ChatGPT</h2>
+          <p>The Hub is for comparing current local listings in one consistent ZIP code and radius. Its map, list, filters, and price chart help you inspect where vehicles are, what sellers are asking, and how comparable listings relate.</p>
+          <p>ChatGPT can help explain trade-offs, organize your priorities, or prepare questions for a dealer. Unless it is connected to a live inventory source, it may not have the Hub’s current local listings. Use the Hub to check listings, and verify availability and final terms with the seller.</p>
         </section>
 
         <section>
@@ -50,6 +64,20 @@ const LocalMarketHubMethodologyPage = () => {
           <p>A missing mileage, MSRP, equipment detail, owner count, or vehicle-history field stays unknown. The Hub does not fill in missing facts with zero or assume a vehicle has clean history. If listings cannot be loaded, the Hub shows an unavailable state; if the search succeeds but returns no matching listings, it shows an empty-results state.</p>
           <p>Dealer-reported details and availability should be confirmed directly with the seller before you travel or make a decision.</p>
         </section>
+
+        <details className="local-hub-methodology__analytics">
+          <summary>Product analytics reference (Amplitude)</summary>
+          <div className="local-hub-methodology__analytics-content">
+            <p>These figures describe existing make and model pages over the 30 days ending December 12, 2026. They are context for product decisions, not Hub usage or proof that the Hub improves shopping outcomes.</p>
+            <ul>
+              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/new/e3al8pi8" target="_blank" rel="noreferrer">Page activity by content type</a>: about 3.09 million unique users on Model Pages, 338,000 on Used Model Pages, and 11,700 on Make Pages.</li>
+              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/new/cf3e9hzx" target="_blank" rel="noreferrer">Engagement duration</a>: the recorded average values were 48.6 for Model Pages and 41.8 for Used Model Pages. The property’s unit was not verified, so compare these as raw values only.</li>
+              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/new/m32529cl" target="_blank" rel="noreferrer">Cox marketplace widget event</a>: the event was present 1,486,626 times on Model Pages and 128,258 times on Used Model Pages. This is not a click-through rate; missing values are not evidence that the widget was unseen.</li>
+              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/wta4xlw0" target="_blank" rel="noreferrer">Dealer lead journey</a>: the start group includes several page types, so it cannot be read as a Model Page-only conversion rate.</li>
+            </ul>
+            <p>Product implication: preserve clear entry from both new and used vehicle research, keep the Hub’s condition-specific comparisons, and measure Hub search, listing detail, comparison, and dealer-contact steps directly before drawing conclusions about Hub performance.</p>
+          </div>
+        </details>
 
         <Link className="local-hub-methodology__back local-hub-methodology__back--bottom" to={hubPath}>Return to the Local Market Hub</Link>
       </div>

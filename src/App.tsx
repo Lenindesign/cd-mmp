@@ -132,7 +132,7 @@ const CarFinderChatGate = () => {
   const { carFinderEnabled } = useCarFinder();
   const location = useLocation();
   const isOnboardingPage = location.pathname.startsWith('/onboarding') || location.pathname === '/sign-in' || location.pathname === '/sign-up';
-  const isImmersivePage = isOnboardingPage || location.pathname.endsWith('/local-market-hub');
+  const isLocalMarketHub = location.pathname.endsWith('/local-market-hub');
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const vehicleRouteSlug = pathSegments.length >= 3 && /^\d{4}$/.test(pathSegments[0])
     ? pathSegments.slice(0, 3).join('/')
@@ -147,13 +147,22 @@ const CarFinderChatGate = () => {
       && vehicle.model === articleVehicleContext.model)
     : undefined);
 
-  if (isImmersivePage || !carFinderEnabled) return null;
+  if (isOnboardingPage || !carFinderEnabled) return null;
+
+  const searchParams = new URLSearchParams(location.search);
+  const marketContext = isLocalMarketHub ? {
+    zipCode: searchParams.get('zip')?.match(/^\d{5}$/)?.[0] ?? '33101',
+    radius: Number(searchParams.get('radius')) || 25,
+    condition: searchParams.get('condition') === 'used' ? 'used' as const : 'new' as const,
+  } : undefined;
 
   return (
     <CarFinderChat
       floating
       defaultOpen={false}
       position="bottom-right"
+      aboveModal={isLocalMarketHub}
+      marketContext={marketContext}
       contextVehicle={contextVehicle}
       onVehicleSelect={(vehicle) => {
         window.location.href = `/${vehicle.year}/${vehicle.make.toLowerCase()}/${vehicle.model.toLowerCase().replace(/\s+/g, '-')}`;

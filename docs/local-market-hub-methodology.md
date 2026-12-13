@@ -58,6 +58,64 @@
 7. **Sample preview versus live:** sample inventory can still support design previews, but must never be blended into live counts, map pins, or the comparable-price cohort.
 8. **Market coverage and distance:** confirm the intended behavior for unavailable coordinates, ZIP geocoding failures, duplicate dealer groups, and provider listings near radius boundaries.
 
+## Product-manager discussion agenda
+
+These are product choices and follow-up validation items, not verified requirements. Keep them separate from the behavior documented above until the PM decides otherwise.
+
+### 1. Product promise: Hub alongside ChatGPT
+
+- **Proposed shopper promise:** the Hub is the place to inspect current local listings in one consistent ZIP/radius and compare them through a map, list, filters, and chart. ChatGPT is useful for open-ended explanations, trade-offs, and preparing dealer questions. Unless connected to a live inventory source, ChatGPT may not reflect the Hub's current inventory.
+- **Discuss:** should the Hub remain a focused inventory comparison tool, or should a future assistant answer questions grounded in the exact active Hub search? If an assistant is added, decide which filters, listing fields, freshness timestamp, and coverage caveats it receives.
+- **Do not imply:** the Hub predicts a negotiated price or that ChatGPT sees the same listings unless the data connection is explicit.
+
+### 2. Separate new and used shopping jobs
+
+- **Current behavior:** the Hub exposes New and Used condition controls and includes condition in the search URL. Comparable cohorts are condition-specific. New guidance emphasizes trim, equipment, reported MSRP, and incentives; used guidance emphasizes mileage, ownership, condition, and reported history.
+- **Proposed product rule:** retain one familiar Hub layout while changing the comparison facts and prompts by condition. For new vehicles, prioritize window sticker/equipment, MSRP context, active incentives, and an itemized out-the-door quote. For used vehicles, prioritize mileage, condition, title/accident-history reporting, ownership, history-report verification, and inspection.
+- **Discuss:** should the default condition follow the originating vehicle/listing context, or should it always start at New? Which years should be offered for used searches when the selected model year has little or no local inventory? Do not silently substitute a year.
+- **Discuss the alternate-year module:** it now appears only when at least one non-selected year has a positive nearby count. Decide whether a zero-result section should remain hidden, and how partial provider coverage affects the meaning of a zero count.
+
+### 3. Connect the vehicle-page snapshot, Hub, and “For Sale Near You” carousel
+
+- **Current wiring:** the vehicle page passes live-inventory data and request status into the “For Sale Near You” carousel; the Hub has its own condition-, ZIP-, radius-, and filter-scoped view.
+- **Discuss:** define which surfaces should share one normalized inventory result and which may use separate queries. Align year, new/used condition, ZIP, radius, asking-price, freshness, and result-count semantics. In particular, partner-reported totals must not be presented as returned, normalized eligible listings.
+- **Acceptance examples:** select Used in the Hub and verify cards are used-only; select New and verify new-only. Compare the vehicle-page carousel, Hub counts, listing details, and source listings for the same location. Show an explicit empty or unavailable state when a source does not return a matching cohort.
+
+### 4. Coverage, freshness, and performance trade-offs
+
+- **Current behavior:** inventory collection is bounded to three 100-record pages; first-page results can render before background pages finish. Coverage can remain partial when the request cap is reached or pagination stops early. A wider radius expands geography; it does not guarantee more eligible results.
+- **Discuss:** confirm acceptable p50/p95 load time, provider request budget, inventory cap, refresh interval, and whether shoppers need a visible “updated” timestamp or a stronger partial-coverage explanation. Current cap/latency still needs real-provider validation.
+- **Discuss:** decide how to communicate stale listings and what “live” means; current feed freshness and dealer confirmation are not the same as guaranteed availability.
+
+### 5. Dealer trust signals and map data
+
+- **Current limitation:** listing inventory, Google Maps dealer identity/details, and map tiles are distinct data. A dealer visible on the map does not guarantee that its rating or hours are available in the Hub response.
+- **Discuss:** whether to show Google ratings, review counts, categories, hours, and open/closed state; which fields are licensed/available; how often they refresh; and what to show when Google does not return a matched place. Keep unavailable distinct from a zero rating, zero reviews, or closed status.
+- **Validation needed:** test multiple dealer profiles, including a match with data, no place match, a response with missing hours/rating, and an API failure. Never substitute map display text or a fabricated value for a missing field.
+
+### 6. Price signal language and trust
+
+- **Current behavior:** asking prices are not sale prices. MSRP gap is a separate listing context. Comparable-price labels require at least five like-for-like listings; low-confidence cases do not get a below/typical/above label. List sort and chart comparison currently use different price logic.
+- **Discuss:** decide whether “Best price position” should use the comparable-price baseline, MSRP gap, or a clearly named alternative; make the sort name match its actual ranking. Confirm the comparable threshold, how to show sample size, and whether users can inspect why an item was included/excluded.
+- **Discuss:** whether incentives should appear only for new vehicles, how expiration is displayed, and how the UI handles market-specific eligibility. Do not subtract incentives from asking price unless the offer is active and the shopper qualifies.
+
+### 7. Product success and QA ownership
+
+- **Discuss success measures:** successful local searches, first-page render time, partial-coverage rate, filter use, listing-detail opens, comparison use, dealer contact intent, and methodology-page engagement. Define data-quality guardrails alongside engagement metrics.
+- **Minimum QA matrix:** new and used; multiple ZIPs and radii; exact and low-volume trims; no match versus request error; complete versus partial pages; duplicate VINs; missing price/MSRP/mileage/history; stale/racing location changes; mobile filter and map behavior; and a source listing that is no longer available.
+- **Decision owner:** assign owners for inventory mapping/coverage, Google dealer data, shopper copy, and product measurement before expanding claims or adding new signals.
+
+### Amplitude reference: existing make/model pages
+
+Readout window: the 30 days ending December 12, 2026. These measures describe existing vehicle pages; they are not Hub adoption or outcome measures.
+
+- [Make and Model Page Activity by Content Type](https://app.amplitude.com/analytics/motortrend/chart/new/e3al8pi8): approximately 3,086,948 unique users on Model Pages, 338,318 on Used Model Pages, and 11,674 on Make Pages.
+- [Model Page Engagement Duration by Page Type](https://app.amplitude.com/analytics/motortrend/chart/new/cf3e9hzx): average recorded `view_duration` values were 48.5959 for Model Pages and 41.8295 for Used Model Pages. Units were not verified; treat as relative raw values only.
+- [Vehicle Page Cox Marketplace Engagement by Page Type](https://app.amplitude.com/analytics/motortrend/chart/new/m32529cl): `cox_marketplace_widget_viewed=true` appeared 1,486,626 times for Model Pages and 128,258 times for Used Model Pages. These counts are not click-through rates. `(none)` is missing data, not `false`, and there is no reliable exposure denominator.
+- [Make/Model Page to Dealer Lead Submission Journey](https://app.amplitude.com/analytics/motortrend/chart/wta4xlw0): the starting cohort includes Model, Used Model, Make, News, rankings, deals, and section collection pages. Do not report it as a Model Page-only conversion journey.
+
+**Product implications to discuss:** maintain clear Hub entry points from both new and used vehicle research; retain separate condition-specific comparisons; instrument Hub exposure, successful local searches, listing detail opens, compare actions, and dealer contact intent as a dedicated funnel; and define denominators and data-quality guardrails before evaluating conversion. The figures above provide context for existing vehicle-page traffic but do not establish Hub adoption or impact.
+
 ## Shopper-facing explanation
 
-The local route includes a “How the Local Market Hub works” page at `/:year/:make/:model/local-market-hub/how-it-works`. It explains current listings, local scope, MSRP versus asking price, comparable samples, missing-data handling, and chart axes in buyer-facing language. The page intentionally avoids internal services and credentials.
+The local route includes a “How the Local Market Hub works” page at `/:year/:make/:model/local-market-hub/how-it-works`. It explains current listings, local scope, new-versus-used comparisons, MSRP versus asking price, comparable samples, missing-data handling, chart axes, and when the Hub or ChatGPT is useful. A collapsed Amplitude reference summarizes dated vehicle-page analytics with interpretation caveats; it does not expose credentials or claim these are Hub results.

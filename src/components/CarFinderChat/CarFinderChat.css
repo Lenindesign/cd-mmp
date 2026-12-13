@@ -48,6 +48,11 @@
   white-space: nowrap;
 }
 
+.car-finder-chat__fab--above-modal {
+  z-index: 1300;
+  bottom: 104px;
+}
+
 /* Main Container */
 .car-finder-chat {
   display: flex;
@@ -66,6 +71,30 @@
   width: 420px;
   max-width: calc(100vw - var(--spacing-8));
   animation: slideUp 0.3s ease-out;
+}
+
+.car-finder-chat--above-modal {
+  z-index: 1300;
+  bottom: 104px;
+}
+
+.car-finder-chat__market-context {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-gray-200);
+  background: var(--color-gray-50);
+  color: var(--color-gray-700);
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+}
+
+.car-finder-chat__market-context-label {
+  color: var(--color-blue-dark);
+  font-size: 10px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.06em;
 }
 
 @keyframes slideUp {
@@ -541,6 +570,16 @@
   margin-top: 1px;
   color: var(--color-blue-cobalt);
   font-weight: var(--font-weight-bold);
+}
+
+.car-finder-chat__autotrader-copy .car-finder-chat__autotrader-hub-link {
+  gap: 3px;
+  color: var(--color-gray-700);
+  font-weight: var(--font-weight-medium);
+}
+
+.car-finder-chat__autotrader-copy .car-finder-chat__autotrader-hub-link:hover {
+  color: var(--color-blue-cobalt);
 }
 
 @media (max-width: 420px) {
