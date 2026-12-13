@@ -4832,6 +4832,10 @@
   box-shadow: none;
 }
 
+.market-snapshot--modal.container {
+  margin-inline: auto;
+}
+
 .market-snapshot--modal .market-snapshot__inner {
   gap: var(--spacing-4);
   width: 100%;
@@ -5206,6 +5210,10 @@
 }
 
 .market-snapshot__modal-views--unified button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-1);
   min-width: 56px;
   min-height: 28px;
   padding: 0 var(--spacing-2);
@@ -5217,6 +5225,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: 1;
+  text-align: center;
 }
 
 .market-snapshot__modal-views--unified button:first-child {

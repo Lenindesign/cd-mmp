@@ -1901,8 +1901,7 @@
 }
 
 .google-map-view__sidebar--detail > .google-map-view__sidebar-heading {
-  padding: var(--spacing-3) var(--spacing-4);
-  border-bottom: 1px solid var(--color-gray-200);
+  display: none;
 }
 
 .google-map-view__sidebar-content {
@@ -2044,6 +2043,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
+  flex: 0 0 auto;
   padding: var(--spacing-3) var(--spacing-4);
   background: var(--color-white);
 }
@@ -2061,7 +2061,7 @@
 }
 
 .google-map-view__sidebar--detail .bottom-sheet__title {
-  margin-bottom: var(--spacing-2);
+  margin-bottom: var(--spacing-1);
   font-size: var(--font-size-lg);
   line-height: 1.2;
   overflow-wrap: normal;
@@ -2069,12 +2069,15 @@
 }
 
 .google-map-view__sidebar--detail .bottom-sheet__address-row {
+  display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
+  align-items: flex-start;
+  gap: var(--spacing-1);
 }
 
 .google-map-view__sidebar--detail .bottom-sheet__address {
   flex: 0 0 auto;
+  margin: 0;
   line-height: 1.4;
 }
 
@@ -2096,9 +2099,23 @@
   margin-bottom: var(--spacing-3);
 }
 
-.google-map-view__sidebar--detail .bottom-sheet__section-title {
+.google-map-view__sidebar--detail .bottom-sheet__inventory .bottom-sheet__section-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-2);
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif) !important;
   margin-bottom: var(--spacing-2);
   font-size: var(--font-size-xs);
+}
+
+.google-map-view__sidebar--detail .bottom-sheet__inventory-count {
+  color: var(--color-gray-600);
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
+  font-size: inherit;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .google-map-view__sidebar--detail .bottom-sheet__inventory-item {

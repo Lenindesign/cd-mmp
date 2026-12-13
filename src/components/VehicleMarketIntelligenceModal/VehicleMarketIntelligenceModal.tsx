@@ -378,7 +378,7 @@ const VehicleMarketIntelligenceModal = ({
           onClick={(event) => event.stopPropagation()}
         >
           <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
-            <div className="market-intelligence-modal__header-main">
+            <div className="market-intelligence-modal__header-main container">
               <div className="market-intelligence-modal__header-topline">
                 <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
                 {showConditionToggle && (
@@ -419,7 +419,7 @@ const VehicleMarketIntelligenceModal = ({
               idPrefix="market-intelligence-modal-local-signals"
               experience={experience}
             />
-            <p className="market-intelligence-modal__source-note" role="status">
+            <p className="market-intelligence-modal__source-note container" role="status">
               {liveInventoryStatus === 'loading'
                 ? 'Searching Autotrader for listings near this ZIP code…'
                 : liveInventoryStatus === 'error'
@@ -446,7 +446,7 @@ const VehicleMarketIntelligenceModal = ({
         onClick={(event) => event.stopPropagation()}
       >
         <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
-          <div className="market-intelligence-modal__header-main">
+          <div className="market-intelligence-modal__header-main container">
             <div className="market-intelligence-modal__header-topline">
               <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
               {showConditionToggle && (
@@ -470,7 +470,7 @@ const VehicleMarketIntelligenceModal = ({
             <X size={20} />
           </button>
           </div>
-          <div className="market-intelligence-modal__header-context">
+          <div className="market-intelligence-modal__header-context container">
             <div className="market-intelligence-modal__market-summary" aria-label={`Local market summary for ${marketData.condition} vehicles`}>
               <div className="market-intelligence-modal__market-summary-meta">
                 <p className="market-intelligence-modal__header-status">
@@ -524,7 +524,7 @@ const VehicleMarketIntelligenceModal = ({
             onFilteredInventorySummaryChange={handleFilteredInventorySummaryChange}
           />
 
-          <nav className="market-intelligence-modal__section-nav" aria-label="Hub sections">
+          <nav className="market-intelligence-modal__section-nav container" aria-label="Hub sections">
             <a href="#market-intelligence-modal-local-signals-local-matches" onClick={handleHubSectionNavigation}>Inventory</a>
             <a href="#market-intelligence-price-context" onClick={handleHubSectionNavigation}>Price context</a>
             <a href="#market-intelligence-modal-local-signals-local-matches" onClick={handleHubSectionNavigation}>Inventory &amp; compare</a>
@@ -532,7 +532,7 @@ const VehicleMarketIntelligenceModal = ({
             <a href="#market-intelligence-guidance" onClick={handleHubSectionNavigation}>Buyer guidance</a>
           </nav>
 
-          <div className="market-intelligence-modal__more-details">
+          <div className="market-intelligence-modal__more-details container">
             <div className="market-intelligence-modal__more-details-body">
           <section className="market-intelligence-modal__section" id="market-intelligence-price-context">
             <div className="market-intelligence-modal__section-head">
@@ -779,6 +779,7 @@ const VehicleMarketIntelligenceModal = ({
         </div>
 
         <div className="market-intelligence-modal__footer">
+          <div className="market-intelligence-modal__footer-inner container">
           <div className="market-intelligence-modal__footer-summary">
             <div>
               <span>
@@ -814,6 +815,7 @@ const VehicleMarketIntelligenceModal = ({
               Browse more {vehicle.model} listings
               <ArrowUpRight size={14} />
             </Button>
+          </div>
           </div>
         </div>
       </div>

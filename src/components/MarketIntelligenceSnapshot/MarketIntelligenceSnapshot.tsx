@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, use
 import { Link, useLocation as useRouterLocation, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { Award, ChevronLeft, ChevronRight, Images, X } from 'lucide-react';
+import { ListBullets, MapTrifold } from '@phosphor-icons/react';
 import GoogleMapView from '../DealerLocatorMap/GoogleMapView';
 import DealerCard from '../DealerLocatorMap/DealerCard';
 import { DealerDetailContent } from '../DealerLocatorMap/DealerBottomSheet';
@@ -1912,13 +1913,19 @@ const MarketIntelligenceSnapshot = ({
         aria-pressed={activeModalView === 'listings'}
         className={activeModalView === 'listings' ? 'market-snapshot__modal-view--active' : undefined}
         onClick={() => setActiveModalView('listings')}
-      >List</button>
+      >
+        <ListBullets size={14} aria-hidden="true" />
+        <span>List</span>
+      </button>
       <button
         type="button"
         aria-pressed={activeModalView === 'map'}
         className={activeModalView === 'map' ? 'market-snapshot__modal-view--active' : undefined}
         onClick={() => setActiveModalView('map')}
-      >Map</button>
+      >
+        <MapTrifold size={14} aria-hidden="true" />
+        <span>Map</span>
+      </button>
     </nav>
   );
 
@@ -2015,7 +2022,7 @@ const MarketIntelligenceSnapshot = ({
     <>
     <section
       id={idPrefix === 'market-snapshot' ? 'market-intelligence-snapshot' : `${idPrefix}-section`}
-      className={`market-snapshot market-snapshot--${market.condition} market-snapshot--${variant}${experience === 'unified' ? ' market-snapshot--unified' : ''}`}
+      className={`market-snapshot market-snapshot--${market.condition} market-snapshot--${variant}${experience === 'unified' ? ' market-snapshot--unified' : ''}${variant === 'modal' ? ' container' : ''}`}
       aria-labelledby={`${idPrefix}-title`}
     >
       <div className="market-snapshot__inner">
@@ -2465,7 +2472,7 @@ const MarketIntelligenceSnapshot = ({
                               dealer={selectedMapDealer}
                               vehicleModel={vehicle.model}
                               vehicleImage={vehicle.image ?? undefined}
-                              showDealerName={false}
+                              showDealerName
                               averageLocalPrice={market.averagePrice}
                               onCompareVehicle={(unit) => {
                                 const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);

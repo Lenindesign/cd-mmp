@@ -102,8 +102,7 @@ export const DealerDetailContent = ({
         
         <div className="bottom-sheet__address-row">
           <address className="bottom-sheet__address">
-            {dealer.address}<br />
-            {dealer.city}, {dealer.state} {dealer.zipCode}
+            {dealer.address}, {dealer.city}, {dealer.state} {dealer.zipCode}
           </address>
           
           <div className="bottom-sheet__quick-actions">
@@ -180,6 +179,7 @@ export const DealerDetailContent = ({
       <section className="bottom-sheet__inventory">
         <h3 className="bottom-sheet__section-title">
           Inventory for {vehicleModel}
+          <span className="bottom-sheet__inventory-count">{dealer.inventory.length} results</span>
         </h3>
         
         <ul className="bottom-sheet__inventory-list">
