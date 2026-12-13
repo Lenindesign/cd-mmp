@@ -1579,10 +1579,10 @@ const MarketIntelligenceSnapshot = ({
                         : 'Each dot compares asking price with reported MSRP. Dots near $0 are listed close to MSRP; select one to see details. Incentives are separate.'}</p>
                     </div>
                     <div className="market-snapshot__inventory-chart-legend" aria-label="Deal price legend">
-                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--great">Below typical asking price</span>
-                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--fair">Within typical range</span>
-                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--above">Above typical asking price</span>
-                      <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--unrated">Not enough comparables</span>
+                      <span title="Below typical asking price" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--great">Below typical</span>
+                      <span title="Within typical asking price range" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--fair">Typical range</span>
+                      <span title="Above typical asking price" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--above">Above typical</span>
+                      <span title="Not enough comparable listings" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--unrated">Limited comps</span>
                     </div>
                   </div>
                   <div className="market-snapshot__inventory-chart-insights" aria-label="Local deal insights">

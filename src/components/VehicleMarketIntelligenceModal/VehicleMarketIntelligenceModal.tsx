@@ -128,14 +128,20 @@ const getTrendDirection = (value: number): TrendDirection => {
 
 const ConditionToggle = ({
   condition,
+  counts,
   onChange,
 }: {
   condition: 'new' | 'used';
+  counts?: { new: number; used: number };
   onChange?: (condition: 'new' | 'used') => void;
 }) => (
   <div className="market-intelligence-modal__condition-toggle" role="group" aria-label="Inventory condition">
-    <button type="button" aria-pressed={condition === 'new'} onClick={() => onChange?.('new')}>New</button>
-    <button type="button" aria-pressed={condition === 'used'} onClick={() => onChange?.('used')}>Used</button>
+    <button type="button" aria-pressed={condition === 'new'} onClick={() => onChange?.('new')}>
+      New {counts && <span className="market-intelligence-modal__condition-count">({counts.new})</span>}
+    </button>
+    <button type="button" aria-pressed={condition === 'used'} onClick={() => onChange?.('used')}>
+      Used {counts && <span className="market-intelligence-modal__condition-count">({counts.used})</span>}
+    </button>
   </div>
 );
 
@@ -226,6 +232,18 @@ const VehicleMarketIntelligenceModal = ({
   const marketData = useMemo(() => {
     const year = parseInt(vehicle.year, 10);
     const localMarket = getVehicleMarketInventory({ vehicle, location, radiusMiles, liveInventory: inventoryForMarket });
+    const sameYearUsedMarket = getVehicleMarketInventory({
+      vehicle: { ...vehicle, year: String(year), condition: 'used' },
+      location,
+      radiusMiles,
+      liveInventory: inventoryForMarket,
+    });
+    const sameYearNewMarket = getVehicleMarketInventory({
+      vehicle: { ...vehicle, year: String(year), condition: 'new' },
+      location,
+      radiusMiles,
+      liveInventory: inventoryForMarket,
+    });
     const comparisonYear = localMarket.condition === 'new' ? year - 1 : Math.max(year, 2026);
     const comparisonCondition = localMarket.condition === 'new' ? 'used' : 'new';
     const comparisonMarket = getVehicleMarketInventory({
@@ -310,6 +328,10 @@ const VehicleMarketIntelligenceModal = ({
       averageAskingPrice,
       avgDaysOnLot,
       localInventory,
+      conditionCounts: {
+        new: sameYearNewMarket.inventoryCount,
+        used: sameYearUsedMarket.inventoryCount,
+      },
       dealerCount: localMarket.dealerCount,
       feedUpdatedAt: localMarket.fetchedAt,
       condition: localMarket.condition,
@@ -403,6 +425,9 @@ const VehicleMarketIntelligenceModal = ({
   const observedPriceGap = marketData.bestPrice
     ? Math.max(0, marketData.averageAskingPrice - marketData.bestPrice.vehicle.price)
     : 0;
+  const conditionToggleCounts = liveInventoryStatus === 'loading' || liveInventoryStatus === 'error'
+    ? undefined
+    : marketData.conditionCounts;
   if (!isOpen) return null;
 
   if (!marketData.bestPrice) {
@@ -420,7 +445,7 @@ const VehicleMarketIntelligenceModal = ({
               <div className="market-intelligence-modal__header-topline">
                 <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
                 {showConditionToggle && (
-                  <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
+                  <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} counts={conditionToggleCounts} onChange={onConditionChange} />
                 )}
               </div>
               <div className="market-intelligence-modal__hero-copy">
@@ -488,7 +513,7 @@ const VehicleMarketIntelligenceModal = ({
             <div className="market-intelligence-modal__header-topline">
               <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
               {showConditionToggle && (
-                <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
+                <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} counts={conditionToggleCounts} onChange={onConditionChange} />
               )}
             </div>
             <div className="market-intelligence-modal__hero-copy">

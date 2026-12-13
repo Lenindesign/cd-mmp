@@ -1279,11 +1279,19 @@
 }
 
 .market-snapshot--modal .market-snapshot__inventory-chart-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   position: static;
   margin: 0 0 var(--spacing-4);
   padding: 0;
   background: transparent;
   border-bottom: 0;
+}
+
+.market-snapshot--modal .market-snapshot__inventory-chart-legend {
+  flex-wrap: nowrap;
+  gap: var(--spacing-3);
+  font-size: 10px;
 }
 
 .market-snapshot__inventory-chart-heading h3 {
@@ -5382,6 +5390,11 @@
   .market-snapshot__inventory-chart-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .market-snapshot--modal .market-snapshot__inventory-chart-legend {
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
   }
 
   .market-snapshot__inventory-chart-legend { gap: var(--spacing-2); }

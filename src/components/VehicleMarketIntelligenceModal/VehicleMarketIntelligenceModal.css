@@ -334,6 +334,10 @@
 }
 
 .market-intelligence-modal__condition-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   min-width: 48px;
   min-height: 26px;
   padding: 3px 8px;
@@ -344,6 +348,13 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
+}
+
+.market-intelligence-modal__condition-count {
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+  opacity: 0.82;
 }
 
 .market-intelligence-modal__condition-toggle button[aria-pressed="true"] {
