@@ -89,7 +89,7 @@ const StationsMapContent = ({
         type: isElectric ? 'electric_vehicle_charging_station' : 'gas_station',
       };
 
-      service.nearbySearch(request, (results: any[], status: string) => {
+      service.nearbySearch(request, (results: google.maps.places.PlaceResult[] | null, status: google.maps.places.PlacesServiceStatus) => {
         // @ts-ignore
         if (status === google.maps.places.PlacesServiceStatus.OK && results) {
           const stations: Station[] = results.slice(0, 20).map((place: any, index: number) => ({

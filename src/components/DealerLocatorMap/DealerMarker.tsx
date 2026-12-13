@@ -220,15 +220,15 @@ const DealerMarker = ({
     : dealer.dealScore.isBestDeal
       ? '★'
       : '';
-  const markerIcon = {
+  const markerIcon: google.maps.Symbol = {
     path: 'M 0,0 C -3,-4 -12,-11 -12,-17 A 12,12 0 1 1 12,-17 C 12,-11 3,-4 0,0 Z',
     fillColor: style.background,
     fillOpacity: 1,
     strokeColor: style.borderColor,
     strokeWeight: 2,
     scale: markerScale,
-    anchor: { x: 0, y: 0 },
-    labelOrigin: { x: 0, y: -17 },
+    anchor: { x: 0, y: 0 } as google.maps.Point,
+    labelOrigin: { x: 0, y: -17 } as google.maps.Point,
   };
 
   return (
