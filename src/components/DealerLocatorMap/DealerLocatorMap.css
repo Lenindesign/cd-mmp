@@ -2307,10 +2307,55 @@
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar {
   flex-wrap: nowrap;
+  align-items: flex-end;
   justify-content: flex-start;
   gap: var(--spacing-2);
   padding: var(--spacing-3);
   border: 0;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar > .market-snapshot__sort-with-help {
+  flex: 0 0 148px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  gap: var(--spacing-2);
+  min-width: 0;
+  padding-bottom: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--color-gray-500) var(--color-gray-200);
+  scrollbar-width: thin;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail::-webkit-scrollbar {
+  height: 6px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail::-webkit-scrollbar-track {
+  background: var(--color-gray-200);
+  border-radius: 999px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail::-webkit-scrollbar-thumb {
+  background: var(--color-gray-500);
+  border-radius: 999px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail > * {
+  flex: 0 0 auto;
+  transform: translateY(8px);
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar-utilities {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  gap: var(--spacing-2);
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-trim-filter {
@@ -2324,16 +2369,20 @@
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-trim-filter select {
-  width: 84px;
+  width: 80px;
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter select {
-  width: 140px;
+  width: 116px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-mileage-filter select {
+  width: 128px;
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__modal-views--toolbar {
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: 0;
 }
 
 /* Floating Sidebar in Fullscreen Mode */

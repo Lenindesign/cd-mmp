@@ -18,6 +18,171 @@ const LocalMarketHubMethodologyPage = () => {
           {' '}Asking prices and availability can change. Contact the seller to confirm the vehicle and request a complete out-the-door quote.
         </p>
 
+        <section className="local-hub-methodology__tour" aria-labelledby="local-hub-methodology-tour-title">
+          <div className="local-hub-methodology__tour-heading">
+            <p className="local-hub-methodology__eyebrow">A tour of the Hub</p>
+            <h2 id="local-hub-methodology-tour-title">Each view answers a different question.</h2>
+            <p>These examples show what each module is for and how the views work together. The sample values are illustrative, not live listings.</p>
+          </div>
+
+          <div className="local-hub-methodology__tour-grid">
+            <article className="local-hub-methodology__tour-card local-hub-methodology__tour-card--scope">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--scope" aria-hidden="true">
+                <div className="local-hub-methodology__sample-vehicle">{vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : 'Selected vehicle'}</div>
+                <div className="local-hub-methodology__sample-controls">
+                  <span><small>ZIP code</small><strong>33101</strong></span>
+                  <span><small>Distance</small><strong>25 miles⌄</strong></span>
+                  <span className="local-hub-methodology__sample-toggle"><b>New</b><i>Used</i></span>
+                </div>
+                <div className="local-hub-methodology__sample-summary"><b>34 matching listings</b><span>2 nearby dealers · Updated recently</span></div>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Search scope and market snapshot</p>
+                <h3>What inventory is in this search?</h3>
+                <p>ZIP, distance, model year, and New or Used define the search. The snapshot summarizes returned matches and asking-price context; it gives you a quick read before you explore individual listings.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to make the search area and inventory size clear, so you can tell what the market summary includes.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--map" aria-hidden="true">
+                <div className="local-hub-methodology__map-water" />
+                <div className="local-hub-methodology__map-road local-hub-methodology__map-road--one" />
+                <div className="local-hub-methodology__map-road local-hub-methodology__map-road--two" />
+                <div className="local-hub-methodology__map-radius" />
+                <span className="local-hub-methodology__map-pin local-hub-methodology__map-pin--one">1</span>
+                <span className="local-hub-methodology__map-pin local-hub-methodology__map-pin--two">2</span>
+                <span className="local-hub-methodology__map-label local-hub-methodology__map-label--one">Nearby dealer</span>
+                <span className="local-hub-methodology__map-label local-hub-methodology__map-label--two">Your search area</span>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Map</p>
+                <h3>Where are the sellers?</h3>
+                <p>Dealer pins show where matching inventory is located within your radius. Selecting a pin connects the location to its dealer and available vehicles.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to help you judge travel distance and see whether listings are clustered nearby. A map pin represents a seller with at least one matching listing.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--list" aria-hidden="true">
+                <div className="local-hub-methodology__list-heading"><b>Dealers</b><span>34 listings · 2 dealers</span></div>
+                <div className="local-hub-methodology__list-item"><span className="local-hub-methodology__list-rank">1</span><div><b>Nearby Mazda dealer</b><small>1.0 mi away · 22 vehicles</small><strong>$33,480–$53,610</strong></div><span className="local-hub-methodology__list-chevron">›</span></div>
+                <div className="local-hub-methodology__list-item"><span className="local-hub-methodology__list-rank">2</span><div><b>Local auto center</b><small>9.6 mi away · 12 vehicles</small><strong>$41,773–$56,394</strong></div><span className="local-hub-methodology__list-chevron">›</span></div>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Dealer list</p>
+                <h3>Which dealers have matching cars?</h3>
+                <p>The list groups matching vehicles by dealer and shows useful context such as price range, distance, and number of vehicles. Open a dealer to compare its individual listings.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to scan sellers and compare inventory without relying on map position alone. Sorting changes the order, not the underlying search.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--chart" aria-hidden="true">
+                <div className="local-hub-methodology__chart-title"><b>Asking price vs. local context</b><span>Illustrative listing positions</span></div>
+                <div className="local-hub-methodology__chart-plot">
+                  <span className="local-hub-methodology__chart-y">MSRP gap (new) / mileage (used)</span>
+                  <i className="local-hub-methodology__chart-dot" style={{ left: '17%', top: '28%' }} />
+                  <i className="local-hub-methodology__chart-dot" style={{ left: '31%', top: '56%' }} />
+                  <i className="local-hub-methodology__chart-dot local-hub-methodology__chart-dot--green" style={{ left: '52%', top: '38%' }} />
+                  <i className="local-hub-methodology__chart-dot local-hub-methodology__chart-dot--red" style={{ left: '71%', top: '67%' }} />
+                  <i className="local-hub-methodology__chart-dot local-hub-methodology__chart-dot--green" style={{ left: '83%', top: '22%' }} />
+                  <span className="local-hub-methodology__chart-x">Lower asking price <span>Asking price →</span> Higher asking price</span>
+                </div>
+                <div className="local-hub-methodology__chart-legend"><span><i />Below typical</span><span><i />Typical range</span><span><i />Above typical</span></div>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Price comparison chart</p>
+                <h3>How does each asking price compare?</h3>
+                <p>Each dot is one listing. Left to right is asking price. New-vehicle charts use reported MSRP gap vertically; used-vehicle charts use mileage. Colors show the listing’s position against like-for-like local comparables when enough data is available.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to reveal price and value patterns across the returned listings. Focus a dot to read its details; use the arrow keys to move between listings by price.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--benchmark" aria-hidden="true">
+                <div className="local-hub-methodology__benchmark-row"><span><b>Typical local asking price</b><small>Illustrative market reference</small></span><strong>$40,750</strong></div>
+                <div className="local-hub-methodology__benchmark-row"><span><b>Additional context</b><small>MSRP for new · mileage/history for used</small></span><strong>Compare</strong></div>
+                <p>Asking price is not the final out-the-door price.</p>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Price context</p>
+                <h3>What do the asking prices mean?</h3>
+                <p>The asking-price snapshot gives a local baseline. New-vehicle context can include reported MSRP; used-vehicle comparisons focus on similar asking prices, mileage, and reported history.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to give each listing a reference point while keeping MSRP, advertised price, and your final negotiated cost distinct.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--guidance" aria-hidden="true">
+                <span className="local-hub-methodology__guidance-kicker">C/D EXPERT TIP</span>
+                <b>Walk in with a plan, not just a price.</b>
+                <div><span>Start with a value-ranked listing</span><span>Ask for the out-the-door total</span></div>
+                <small>Confirm availability, equipment, fees, and incentives with the seller.</small>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Buyer guidance</p>
+                <h3>What should I ask the dealer?</h3>
+                <p>Prompts turn a comparison into a practical next step: ask about listing age or price changes, request an itemized quote, and verify the details that affect the vehicle’s value.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to help you use the listing data in a conversation, while making clear that a signal is not a promised discount.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--movement" aria-hidden="true">
+                <div className="local-hub-methodology__movement-tabs"><span>30 days</span><b>90 days</b><span>12 months</span></div>
+                <div className="local-hub-methodology__movement-card"><b>Asking price movement · 90 days</b><span>NOT REPORTED</span><p>No dated price changes in the selected window.</p></div>
+                <small>Listing-specific history when available</small>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Market movement</p>
+                <h3>Has an asking price changed?</h3>
+                <p>This module shows dated listing-price changes when the feed provides them. Select a time window to review the available history for the current search.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to add negotiation context. “Not reported” means there are no dated changes in the feed, not that the price never changed.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--coverage" aria-hidden="true">
+                <div><span className="local-hub-methodology__coverage-dot local-hub-methodology__coverage-dot--ready" /><b>Results available</b><small>Matching listings returned</small></div>
+                <div><span className="local-hub-methodology__coverage-dot local-hub-methodology__coverage-dot--partial" /><b>Partial coverage</b><small>More matching results may exist</small></div>
+                <div><span className="local-hub-methodology__coverage-dot local-hub-methodology__coverage-dot--empty" /><b>No matching listings</b><small>Search completed with no matches</small></div>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Coverage and data quality</p>
+                <h3>How complete and current is the result?</h3>
+                <p>Coverage status distinguishes returned results from a partial feed, and from a completed search with no matches. Listing facts such as mileage, MSRP, and vehicle history can also be missing.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to show the limits of the available data. Missing details stay unknown; “no matches” and “could not load” are different states.</p>
+              </div>
+            </article>
+
+            <article className="local-hub-methodology__tour-card">
+              <div className="local-hub-methodology__sample local-hub-methodology__sample--dealer-detail" aria-hidden="true">
+                <div className="local-hub-methodology__dealer-detail-head"><span>‹ Back to dealers</span><b>Nearby dealer</b><small>Address and contact details</small><div><i>Directions</i><i>Call</i></div></div>
+                <div className="local-hub-methodology__dealer-vehicle"><span>INVENTORY FOR {vehicle?.model.toUpperCase() ?? 'YOUR VEHICLE'}</span><b>{vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : 'Matching vehicle'}</b><small>Trim and listing details · Mileage/history where reported</small><strong>$45,300 <em>Reported MSRP $52,400</em></strong><i>View Autotrader listing ↗</i></div>
+              </div>
+              <div className="local-hub-methodology__tour-copy">
+                <p className="local-hub-methodology__tour-label">Dealer and vehicle details</p>
+                <h3>What is available at this seller?</h3>
+                <p>Choose a dealer to see its address, contact options, and matching vehicles. Each vehicle row brings together its asking price and reported details, with a path to the source listing.</p>
+                <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to move from a nearby seller to a specific vehicle you can verify. Inventory and availability can change, so confirm details with the dealer.</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section className="local-hub-methodology__validation" aria-labelledby="local-hub-methodology-validation-title">
+          <p className="local-hub-methodology__eyebrow">Product validation</p>
+          <h2 id="local-hub-methodology-validation-title">Keep each module tied to a shopper task.</h2>
+          <p>A module earns its place when it helps someone answer a distinct question with the same search data.</p>
+          <dl>
+            <div><dt>Find</dt><dd>Can shoppers spot nearby sellers and understand travel distance?</dd></div>
+            <div><dt>Compare</dt><dd>Can they scan listings and understand price positions without confusing asking price, MSRP, or mileage?</dd></div>
+            <div><dt>Verify</dt><dd>Can they move from a dealer to a specific listing and confirm its reported details?</dd></div>
+            <div><dt>Trust</dt><dd>Do counts, filters, map pins, chart points, freshness, and coverage describe the same returned inventory?</dd></div>
+          </dl>
+        </section>
+
         <section>
           <h2>Where listings come from</h2>
           <p>The Hub uses current dealer listings supplied through Autotrader. Results can change as listings are added, updated, sold, or removed. The total shown reflects matching listings returned for the selected vehicle, ZIP code, radius, and filters.</p>

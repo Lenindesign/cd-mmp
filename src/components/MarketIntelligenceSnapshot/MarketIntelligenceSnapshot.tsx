@@ -63,7 +63,8 @@ export interface MarketSnapshotFilteredInventorySummary {
 const DEALER_RADIUS_OPTIONS: DealerRadius[] = [10, 25, 50, 75];
 type LocalDealSort = 'deal' | 'price' | 'savings' | 'distance' | 'mileage' | 'days';
 type LocalDealPriceFilter = 'any' | 'below-typical' | 'within-typical' | 'above-typical' | 'not-enough' | 'at-or-under-market' | 'below-target' | 'great-price';
-type LocalDealQualityFilter = 'all' | 'one-owner' | 'no-accidents' | 'under-30000-miles';
+type LocalDealQualityFilter = 'all' | 'one-owner' | 'no-accidents';
+type LocalDealMileageFilter = 'all' | 'under-30000' | '30000-60000' | '60000-100000' | 'over-100000' | 'not-reported';
 type LocalDealDaysFilter = 'any' | 'under-30' | '30-60' | 'over-60' | 'not-reported';
 type ExteriorColorFamily = 'Black' | 'Blue' | 'Brown' | 'Gold' | 'Gray' | 'Green' | 'Orange' | 'Purple' | 'Red' | 'Silver' | 'White' | 'Yellow' | 'Other' | 'Unknown';
 
@@ -116,54 +117,12 @@ interface BuyerGuidance {
 }
 
 const DEAL_RANGE_OPTIONS: Array<{ value: LocalDealPriceFilter; label: string; tone?: string }> = [
-  { value: 'any', label: 'Any Deal Range' },
+  { value: 'any', label: 'Any' },
   { value: 'below-typical', label: 'Below Typical Asking Price', tone: 'great' },
   { value: 'within-typical', label: 'Within Typical Range', tone: 'fair' },
   { value: 'above-typical', label: 'Above Typical Asking Price', tone: 'above' },
   { value: 'not-enough', label: 'Not Enough Comparables', tone: 'unrated' },
 ];
-
-function DealRangeFilter({ value, onChange }: { value: LocalDealPriceFilter; onChange: (value: LocalDealPriceFilter) => void }) {
-  const detailsRef = useRef<HTMLDetailsElement>(null);
-  const summaryRef = useRef<HTMLElement>(null);
-  const selected = DEAL_RANGE_OPTIONS.find((option) => option.value === value) ?? DEAL_RANGE_OPTIONS[0];
-  return (
-    <details
-      className="market-snapshot__deal-range-filter"
-      ref={detailsRef}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          detailsRef.current?.removeAttribute('open');
-          summaryRef.current?.focus();
-        }
-      }}
-    >
-      <summary ref={summaryRef} aria-label={`Deal range: ${selected.label}`}>
-        {selected.tone && <span className={`market-snapshot__deal-range-dot market-snapshot__deal-range-dot--${selected.tone}`} aria-hidden="true" />}
-        <span>{selected.label}</span><span className="market-snapshot__deal-range-chevron" aria-hidden="true" />
-      </summary>
-      <div className="market-snapshot__deal-range-options" role="listbox" aria-label="Deal range">
-        {DEAL_RANGE_OPTIONS.map((option) => (
-          <button
-            type="button"
-            role="option"
-            aria-selected={value === option.value}
-            className="market-snapshot__deal-range-option"
-            key={option.value}
-            onClick={() => {
-              onChange(option.value);
-              detailsRef.current?.removeAttribute('open');
-              summaryRef.current?.focus();
-            }}
-          >
-            {option.tone && <span className={`market-snapshot__deal-range-dot market-snapshot__deal-range-dot--${option.tone}`} aria-hidden="true" />}
-            <span>{option.label}</span>
-          </button>
-        ))}
-      </div>
-    </details>
-  );
-}
 
 const formatMileageValue = (mileage?: number) =>
   mileage !== undefined ? `${mileage.toLocaleString()} mi` : 'Mileage not reported';
@@ -687,8 +646,12 @@ const MarketIntelligenceSnapshot = ({
   ) as LocalDealPriceFilter);
   const [localDealMaxPrice, setLocalDealMaxPrice] = useState<number | null>(() => getUrlMaxPrice());
   const [localDealQualityFilter, setLocalDealQualityFilter] = useState<LocalDealQualityFilter>(() => getUrlFilter(
-    'quality', ['all', 'one-owner', 'no-accidents', 'under-30000-miles'], 'all'
+    'quality', ['all', 'one-owner', 'no-accidents'], 'all'
   ) as LocalDealQualityFilter);
+  const [localDealMileageFilter, setLocalDealMileageFilter] = useState<LocalDealMileageFilter>(() => getUrlFilter(
+    'mileage', ['all', 'under-30000', '30000-60000', '60000-100000', 'over-100000', 'not-reported'],
+    syncFiltersWithUrl && searchParams.get('quality') === 'under-30000-miles' ? 'under-30000' : 'all'
+  ) as LocalDealMileageFilter);
   const [localDealDaysFilter, setLocalDealDaysFilter] = useState<LocalDealDaysFilter>(() => getUrlFilter(
     'days', ['any', 'under-30', '30-60', 'over-60', 'not-reported'], 'any'
   ) as LocalDealDaysFilter);
@@ -793,11 +756,19 @@ const MarketIntelligenceSnapshot = ({
     const urlMaxPrice = Number(searchParams.get('maxPrice'));
     const maxPrice = Number.isFinite(urlMaxPrice) && urlMaxPrice > 0 ? Math.floor(urlMaxPrice) : null;
     setLocalDealMaxPrice(maxPrice);
-    setLocalDealQualityFilter(read('quality', ['all', 'one-owner', 'no-accidents', 'under-30000-miles'], 'all') as LocalDealQualityFilter);
+    const hasLegacyMileageFilter = searchParams.get('quality') === 'under-30000-miles';
+    setLocalDealQualityFilter(read('quality', ['all', 'one-owner', 'no-accidents'], 'all') as LocalDealQualityFilter);
+    setLocalDealMileageFilter(read('mileage', ['all', 'under-30000', '30000-60000', '60000-100000', 'over-100000', 'not-reported'], hasLegacyMileageFilter ? 'under-30000' : 'all') as LocalDealMileageFilter);
     setLocalDealDaysFilter(read('days', ['any', 'under-30', '30-60', 'over-60', 'not-reported'], 'any') as LocalDealDaysFilter);
     const color = searchParams.get('color')?.split(',')[0];
     setLocalDealColor(EXTERIOR_COLOR_ORDER.includes(color as ExteriorColorFamily) ? color as ExteriorColorFamily : 'all');
-  }, [experience, searchParams, syncFiltersWithUrl]);
+    if (syncFiltersWithUrl && hasLegacyMileageFilter) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('quality');
+      if (!nextParams.has('mileage')) nextParams.set('mileage', 'under-30000');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [experience, searchParams, setSearchParams, syncFiltersWithUrl]);
 
   const updateLocalFilterPreservingScroll = (update: () => void) => {
     const modalBody = document.querySelector<HTMLElement>('.market-intelligence-modal__body');
@@ -829,6 +800,10 @@ const MarketIntelligenceSnapshot = ({
     setLocalDealQualityFilter(value);
     writeUrlFilter('quality', value, 'all');
   });
+  const changeLocalDealMileageFilter = (value: LocalDealMileageFilter) => updateLocalFilterPreservingScroll(() => {
+    setLocalDealMileageFilter(value);
+    writeUrlFilter('mileage', value, 'all');
+  });
   const changeLocalDealDaysFilter = (value: LocalDealDaysFilter) => updateLocalFilterPreservingScroll(() => {
     setLocalDealDaysFilter(value);
     writeUrlFilter('days', value, 'any');
@@ -842,6 +817,7 @@ const MarketIntelligenceSnapshot = ({
     setLocalDealPriceFilter('any');
     setLocalDealMaxPrice(null);
     setLocalDealQualityFilter('all');
+    setLocalDealMileageFilter('all');
     setLocalDealDaysFilter('any');
     setLocalDealColor('all');
     setSelectedMapDealerId(null);
@@ -849,7 +825,7 @@ const MarketIntelligenceSnapshot = ({
 
     if (syncFiltersWithUrl) {
       const nextParams = new URLSearchParams(searchParams);
-      ['trim', 'price', 'maxPrice', 'quality', 'days', 'color'].forEach((key) => nextParams.delete(key));
+      ['trim', 'price', 'maxPrice', 'quality', 'mileage', 'days', 'color'].forEach((key) => nextParams.delete(key));
       setSearchParams(nextParams, { replace: true });
     }
   });
@@ -983,6 +959,15 @@ const MarketIntelligenceSnapshot = ({
   }, [vehicle.galleryImages, vehicle.image]);
   const { statistics } = market;
   const isUsed = market.condition === 'used';
+  useEffect(() => {
+    if (isUsed) return;
+    if (localDealMileageFilter !== 'all') setLocalDealMileageFilter('all');
+    if (syncFiltersWithUrl && searchParams.has('mileage')) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('mileage');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [isUsed, localDealMileageFilter, searchParams, setSearchParams, syncFiltersWithUrl]);
   const marketDataSourceCopy = liveInventoryStatus === 'error'
     ? 'Live listings unavailable · no inventory shown'
     : liveInventoryStatus === 'loading' && market.dataSource === 'live'
@@ -1237,8 +1222,13 @@ const MarketIntelligenceSnapshot = ({
     .filter((match) => localDealMaxPrice === null || match.unit.price <= localDealMaxPrice)
     .filter((match) => localDealQualityFilter === 'all'
       || (localDealQualityFilter === 'one-owner' && match.unit.owners === 1)
-      || (localDealQualityFilter === 'no-accidents' && match.unit.accidents === 0)
-      || (localDealQualityFilter === 'under-30000-miles' && (match.unit.mileage ?? Infinity) <= 30000))
+      || (localDealQualityFilter === 'no-accidents' && match.unit.accidents === 0))
+    .filter((match) => !isUsed || localDealMileageFilter === 'all'
+      || (localDealMileageFilter === 'under-30000' && match.unit.mileage !== undefined && match.unit.mileage < 30000)
+      || (localDealMileageFilter === '30000-60000' && match.unit.mileage !== undefined && match.unit.mileage >= 30000 && match.unit.mileage < 60000)
+      || (localDealMileageFilter === '60000-100000' && match.unit.mileage !== undefined && match.unit.mileage >= 60000 && match.unit.mileage <= 100000)
+      || (localDealMileageFilter === 'over-100000' && match.unit.mileage !== undefined && match.unit.mileage > 100000)
+      || (localDealMileageFilter === 'not-reported' && match.unit.mileage === undefined))
     .filter((match) => localDealDaysFilter === 'any'
       || (localDealDaysFilter === 'under-30' && match.unit.daysOnLot !== undefined && match.unit.daysOnLot < 30)
       || (localDealDaysFilter === '30-60' && match.unit.daysOnLot !== undefined && match.unit.daysOnLot >= 30 && match.unit.daysOnLot <= 60)
@@ -1277,10 +1267,11 @@ const MarketIntelligenceSnapshot = ({
         || localDealPriceFilter !== 'any'
         || localDealMaxPrice !== null
         || localDealQualityFilter !== 'all'
+        || (isUsed && localDealMileageFilter !== 'all')
         || localDealDaysFilter !== 'any'
         || localDealColor !== 'all',
     };
-  }, [localDealColor, localDealDaysFilter, localDealMaxPrice, localDealPriceFilter, localDealQualityFilter, localDealTrim, sortedLocalMatches]);
+  }, [isUsed, localDealColor, localDealDaysFilter, localDealMaxPrice, localDealMileageFilter, localDealPriceFilter, localDealQualityFilter, localDealTrim, sortedLocalMatches]);
 
   const activeLocalFilterChips: Array<{ key: string; label: string; remove: () => void }> = [];
   if (localDealTrim !== 'all') {
@@ -1295,7 +1286,7 @@ const MarketIntelligenceSnapshot = ({
   }
   if (localDealPriceFilter !== 'any') {
     const priceLabels: Record<LocalDealPriceFilter, string> = {
-      any: 'Any price',
+      any: 'Any',
       'below-typical': 'Below typical asking price',
       'within-typical': 'Within typical range',
       'above-typical': 'Above typical asking price',
@@ -1314,7 +1305,7 @@ const MarketIntelligenceSnapshot = ({
   }
   if (localDealDaysFilter !== 'any') {
     const daysLabels: Record<LocalDealDaysFilter, string> = {
-      any: 'Any listing age',
+      any: 'Any',
       'under-30': 'Under 30 days',
       '30-60': '30–60 days',
       'over-60': 'Over 60 days',
@@ -1324,12 +1315,21 @@ const MarketIntelligenceSnapshot = ({
   }
   if (localDealQualityFilter !== 'all') {
     const qualityLabels: Record<LocalDealQualityFilter, string> = {
-      all: 'Any history',
+      all: 'Any',
       'one-owner': 'One owner',
       'no-accidents': 'No reported accidents',
-      'under-30000-miles': 'Under 30,000 miles',
     };
     activeLocalFilterChips.push({ key: 'quality', label: `History: ${qualityLabels[localDealQualityFilter]}`, remove: () => changeLocalDealQualityFilter('all') });
+  }
+  if (isUsed && localDealMileageFilter !== 'all') {
+    const mileageLabels: Record<Exclude<LocalDealMileageFilter, 'all'>, string> = {
+      'under-30000': 'Under 30,000 mi',
+      '30000-60000': '30,000–59,999 mi',
+      '60000-100000': '60,000–100,000 mi',
+      'over-100000': 'Over 100,000 mi',
+      'not-reported': 'Not reported',
+    };
+    activeLocalFilterChips.push({ key: 'mileage', label: `Mileage: ${mileageLabels[localDealMileageFilter]}`, remove: () => changeLocalDealMileageFilter('all') });
   }
 
   const nextDealerRadius = DEALER_RADIUS_OPTIONS.find((option) => option > radiusMiles);
@@ -1986,7 +1986,7 @@ const MarketIntelligenceSnapshot = ({
     <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
       <span>Exterior color</span>
       <select value={localDealColor} onChange={(event) => changeLocalDealColor(event.target.value as ExteriorColorFamily | 'all')}>
-        <option value="all">All colors</option>
+        <option value="all">All</option>
         {localColorOptions.map(({ color, count }) => (
           <option key={color} value={color}>{color === 'Other' ? 'Other reported color' : color} ({count})</option>
         ))}
@@ -1994,21 +1994,87 @@ const MarketIntelligenceSnapshot = ({
     </label>
   );
 
+  const renderUnifiedSortFilter = () => (
+    <div className="market-snapshot__sort-with-help">
+      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
+        <span>Sort by</span>
+        <select value={localDealSort} onChange={(event) => changeLocalDealSort(event.target.value as LocalDealSort)}>
+          <option value="deal">Best overall value</option>
+          <option value="price">Lowest asking price</option>
+          <option value="distance">Closest dealer</option>
+          {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
+        </select>
+      </label>
+    </div>
+  );
+
+  const renderUnifiedFilterRail = () => (
+    <div className="market-snapshot__local-deal-filter-rail" role="group" aria-label="Filter local inventory" tabIndex={0}>
+      <label className="market-snapshot__local-deal-trim-filter">
+        <span>Trim</span>
+        <select value={localDealTrim} onChange={(event) => changeLocalDealTrim(event.target.value)}>
+          <option value="all">All</option>
+          {localDealTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
+        </select>
+      </label>
+      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+        <span>Deal range</span>
+        <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
+          {DEAL_RANGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-days-filter">
+        <span>Days on lot</span>
+        <select value={localDealDaysFilter} onChange={(event) => changeLocalDealDaysFilter(event.target.value as LocalDealDaysFilter)}>
+          <option value="any">Any</option>
+          <option value="under-30">Under 30 days</option>
+          <option value="30-60">30–60 days</option>
+          <option value="over-60">Over 60 days</option>
+          <option value="not-reported">Not reported</option>
+        </select>
+      </label>
+      {renderExteriorColorFilter()}
+      {isUsed && (
+        <>
+          <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+            <span>Quality</span>
+            <select value={localDealQualityFilter} onChange={(event) => changeLocalDealQualityFilter(event.target.value as LocalDealQualityFilter)}>
+              <option value="all">Any</option>
+              <option value="one-owner">One owner</option>
+              <option value="no-accidents">No reported accidents</option>
+            </select>
+          </label>
+          <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-mileage-filter">
+            <span>Mileage</span>
+            <select value={localDealMileageFilter} onChange={(event) => changeLocalDealMileageFilter(event.target.value as LocalDealMileageFilter)}>
+              <option value="all">Any</option>
+              <option value="under-30000">Under 30,000 mi</option>
+              <option value="30000-60000">30,000–59,999 mi</option>
+              <option value="60000-100000">60,000–100,000 mi</option>
+              <option value="over-100000">Over 100,000 mi</option>
+              <option value="not-reported">Not reported</option>
+            </select>
+          </label>
+        </>
+      )}
+      <span className="market-snapshot__local-deal-filter-scroll-hint" aria-hidden="true">›</span>
+    </div>
+  );
+
+  const renderUnifiedToolbarUtilities = () => (
+    <div className="market-snapshot__local-deal-toolbar-utilities">
+      {renderMarketLocationForm()}
+      {renderLocalViewToggle()}
+    </div>
+  );
+
   const localDealToolbar = (
     <div className="market-snapshot__local-deal-toolbar market-snapshot__local-deal-toolbar--fullscreen">
       {experience === 'unified' ? (
         <>
-        <div className="market-snapshot__sort-with-help">
-          <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
-            <span>Sort by</span>
-            <select value={localDealSort} onChange={(event) => changeLocalDealSort(event.target.value as LocalDealSort)}>
-              <option value="deal">Best overall value</option>
-              <option value="price">Lowest asking price</option>
-              <option value="distance">Closest dealer</option>
-              {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
-            </select>
-          </label>
-        </div>
+          {renderUnifiedSortFilter()}
+          {renderUnifiedFilterRail()}
+          {renderUnifiedToolbarUtilities()}
         </>
       ) : (
         <div className="market-snapshot__local-deal-sort" role="group" aria-label="Sort local matches">
@@ -2026,48 +2092,44 @@ const MarketIntelligenceSnapshot = ({
           ))}
         </div>
       )}
-      <label className="market-snapshot__local-deal-trim-filter">
-        <span>Trim</span>
-        <select value={localDealTrim} onChange={(event) => changeLocalDealTrim(event.target.value)}>
-          <option value="all">All trims</option>
-          {localDealTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
-        </select>
-      </label>
-      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
-        <span>Deal range</span>
-        {experience === 'unified' ? <DealRangeFilter value={localDealPriceFilter} onChange={changeLocalDealPriceFilter} /> : (
+      {experience !== 'unified' && <>
+        <label className="market-snapshot__local-deal-trim-filter">
+          <span>Trim</span>
+          <select value={localDealTrim} onChange={(event) => changeLocalDealTrim(event.target.value)}>
+            <option value="all">All</option>
+            {localDealTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
+          </select>
+        </label>
+        <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+          <span>Deal range</span>
           <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
-            <option value="any">Any price</option>
+            <option value="any">Any</option>
             <option value="great-price">Below local range</option>
             <option value="at-or-under-market">At or under market</option>
             <option value="below-target">At or below typical range</option>
           </select>
-        )}
-      </label>
-      <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-days-filter">
-        <span>Days on lot</span>
-        <select value={localDealDaysFilter} onChange={(event) => changeLocalDealDaysFilter(event.target.value as LocalDealDaysFilter)}>
-          <option value="any">Any listing age</option>
-          <option value="under-30">Under 30 days</option>
-          <option value="30-60">30–60 days</option>
-          <option value="over-60">Over 60 days</option>
-          <option value="not-reported">Not reported</option>
-        </select>
-      </label>
-      {experience === 'unified' && renderExteriorColorFilter()}
-      {isUsed && (
-        <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
-          <span>Quality</span>
-          <select value={localDealQualityFilter} onChange={(event) => changeLocalDealQualityFilter(event.target.value as LocalDealQualityFilter)}>
-            <option value="all">Any history</option>
-            <option value="one-owner">One owner</option>
-            <option value="no-accidents">No reported accidents</option>
-            <option value="under-30000-miles">Under 30,000 miles</option>
+        </label>
+        <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-days-filter">
+          <span>Days on lot</span>
+          <select value={localDealDaysFilter} onChange={(event) => changeLocalDealDaysFilter(event.target.value as LocalDealDaysFilter)}>
+            <option value="any">Any</option>
+            <option value="under-30">Under 30 days</option>
+            <option value="30-60">30–60 days</option>
+            <option value="over-60">Over 60 days</option>
+            <option value="not-reported">Not reported</option>
           </select>
         </label>
-      )}
-      {experience === 'unified' && renderMarketLocationForm()}
-      {experience === 'unified' && renderLocalViewToggle()}
+        {isUsed && (
+          <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+            <span>Quality</span>
+            <select value={localDealQualityFilter} onChange={(event) => changeLocalDealQualityFilter(event.target.value as LocalDealQualityFilter)}>
+              <option value="all">Any</option>
+              <option value="one-owner">One owner</option>
+              <option value="no-accidents">No reported accidents</option>
+            </select>
+          </label>
+        )}
+      </>}
     </div>
   );
 
@@ -2380,18 +2442,30 @@ const MarketIntelligenceSnapshot = ({
                     ))}
                   </div>
                 )}
+                <div
+                  className={experience === 'unified'
+                    ? 'market-snapshot__local-deal-filter-rail'
+                    : 'market-snapshot__local-deal-filter-rail market-snapshot__local-deal-filter-rail--inline'}
+                  role={experience === 'unified' ? 'group' : undefined}
+                  aria-label={experience === 'unified' ? 'Filter local inventory' : undefined}
+                  tabIndex={experience === 'unified' ? 0 : undefined}
+                >
                 <label className="market-snapshot__local-deal-trim-filter">
                   <span>Trim</span>
                   <select value={localDealTrim} onChange={(event) => changeLocalDealTrim(event.target.value)}>
-                    <option value="all">All trims</option>
+                  <option value="all">All</option>
                     {localDealTrims.map((trim) => <option key={trim} value={trim}>{trim}</option>)}
                   </select>
                 </label>
                 <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
                   <span>Deal range</span>
-                  {experience === 'unified' ? <DealRangeFilter value={localDealPriceFilter} onChange={changeLocalDealPriceFilter} /> : (
+                  {experience === 'unified' ? (
                     <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
-                      <option value="any">Any price</option>
+                      {DEAL_RANGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  ) : (
+                    <select value={localDealPriceFilter} onChange={(event) => changeLocalDealPriceFilter(event.target.value as LocalDealPriceFilter)}>
+                      <option value="any">Any</option>
                       <option value="great-price">Below local range</option>
                       <option value="at-or-under-market">At or under market</option>
                       <option value="below-target">At or below typical range</option>
@@ -2401,7 +2475,7 @@ const MarketIntelligenceSnapshot = ({
                 <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-days-filter">
                   <span>Days on lot</span>
                   <select value={localDealDaysFilter} onChange={(event) => changeLocalDealDaysFilter(event.target.value as LocalDealDaysFilter)}>
-                    <option value="any">Any listing age</option>
+                    <option value="any">Any</option>
                     <option value="under-30">Under 30 days</option>
                     <option value="30-60">30–60 days</option>
                     <option value="over-60">Over 60 days</option>
@@ -2413,15 +2487,33 @@ const MarketIntelligenceSnapshot = ({
                   <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
                     <span>Quality</span>
                     <select value={localDealQualityFilter} onChange={(event) => changeLocalDealQualityFilter(event.target.value as LocalDealQualityFilter)}>
-                      <option value="all">Any history</option>
+                      <option value="all">Any</option>
                       <option value="one-owner">One owner</option>
                       <option value="no-accidents">No reported accidents</option>
-                      <option value="under-30000-miles">Under 30,000 miles</option>
                     </select>
                   </label>
                 )}
-                {experience === 'unified' && renderMarketLocationForm()}
-                {experience === 'unified' && activeLocalFilterChips.length === 0 && renderLocalViewToggle()}
+                {isUsed && (
+                  <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter market-snapshot__local-deal-mileage-filter">
+                    <span>Mileage</span>
+                    <select value={localDealMileageFilter} onChange={(event) => changeLocalDealMileageFilter(event.target.value as LocalDealMileageFilter)}>
+                      <option value="all">Any</option>
+                      <option value="under-30000">Under 30,000 mi</option>
+                      <option value="30000-60000">30,000–59,999 mi</option>
+                      <option value="60000-100000">60,000–100,000 mi</option>
+                      <option value="over-100000">Over 100,000 mi</option>
+                      <option value="not-reported">Not reported</option>
+                    </select>
+                  </label>
+                )}
+                {experience === 'unified' && <span className="market-snapshot__local-deal-filter-scroll-hint" aria-hidden="true">›</span>}
+                </div>
+                {experience === 'unified' && (
+                  <div className="market-snapshot__local-deal-toolbar-utilities">
+                    {renderMarketLocationForm()}
+                    {renderLocalViewToggle()}
+                  </div>
+                )}
               </div>
 
               <div className="market-snapshot__local-deals-content">
@@ -2454,7 +2546,6 @@ const MarketIntelligenceSnapshot = ({
                       <button type="button" className="market-snapshot__active-filter-clear" onClick={clearLocalDealFilters}>
                         Clear all
                       </button>
-                      {experience === 'unified' && renderLocalViewToggle()}
                     </div>
                   )}
                 </div>

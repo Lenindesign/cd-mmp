@@ -346,6 +346,7 @@ const VehicleMarketIntelligenceModal = ({
   const conditionToggleCounts = liveInventoryStatus === 'loading' || liveInventoryStatus === 'error'
     ? undefined
     : marketData.conditionCounts;
+  const nextRadiusMiles = ([10, 25, 50, 75] as const).find((radius) => radius > radiusMiles);
   if (!isOpen) return null;
 
   if (!marketData.bestPrice) {
@@ -384,6 +385,30 @@ const VehicleMarketIntelligenceModal = ({
             </div>
           </div>
           <div className="market-intelligence-modal__body" ref={modalBodyRef} onScroll={handleModalBodyScroll}>
+            {liveInventoryStatus === 'ready' && marketData.localInventory === 0 && (
+              <section className="market-intelligence-modal__empty-state container" role="status" aria-live="polite">
+                <div>
+                  <h3>No {marketData.condition} {vehicle.year} {vehicle.make} {vehicle.model} listings found in this area.</h3>
+                  <p>Try a wider search radius or switch conditions to see other local inventory.</p>
+                </div>
+                <div className="market-intelligence-modal__empty-actions">
+                  {nextRadiusMiles !== undefined && (
+                    <Button variant="outline" size="small" onClick={() => onRadiusChange(nextRadiusMiles)}>
+                      Search within {nextRadiusMiles} miles
+                    </Button>
+                  )}
+                  {showConditionToggle && onConditionChange && (
+                    <Button
+                      variant="primary"
+                      size="small"
+                      onClick={() => onConditionChange(marketData.condition === 'new' ? 'used' : 'new')}
+                    >
+                      Switch to {marketData.condition === 'new' ? 'used' : 'new'} listings
+                    </Button>
+                  )}
+                </div>
+              </section>
+            )}
             <MarketIntelligenceSnapshot
               vehicle={vehicle}
               location={location}
@@ -400,13 +425,13 @@ const VehicleMarketIntelligenceModal = ({
               idPrefix="market-intelligence-modal-local-signals"
               experience={experience}
             />
-            <p className="market-intelligence-modal__source-note container" role="status">
-              {liveInventoryStatus === 'loading'
-                ? 'Searching Autotrader for listings near this ZIP code…'
-                : liveInventoryStatus === 'error'
-                  ? `Live listings could not be loaded near ZIP ${location.zipCode ?? ''}. Try again or change the search area.`
-                  : 'No matching local listings were returned for this ZIP code and distance. Try another ZIP code or expand the search radius.'}
-            </p>
+            {liveInventoryStatus !== 'ready' && (
+              <p className="market-intelligence-modal__source-note container" role="status" aria-live="polite">
+                {liveInventoryStatus === 'loading'
+                  ? 'Searching Autotrader for listings near this ZIP code…'
+                  : `Live listings could not be loaded near ZIP ${location.zipCode ?? ''}. Try again or change the search area.`}
+              </p>
+            )}
           </div>
         </div>
       </div>,

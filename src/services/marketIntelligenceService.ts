@@ -340,8 +340,10 @@ const dedupeDealerInventory = (dealers: DealerWithScore[]) => {
     .filter((dealer) => dealer.inventory.length > 0);
 };
 
-export const getVehicleMarketCondition = (vehicle: Vehicle): VehicleCondition =>
-  vehicle.condition === 'used' || parseInt(vehicle.year, 10) < CURRENT_MODEL_YEAR ? 'used' : 'new';
+export const getVehicleMarketCondition = (vehicle: Vehicle): VehicleCondition => {
+  if (vehicle.condition === 'new' || vehicle.condition === 'used') return vehicle.condition;
+  return parseInt(vehicle.year, 10) < CURRENT_MODEL_YEAR ? 'used' : 'new';
+};
 
 const getAdjacentYearCount = ({
   vehicle,
