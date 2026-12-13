@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation as useRouterLocation, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { Award, ChevronLeft, ChevronRight, Images, X } from 'lucide-react';
@@ -564,6 +564,61 @@ const getRecommendationSignals = ({
 
   return signals.length > 0 ? signals.slice(0, 3) : ['local inventory benchmark'];
 };
+
+interface HorizontalFilterRailProps {
+  className: string;
+  children: ReactNode;
+  role?: string;
+  ariaLabel?: string;
+  tabIndex?: number;
+}
+
+function HorizontalFilterRail({ className, children, role, ariaLabel, tabIndex }: HorizontalFilterRailProps) {
+  const railRef = useRef<HTMLDivElement>(null);
+  const [hasMoreToScroll, setHasMoreToScroll] = useState(false);
+
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return undefined;
+
+    const updateScrollHint = () => {
+      const maxScrollLeft = rail.scrollWidth - rail.clientWidth;
+      setHasMoreToScroll(maxScrollLeft > 1 && rail.scrollLeft < maxScrollLeft - 1);
+    };
+
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateScrollHint);
+    const observeContents = () => {
+      if (!resizeObserver) return;
+      resizeObserver.disconnect();
+      resizeObserver.observe(rail);
+      Array.from(rail.children).forEach((child) => resizeObserver.observe(child));
+    };
+    const mutationObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+      observeContents();
+      updateScrollHint();
+    });
+
+    observeContents();
+    mutationObserver?.observe(rail, { childList: true, subtree: true, characterData: true });
+    rail.addEventListener('scroll', updateScrollHint, { passive: true });
+    window.addEventListener('resize', updateScrollHint);
+    updateScrollHint();
+
+    return () => {
+      mutationObserver?.disconnect();
+      resizeObserver?.disconnect();
+      rail.removeEventListener('scroll', updateScrollHint);
+      window.removeEventListener('resize', updateScrollHint);
+    };
+  }, []);
+
+  return (
+    <div ref={railRef} className={className} role={role} aria-label={ariaLabel} tabIndex={tabIndex}>
+      {children}
+      {hasMoreToScroll && <span className="market-snapshot__local-deal-filter-scroll-hint" aria-hidden="true">›</span>}
+    </div>
+  );
+}
 
 const MarketIntelligenceSnapshot = ({
   vehicle,
@@ -2009,7 +2064,7 @@ const MarketIntelligenceSnapshot = ({
   );
 
   const renderUnifiedFilterRail = () => (
-    <div className="market-snapshot__local-deal-filter-rail" role="group" aria-label="Filter local inventory" tabIndex={0}>
+    <HorizontalFilterRail className="market-snapshot__local-deal-filter-rail" role="group" ariaLabel="Filter local inventory" tabIndex={0}>
       <label className="market-snapshot__local-deal-trim-filter">
         <span>Trim</span>
         <select value={localDealTrim} onChange={(event) => changeLocalDealTrim(event.target.value)}>
@@ -2057,8 +2112,7 @@ const MarketIntelligenceSnapshot = ({
           </label>
         </>
       )}
-      <span className="market-snapshot__local-deal-filter-scroll-hint" aria-hidden="true">›</span>
-    </div>
+    </HorizontalFilterRail>
   );
 
   const renderUnifiedToolbarUtilities = () => (
@@ -2442,12 +2496,12 @@ const MarketIntelligenceSnapshot = ({
                     ))}
                   </div>
                 )}
-                <div
+                <HorizontalFilterRail
                   className={experience === 'unified'
                     ? 'market-snapshot__local-deal-filter-rail'
                     : 'market-snapshot__local-deal-filter-rail market-snapshot__local-deal-filter-rail--inline'}
                   role={experience === 'unified' ? 'group' : undefined}
-                  aria-label={experience === 'unified' ? 'Filter local inventory' : undefined}
+                  ariaLabel={experience === 'unified' ? 'Filter local inventory' : undefined}
                   tabIndex={experience === 'unified' ? 0 : undefined}
                 >
                 <label className="market-snapshot__local-deal-trim-filter">
@@ -2506,8 +2560,7 @@ const MarketIntelligenceSnapshot = ({
                     </select>
                   </label>
                 )}
-                {experience === 'unified' && <span className="market-snapshot__local-deal-filter-scroll-hint" aria-hidden="true">›</span>}
-                </div>
+                </HorizontalFilterRail>
                 {experience === 'unified' && (
                   <div className="market-snapshot__local-deal-toolbar-utilities">
                     {renderMarketLocationForm()}
