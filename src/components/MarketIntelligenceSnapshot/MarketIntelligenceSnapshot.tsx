@@ -1635,8 +1635,10 @@ const MarketIntelligenceSnapshot = ({
                 <section className="market-snapshot__inventory-chart" aria-labelledby={`${idPrefix}-inventory-chart-title`}>
                   <div className="market-snapshot__inventory-chart-heading">
                     <div>
-                      <h3 id={`${idPrefix}-inventory-chart-title`}>Local inventory at a glance</h3>
-                      <p>Compare asking prices with like-for-like local listings. Select a dot to see the comparison and listing details.</p>
+                      <h3 id={`${idPrefix}-inventory-chart-title`}>{isUsed ? 'Used prices and mileage' : 'New prices vs. reported MSRP'}</h3>
+                      <p>{isUsed
+                        ? 'Each dot is a local listing. Compare asking price with mileage, then select a dot for its details.'
+                        : 'Each dot compares asking price with reported MSRP. Dots near $0 are listed close to MSRP; select one to see details. Incentives are separate.'}</p>
                     </div>
                     <div className="market-snapshot__inventory-chart-legend" aria-label="Deal price legend">
                       <span className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--great">Below typical asking price</span>
@@ -1839,7 +1841,7 @@ const MarketIntelligenceSnapshot = ({
                   <p className="market-snapshot__inventory-chart-note">
                     {isUsed
                       ? `Lower asking prices appear to the left; lower vehicle mileage appears near the bottom. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because mileage was not reported. ` : ''}Price comparisons use local comparable asking prices, not sale prices.`
-                      : `Lower asking prices appear to the left; larger reported MSRP gaps appear higher. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because MSRP was not reported. ` : ''}MSRP context is separate from comparable asking prices.`}
+                      : `Lower asking prices appear to the left; larger reported MSRP gaps appear higher. Dots at $0 are listed at reported MSRP. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because MSRP was not reported. ` : ''}Available incentives can change the final price and are not included in this comparison.`}
                   </p>
                 </section>
   );

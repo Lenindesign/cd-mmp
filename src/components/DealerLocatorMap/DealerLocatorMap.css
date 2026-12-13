@@ -1202,7 +1202,7 @@
 .bottom-sheet__inventory-trim {
   font-family: var(--font-body);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-bold);
   color: var(--color-dark);
 }
 

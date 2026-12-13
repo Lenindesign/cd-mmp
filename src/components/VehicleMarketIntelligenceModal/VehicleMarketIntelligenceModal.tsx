@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type UIEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
@@ -64,12 +64,6 @@ interface DealerInsight {
   negotiationPotential: number;
   offerStrength: 'Strong' | 'Competitive' | 'Monitor';
   savingsVsMarket: number;
-}
-
-interface KpiCardData {
-  label: string;
-  value: string;
-  comparison: string;
 }
 
 interface TimelineMetric {
@@ -155,8 +149,6 @@ const marketWindowTabs: TabItem<MarketWindow>[] = windowOptions.map((option) => 
 }));
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-const formatSignedCurrency = (value: number) => `${value >= 0 ? '+' : '-'}${formatPrice(Math.abs(value))}`;
 
 const getLocalListingKey = ({ dealer, unit }: MarketInventoryMatch) => {
   if (unit.vin) return unit.vin;
@@ -263,6 +255,17 @@ const VehicleMarketIntelligenceModal = ({
   const handleModalBodyScroll = (event: UIEvent<HTMLDivElement>) => {
     const nextCompactState = event.currentTarget.scrollTop > 64;
     setIsHeaderCompact((current) => current === nextCompactState ? current : nextCompactState);
+  };
+  const handleHubSectionNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
+    const body = modalBodyRef.current;
+    const targetId = event.currentTarget.hash.slice(1);
+    const target = document.getElementById(targetId);
+    if (!body || !target) return;
+
+    event.preventDefault();
+    const targetTop = target.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+    body.scrollTo({ top: targetTop, behavior: 'smooth' });
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#${targetId}`);
   };
 
   useEffect(() => {
@@ -406,21 +409,9 @@ const VehicleMarketIntelligenceModal = ({
       dealScore * 0.62 + Math.min(100, inventoryPerDealer * 9) * 0.18 + Math.min(100, avgDaysOnLot * 1.25) * 0.2
     ), 35, 98);
     const selectedWindowLabel = windowOptions.find((option) => option.value === marketWindow)?.label ?? '90 days';
-    const priceRangeLabel = prices.length ? `${formatPrice(prices[0])}–${formatPrice(prices[prices.length - 1])}` : 'Not available';
     const currentAskingMedian = prices.length % 2 === 0 && prices.length > 1
       ? Math.round((prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2)
       : med;
-
-    const kpiCards: KpiCardData[] = [
-      { label: 'Average asking price', value: formatPrice(averageAskingPrice), comparison: `${localInventory} Autotrader listings in range` },
-      { label: 'Median asking price', value: formatPrice(currentAskingMedian), comparison: `Across ${localMarket.dealerCount} nearby dealers` },
-      { label: 'Local asking range', value: priceRangeLabel, comparison: 'Lowest to highest listed price' },
-      { label: 'Lowest current ask', value: bestPrice ? formatPrice(bestPrice.vehicle.price) : 'Not available', comparison: bestPrice ? `${formatSignedCurrency(bestPrice.savingsVsMarket)} vs. average asking price` : 'No matching listings' },
-      { label: 'Average listing MSRP', value: averageMsrp ? formatPrice(averageMsrp) : 'Not provided', comparison: averageMsrp ? 'From Autotrader listing records' : 'MSRP is not in the returned feed' },
-      { label: 'Local inventory', value: `${localInventory} listings`, comparison: `${localMarket.dealerCount} dealers within ${radiusMiles} miles` },
-      { label: 'Average days on lot', value: avgDaysOnLot > 0 ? `${avgDaysOnLot} days` : 'Not provided', comparison: avgDaysOnLot > 0 ? 'From current listing age' : 'Not included in the returned feed' },
-      { label: 'Price reductions', value: `${localMarket.statistics.priceDropCount} listings`, comparison: averageReduction ? `Average reported reduction ${formatPrice(averageReduction)}` : 'From listing price history' },
-    ];
 
     const timelineMetrics: TimelineMetric[] = [
       { label: 'Local inventory', trend: 'unavailable', trendLabel: 'Current', insight: `${localInventory} matching listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles.` },
@@ -449,6 +440,8 @@ const VehicleMarketIntelligenceModal = ({
       averageAskingPrice,
       avgDaysOnLot,
       localInventory,
+      dealerCount: localMarket.dealerCount,
+      feedUpdatedAt: localMarket.fetchedAt,
       condition: localMarket.condition,
       statistics: localMarket.statistics,
       qualityMatchCount: qualityMatches.length,
@@ -473,7 +466,6 @@ const VehicleMarketIntelligenceModal = ({
       currentAskingMedian,
       dealScore,
       opportunityScore,
-      kpiCards,
       timelineMetrics,
       alternatives,
       listings,
@@ -561,25 +553,29 @@ const VehicleMarketIntelligenceModal = ({
       : current.length < 3 ? [...current, listingKey] : current);
   };
 
-  const benchmarkRows = useMemo(
-    () => [
-      ...(marketData.averageMsrp ? [{ label: 'Average listing MSRP', value: marketData.averageMsrp, comparison: 'Reported in Autotrader listing records' }] : []),
-      { label: 'Median asking price', value: marketData.currentAskingMedian, comparison: 'Middle listed price in the returned local results' },
-      { label: 'Average asking price', value: marketData.averageAskingPrice, comparison: `Across returned listings within ${radiusMiles} miles` },
-      ...(marketData.bestPrice ? [{
-        label: 'Lowest current ask',
-        value: marketData.bestPrice.vehicle.price,
-        comparison: `${formatPrice(Math.abs(marketData.bestPrice.savingsVsMarket))} ${marketData.bestPrice.savingsVsMarket >= 0 ? 'below' : 'above'} the local average ask`,
-        emphasis: true,
-      }] : []),
-      {
-        label: 'Highest local ask',
-        value: marketData.statistics.highPrice ?? marketData.averageAskingPrice,
-        comparison: 'Highest price among the returned listings',
-      },
-    ],
-    [marketData, radiusMiles]
-  );
+  const averageReportedMileage = useMemo(() => {
+    const values = marketData.listings.map(({ unit }) => unit.mileage).filter((value): value is number => value !== undefined && value >= 0);
+    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : undefined;
+  }, [marketData.listings]);
+  const benchmarkRows = useMemo(() => marketData.condition === 'used'
+    ? [
+        { label: 'Median asking price', value: formatPrice(marketData.currentAskingMedian), comparison: 'Half of returned listings ask less; half ask more.' },
+        {
+          label: 'Average reported mileage',
+          value: averageReportedMileage !== undefined ? `${averageReportedMileage.toLocaleString()} mi` : 'Not reported',
+          comparison: 'Mileage from the returned used listings; confirm each vehicle’s odometer.'
+        },
+      ]
+    : [
+        ...(marketData.averageMsrp
+          ? [{ label: 'Average reported MSRP', value: formatPrice(marketData.averageMsrp), comparison: 'MSRP reported in local listing records.' }]
+          : [{ label: 'Average asking price', value: formatPrice(marketData.averageAskingPrice), comparison: 'Current local listing prices; incentives and fees are separate.' }]),
+        ...(marketData.averageMsrp ? [{
+          label: 'Average ask vs. average MSRP',
+          value: `${marketData.averageAskingPrice >= marketData.averageMsrp ? '+' : '−'}${formatPrice(Math.abs(marketData.averageAskingPrice - marketData.averageMsrp))}`,
+          comparison: 'Local averages can reflect a different mix of trims and equipment; incentives and fees are separate.'
+        }] : []),
+      ], [averageReportedMileage, marketData]);
   const observedPriceGap = marketData.bestPrice
     ? Math.max(0, marketData.averageAskingPrice - marketData.bestPrice.vehicle.price)
     : 0;
@@ -597,17 +593,17 @@ const VehicleMarketIntelligenceModal = ({
         >
           <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
             <div className="market-intelligence-modal__header-main">
+              <div className="market-intelligence-modal__header-topline">
+                <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+                {showConditionToggle && (
+                  <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
+                )}
+              </div>
               <div className="market-intelligence-modal__hero-copy">
-                <div className="market-intelligence-modal__eyebrow-row">
-                  <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
-                  {showConditionToggle && (
-                    <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
-                  )}
-                </div>
                 <h2 id="market-intelligence-modal-title" className="market-intelligence-modal__title">
                   {vehicle.year} {vehicle.make} {vehicle.model}
                 </h2>
-                <p className="market-intelligence-modal__subhead">
+                <p className="market-intelligence-modal__header-status">
               {liveInventoryStatus === 'loading'
                 ? 'Searching local inventory'
                 : liveInventoryStatus === 'error'
@@ -665,20 +661,30 @@ const VehicleMarketIntelligenceModal = ({
       >
         <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
           <div className="market-intelligence-modal__header-main">
+            <div className="market-intelligence-modal__header-topline">
+              <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+              {showConditionToggle && (
+                <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
+              )}
+            </div>
             <div className="market-intelligence-modal__hero-copy">
-              <div className="market-intelligence-modal__eyebrow-row">
-                <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
-                {showConditionToggle && (
-                  <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
-                )}
-              </div>
               <h2 id="market-intelligence-modal-title" className="market-intelligence-modal__title">
                 {vehicle.year} {vehicle.make} {vehicle.model}
               </h2>
               <p className="market-intelligence-modal__subhead">
                 Your next {vehicle.make} {vehicle.model}. The whole local picture. {vehicle.bodyStyle} · <span className="market-intelligence-modal__subhead-radius">{radiusMiles} mi radius</span>.
               </p>
-              <p className="market-intelligence-modal__source-note">{marketData.sourceNote}</p>
+              <div className="market-intelligence-modal__header-context">
+                <p className="market-intelligence-modal__header-status">
+                  {marketData.isLive
+                    ? `${marketData.localInventory} matching ${marketData.condition} listings · ${marketData.dealerCount} dealers${marketData.feedUpdatedAt ? ` · Updated ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(marketData.feedUpdatedAt))}` : ''}`
+                    : `${marketData.localInventory} sample ${marketData.condition} listings · ${marketData.dealerCount} dealers`}
+                </p>
+                <details className="market-intelligence-modal__source-disclosure">
+                  <summary aria-label="About local listing data"><Info size={14} aria-hidden="true" /></summary>
+                  <p>{marketData.sourceNote}</p>
+                </details>
+              </div>
             </div>
             <div className="market-intelligence-modal__vehicle-rating" aria-label={`Car and Driver rating ${vehicle.staffRating} out of 10`}>
               <strong><span>{vehicle.staffRating}</span><small>/10</small></strong>
@@ -754,13 +760,21 @@ const VehicleMarketIntelligenceModal = ({
             onFilteredInventorySummaryChange={handleFilteredInventorySummaryChange}
           />
 
+          <nav className="market-intelligence-modal__section-nav" aria-label="Hub sections">
+            <a href="#market-intelligence-modal-local-signals-local-matches" onClick={handleHubSectionNavigation}>Inventory</a>
+            <a href="#market-intelligence-price-context" onClick={handleHubSectionNavigation}>Price context</a>
+            <a href="#market-intelligence-dealers" onClick={handleHubSectionNavigation}>Compare vehicles</a>
+            <a href="#market-intelligence-market-movement" onClick={handleHubSectionNavigation}>Market movement</a>
+            <a href="#market-intelligence-guidance" onClick={handleHubSectionNavigation}>Buyer guidance</a>
+          </nav>
+
           <div className="market-intelligence-modal__more-details">
             <div className="market-intelligence-modal__more-details-body">
-          <section className="market-intelligence-modal__section">
+          <section className="market-intelligence-modal__section" id="market-intelligence-price-context">
             <div className="market-intelligence-modal__section-head">
               <div>
-                <p className="market-intelligence-modal__section-kicker">Market-wide verdict</p>
-                <h3 className="market-intelligence-modal__section-title">Local asking prices range from {formatPrice(marketData.statistics.lowPrice ?? marketData.bestPrice.vehicle.price)} to {formatPrice(marketData.statistics.highPrice ?? marketData.bestPrice.vehicle.price)}.</h3>
+                <p className="market-intelligence-modal__section-kicker">Price context · {marketData.condition}</p>
+                <h3 className="market-intelligence-modal__section-title">{marketData.condition === 'used' ? 'Compare asking prices with mileage and history.' : 'Compare asking prices with reported MSRP.'}</h3>
                 <p className="market-intelligence-modal__source-note">
                   This read uses all {marketData.localInventory} matching local listings. The filters above narrow the map, list, and chart.
                 </p>
@@ -793,30 +807,12 @@ const VehicleMarketIntelligenceModal = ({
           <section className="market-intelligence-modal__section">
             <div className="market-intelligence-modal__section-head">
               <div>
-                <p className="market-intelligence-modal__section-kicker">Local snapshot</p>
-                <h3 className="market-intelligence-modal__section-title">The market at a glance</h3>
-              </div>
-            </div>
-            <div className="market-intelligence-modal__kpi-grid">
-              {marketData.kpiCards.map((card) => (
-                <article key={card.label} className="market-intelligence-modal__kpi-card">
-                  <div className="market-intelligence-modal__kpi-head">
-                    <span>{card.label}</span>
-                  </div>
-                  <strong>{card.value}</strong>
-                  <p>{card.comparison}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section className="market-intelligence-modal__section">
-            <div className="market-intelligence-modal__section-head">
-              <div>
-                <p className="market-intelligence-modal__section-kicker">What should I pay?</p>
-                <h3 className="market-intelligence-modal__section-title">Use the local asking range as your reference.</h3>
+                <p className="market-intelligence-modal__section-kicker">{marketData.condition === 'used' ? 'Used vehicle benchmark' : 'New vehicle benchmark'}</p>
+                <h3 className="market-intelligence-modal__section-title">A quick read on the current local prices.</h3>
                 <p className="market-intelligence-modal__source-note">
-                  Adjust for mileage, trim, equipment, and verified condition. Asking prices are not transaction prices.
+                  {marketData.condition === 'used'
+                    ? 'Compare matching trim, mileage, equipment, and reported history. Asking prices are not transaction prices.'
+                    : 'Compare the same trim and equipment; incentives and dealer fees can change the final cost.'}
                 </p>
               </div>
             </div>
@@ -825,28 +821,17 @@ const VehicleMarketIntelligenceModal = ({
                 {benchmarkRows.map((row) => (
                   <div
                     key={row.label}
-                    className={`market-intelligence-modal__ladder-row${row.emphasis ? ' market-intelligence-modal__ladder-row--emphasis' : ''}`}
+                    className="market-intelligence-modal__ladder-row"
                   >
                     <div className="market-intelligence-modal__ladder-copy">
                       <strong>{row.label}</strong>
                       <span>{row.comparison}</span>
                     </div>
-                    <strong className="market-intelligence-modal__ladder-value">{formatPrice(row.value)}</strong>
+                    <strong className="market-intelligence-modal__ladder-value">{row.value}</strong>
                   </div>
                 ))}
               </div>
-              <div className="market-intelligence-modal__stack-card">
-                <div className="market-intelligence-modal__callout">
-                  <span>Observed asking-price gap</span>
-                  <strong>{formatPrice(observedPriceGap)}</strong>
-                  <p>Difference between the local average ask and the lowest current ask. This is not a promised saving.</p>
-                </div>
-                <div className="market-intelligence-modal__callout">
-                  <span>Price position vs market</span>
-                  <strong>{marketData.bestPrice.savingsVsMarket >= 0 ? 'Below average ask' : 'Above average ask'}</strong>
-                  <p>The lowest current ask is {formatPrice(Math.abs(marketData.bestPrice.savingsVsMarket))} {marketData.bestPrice.savingsVsMarket >= 0 ? 'below' : 'above'} the local average asking price.</p>
-                </div>
-              </div>
+              <p className="market-intelligence-modal__source-note">Use the price context as a starting point, then match trim, mileage, equipment, and history. Asking prices are not final out-the-door prices.</p>
             </div>
           </section>
 
@@ -986,7 +971,7 @@ const VehicleMarketIntelligenceModal = ({
             )}
           </section>
 
-          <section className="market-intelligence-modal__section">
+          <section className="market-intelligence-modal__section" id="market-intelligence-market-movement">
             <div className="market-intelligence-modal__section-head market-intelligence-modal__section-head--controls">
               <div>
                 <p className="market-intelligence-modal__section-kicker">Market movement</p>
@@ -1005,7 +990,7 @@ const VehicleMarketIntelligenceModal = ({
               />
             </div>
             <div className="market-intelligence-modal__timeline-grid">
-              {marketData.timelineMetrics.map((metric) => (
+              {marketData.timelineMetrics.filter((metric) => metric.label.startsWith('Asking price movement')).map((metric) => (
                 <article key={metric.label} className="market-intelligence-modal__timeline-card">
                   <div className="market-intelligence-modal__timeline-head">
                     <strong>{metric.label}</strong>
@@ -1023,7 +1008,7 @@ const VehicleMarketIntelligenceModal = ({
             </div>
           </section>
 
-          <section className="market-intelligence-modal__section market-intelligence-modal__section--expert-tip">
+          <section className="market-intelligence-modal__section market-intelligence-modal__section--expert-tip" id="market-intelligence-guidance">
             <div className="market-intelligence-modal__section-head">
               <div>
                 <div className="market-intelligence-modal__expert-tip-header">
@@ -1035,62 +1020,23 @@ const VehicleMarketIntelligenceModal = ({
             </div>
             <div className="market-intelligence-modal__strategy-grid">
               <article className="market-intelligence-modal__strategy-card">
-                <strong>Current listing signal</strong>
-                <p>{marketData.statistics.priceDropCount} local listings report a price reduction; average time on lot is {marketData.avgDaysOnLot > 0 ? `${marketData.avgDaysOnLot} days` : 'not reported'}.</p>
+                <strong>Start with a comparable listing</strong>
+                <p>{marketData.bestPrice.dealer.name} has the lowest current asking price at {formatPrice(marketData.bestPrice.vehicle.price)}. Confirm its trim, equipment, condition, and availability.</p>
               </article>
               <article className="market-intelligence-modal__strategy-card">
-                <strong>Best listing to compare</strong>
-                <p>{marketData.bestPrice.dealer.name} has the lowest current asking price at {formatPrice(marketData.bestPrice.vehicle.price)}.</p>
-              </article>
-              <article className="market-intelligence-modal__strategy-card">
-                <strong>Ask for an out-the-door quote</strong>
-                <p>Request an itemized quote, then compare total cost with similar vehicles and equipment. The current listings do not support a precise offer amount.</p>
-              </article>
-              <article className="market-intelligence-modal__strategy-card">
-                <strong>Observed price gap</strong>
-                <p>The local average ask is {formatPrice(marketData.averageAskingPrice - marketData.bestPrice.vehicle.price) } above the lowest returned listing.</p>
-              </article>
-              <article className="market-intelligence-modal__strategy-card">
-                <strong>Compare before choosing</strong>
-                <p>Use matching year, trim, mileage, and reported vehicle history when comparing listings.</p>
-              </article>
-              <article className="market-intelligence-modal__strategy-card">
-                <strong>Listing history</strong>
-                <p>{marketData.priceTrend === undefined ? 'No dated price changes were returned for this search.' : `Listed prices changed ${formatPercent(marketData.priceTrend)} over the selected window.`}</p>
+                <strong>Ask for the out-the-door total</strong>
+                <p>Request an itemized quote, then compare taxes, dealer fees, incentives, financing, and equipment with similar vehicles.</p>
               </article>
             </div>
           </section>
 
-          <section className="market-intelligence-modal__section">
-            <div className="market-intelligence-modal__section-head">
-              <div>
-                <p className="market-intelligence-modal__section-kicker">Negotiation toolkit</p>
-                <h3 className="market-intelligence-modal__section-title">Ask for the same details from every seller.</h3>
-              </div>
-            </div>
+          <details className="market-intelligence-modal__section market-intelligence-modal__negotiation-details">
+            <summary><span>Negotiation toolkit</span><strong>Questions and details to take to the dealer</strong></summary>
             <div className="market-intelligence-modal__toolkit">
-              <dl className="market-intelligence-modal__toolkit-metrics">
-                <div>
-                  <dt>Lowest current ask</dt>
-                  <dd>{formatPrice(marketData.bestPrice.vehicle.price)}</dd>
-                </div>
-                <div>
-                  <dt>Highest local ask</dt>
-                  <dd>{formatPrice(Math.max(...marketData.dealerInsights.map((row) => row.vehicle.price)))}</dd>
-                </div>
-                <div>
-                  <dt>Average reported price reduction</dt>
-                  <dd>{marketData.averageReduction ? formatPrice(marketData.averageReduction) : 'Not provided'}</dd>
-                </div>
-                <div>
-                  <dt>Average days on lot</dt>
-                  <dd>{marketData.avgDaysOnLot > 0 ? `${marketData.avgDaysOnLot} days` : 'Not reported'}</dd>
-                </div>
-              </dl>
               <div className="market-intelligence-modal__toolkit-notes">
                 <article>
                   <h4>Listing age context</h4>
-                  <p>Returned listings average {marketData.avgDaysOnLot > 0 ? `${marketData.avgDaysOnLot} days on lot` : 'an unreported number of days on lot'}. Longer lot age can be a conversation starter, but does not guarantee a discount.</p>
+                  <p>{marketData.avgDaysOnLot > 0 ? `Listings average ${marketData.avgDaysOnLot} days on lot. ` : 'Listing age is not reported in this feed. '}Time listed can be a conversation starter, but does not guarantee a discount.</p>
                 </article>
                 <article>
                   <h4>Opening line</h4>
@@ -1102,7 +1048,7 @@ const VehicleMarketIntelligenceModal = ({
                 </article>
               </div>
             </div>
-          </section>
+          </details>
 
           <section className="market-intelligence-modal__section" id="market-intelligence-more-listings">
             <ForSaleNearYou

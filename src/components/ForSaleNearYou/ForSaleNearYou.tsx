@@ -198,7 +198,7 @@ const ForSaleNearYou = ({
                       <span className="for-sale__card-dealer-name">{listing.dealerName}</span>
                       <span className="for-sale__card-dealer-distance">Dealer distance: {listing.distance} miles away</span>
                     </div>
-                    {listing.dealerRating && (
+                    {typeof listing.dealerRating === 'number' && Number.isFinite(listing.dealerRating) && listing.dealerRating > 0 && (
                       <div className="for-sale__card-dealer-rating">
                         <span className="for-sale__card-dealer-stars">★ {listing.dealerRating.toFixed(1)}</span>
                       </div>
