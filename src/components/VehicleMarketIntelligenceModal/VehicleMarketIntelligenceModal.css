@@ -74,6 +74,25 @@
 .market-intelligence-modal__header--compact .market-intelligence-modal__hero-copy {
   grid-column: 1;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--spacing-3);
+}
+
+.market-intelligence-modal__header--compact .market-intelligence-modal__eyebrow-row {
+  display: contents;
+}
+
+.market-intelligence-modal__header--compact .market-intelligence-modal__title {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.market-intelligence-modal__header--compact .market-intelligence-modal__condition-toggle {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
 }
 
 .market-intelligence-modal__header--compact .market-intelligence-modal__vehicle-rating {
@@ -242,7 +261,7 @@
 }
 
 .market-intelligence-modal__eyebrow {
-  margin: 0 0 var(--spacing-1);
+  margin: 0;
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
@@ -250,6 +269,15 @@
   line-height: var(--line-height-none);
   text-transform: uppercase;
   color: var(--color-blue-cobalt);
+}
+
+.market-intelligence-modal__eyebrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  min-width: 0;
+  margin-bottom: var(--spacing-1);
 }
 
 .market-intelligence-modal__title {
@@ -261,6 +289,42 @@
   letter-spacing: -0.025em;
   text-wrap: balance;
   color: var(--color-black);
+}
+
+.market-intelligence-modal__condition-toggle {
+  display: inline-flex;
+  width: fit-content;
+  flex: 0 0 auto;
+  margin: 0 0 0 auto;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--color-gray-300);
+  border-radius: 6px;
+  background: var(--color-gray-50);
+}
+
+.market-intelligence-modal__condition-toggle button {
+  min-width: 48px;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-gray-700);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.market-intelligence-modal__condition-toggle button[aria-pressed="true"] {
+  background: var(--color-blue-cobalt);
+  color: var(--color-white);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.market-intelligence-modal__condition-toggle button:focus-visible {
+  outline: 3px solid var(--color-blue-cobalt);
+  outline-offset: 2px;
 }
 
 .market-intelligence-modal__subhead {
@@ -483,6 +547,43 @@
   margin-top: var(--spacing-8);
   padding-top: var(--spacing-8);
   border-top: 1px solid var(--color-gray-200);
+}
+
+.market-intelligence-modal__section.market-intelligence-modal__section--expert-tip {
+  margin-top: var(--spacing-8);
+  padding: var(--spacing-5);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--border-radius-lg);
+  background: var(--color-success-light);
+}
+
+.market-intelligence-modal__expert-tip-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-2);
+  color: var(--color-success);
+}
+
+.market-intelligence-modal__expert-tip-header svg {
+  flex: 0 0 auto;
+}
+
+.market-intelligence-modal__expert-tip-header p {
+  margin: 0;
+  color: var(--color-success);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-22);
+  font-weight: var(--font-weight-extrabold);
+  line-height: 1;
+}
+
+.market-intelligence-modal__section--expert-tip .market-intelligence-modal__section-head {
+  margin-bottom: var(--spacing-4);
+}
+
+.market-intelligence-modal__section--expert-tip .market-intelligence-modal__section-title {
+  line-height: var(--line-height-tight);
 }
 
 .market-intelligence-modal__section-kicker {
@@ -1408,6 +1509,10 @@
   .market-intelligence-modal__hero-copy {
     grid-column: 1;
     grid-row: 1;
+  }
+
+  .market-intelligence-modal__eyebrow-row {
+    flex-wrap: wrap;
   }
 
   .market-intelligence-modal__vehicle-rating {

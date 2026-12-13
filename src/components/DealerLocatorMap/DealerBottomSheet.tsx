@@ -3,6 +3,7 @@ import { X, Phone, Navigation, Star, Clock, Award, ExternalLink, Bookmark } from
 import type { DealerWithScore, VehicleInventoryItem } from '../../services/dealerService';
 import { formatPrice } from '../../services/dealerService';
 import { useAuth } from '../../contexts/AuthContext';
+import { useGoogleDealerRating } from '../../hooks/useGoogleDealerRating';
 import ExitIntentModal from '../ExitIntentModal/ExitIntentModal';
 import './DealerLocatorMap.css';
 
@@ -31,6 +32,7 @@ export const DealerDetailContent = ({
   const { user, isAuthenticated, addSavedVehicle, removeSavedVehicle } = useAuth();
   const [showSignUpModal, setShowSignUpModal] = useState(false);
   const [pendingSaveItem, setPendingSaveItem] = useState<VehicleInventoryItem | null>(null);
+  const { rating: googleRating, isLoading: isLoadingGoogleRating } = useGoogleDealerRating(dealer, true);
 
   const isVehicleSaved = (item: VehicleInventoryItem) => {
     const vehicleName = `${item.year} ${item.make} ${item.model} ${item.trim}`;
@@ -67,6 +69,12 @@ export const DealerDetailContent = ({
   };
 
   const getTodayHours = () => {
+    if (googleRating?.todayHours) {
+      const openStatus = googleRating.isOpen === undefined
+        ? ''
+        : googleRating.isOpen ? 'Open now · ' : 'Closed · ';
+      return `${openStatus}${googleRating.todayHours}`;
+    }
     if (!dealer.hours) return 'Hours not available';
     const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const today = days[new Date().getDay()];
@@ -119,9 +127,44 @@ export const DealerDetailContent = ({
         </div>
         
         <div className="bottom-sheet__rating">
-          <Star size={16} fill="var(--color-gold)" stroke="var(--color-gold)" />
-          <span className="bottom-sheet__rating-value">{dealer.rating.toFixed(1)}</span>
-          <span className="bottom-sheet__rating-count">({dealer.reviewCount.toLocaleString()} reviews)</span>
+          {googleRating && googleRating.rating > 0 ? (
+            <>
+              <Star size={16} fill="var(--color-gold)" stroke="var(--color-gold)" />
+              <span className="bottom-sheet__rating-value">{googleRating.rating.toFixed(1)}</span>
+              {googleRating.mapsUrl ? (
+                <a
+                  className="bottom-sheet__rating-count bottom-sheet__rating-count--source"
+                  href={googleRating.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Google Maps{googleRating.reviewCount > 0 ? ` · ${googleRating.reviewCount.toLocaleString()} reviews` : ''}
+                </a>
+              ) : (
+                <span className="bottom-sheet__rating-count">
+                  Google Maps{googleRating.reviewCount > 0 ? ` · ${googleRating.reviewCount.toLocaleString()} reviews` : ''}
+                </span>
+              )}
+            </>
+          ) : isLoadingGoogleRating ? (
+            <span className="bottom-sheet__rating-value">Loading Google Maps rating…</span>
+          ) : (
+            <>
+              <span className="bottom-sheet__rating-value">
+                {isLoadingGoogleRating ? 'Loading Google Maps rating…' : 'Google Maps rating unavailable'}
+              </span>
+              {!isLoadingGoogleRating && (
+                <a
+                  className="bottom-sheet__rating-count bottom-sheet__rating-count--source"
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${dealer.name}, ${dealer.address}, ${dealer.city}, ${dealer.state} ${dealer.zipCode}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Find dealer on Google Maps
+                </a>
+              )}
+            </>
+          )}
         </div>
       </header>
 

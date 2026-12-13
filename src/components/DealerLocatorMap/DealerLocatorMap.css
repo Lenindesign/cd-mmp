@@ -1093,6 +1093,10 @@
   color: var(--color-gray-500);
 }
 
+.bottom-sheet__rating-count--source {
+  text-underline-offset: 2px;
+}
+
 /* Quick action badges */
 .bottom-sheet__quick-actions {
   display: flex;

@@ -20,6 +20,7 @@ import {
 import type { LiveInventoryResponse } from '../../services/liveInventoryService';
 import type { Vehicle } from '../../services/vehicleService';
 import { getComparableAskingPrice } from '../../services/comparablePriceService';
+import { getVehicleIncentives } from '../../services/incentiveAdapter';
 import './MarketIntelligenceSnapshot.css';
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
@@ -1153,32 +1154,41 @@ const MarketIntelligenceSnapshot = ({
   ].filter(Boolean) as string[];
   const modelYear = parseInt(vehicle.year, 10);
   const getModelYearStatus = (count: number) => count >= 24 ? 'Strong' : count >= 10 ? 'Fair' : 'Weak';
-  const trendOrMileageFactor: FactorItem = isUsed
-    ? {
-        label: 'Typical Mileage',
-        value: statistics.averageMileage !== undefined
-          ? `${Math.round(statistics.averageMileage).toLocaleString()} mi`
-          : '—',
-        description: statistics.lowMileage !== undefined && statistics.highMileage !== undefined
-          ? `Range ${Math.round(statistics.lowMileage).toLocaleString()} to ${Math.round(statistics.highMileage).toLocaleString()} mi`
-          : 'Local mileage unavailable',
-        help: {
-          why: 'Used-car prices only make sense when you also account for how many miles are on the car.',
-          action: 'Compare mileage against the typical local listing before judging the price.',
-        },
-      }
-    : {
-        label: 'Recent Price Cuts',
-        value: `${statistics.priceDropCount} listings`,
-        description: averagePriceReduction > 0
-          ? `Average reduction ${formatPrice(averagePriceReduction)}`
-          : 'Reported by local listings',
-        help: {
-          why: 'Autotrader reports price reductions and may include previous asking prices for a listing.',
-          action: 'Compare the current ask with the previous listing price, then request the current out-the-door price.',
-        },
-        indicatorTone: statistics.priceDropCount > 0 ? 'success' : 'fair',
-      };
+  const recentPriceCutsFactor: FactorItem = {
+    label: 'Recent Price Cuts',
+    value: `${statistics.priceDropCount} listings`,
+    description: averagePriceReduction > 0
+      ? `Average reduction ${formatPrice(averagePriceReduction)}`
+      : 'Reported by local listings',
+    help: {
+      why: 'Autotrader reports price reductions and may include previous asking prices for a listing.',
+      action: 'Compare the current ask with the previous listing price, then request the current out-the-door price.',
+    },
+    indicatorTone: statistics.priceDropCount > 0 ? 'success' : 'fair',
+  };
+  const incentiveOffers = isUsed ? [] : getVehicleIncentives(vehicle.make, vehicle.model).incentives;
+  const currentTime = Date.now();
+  const incentiveOffer = incentiveOffers
+    .filter((offer) => Number.isFinite(Date.parse(offer.expirationDate)))
+    .sort((a, b) => {
+      const priority = (type: string) => type === 'cash' ? 0 : type === 'finance' ? 1 : type === 'lease' ? 2 : 3;
+      return priority(a.type) - priority(b.type) || Date.parse(b.expirationDate) - Date.parse(a.expirationDate);
+    })[0];
+  const incentiveIsCurrent = Boolean(incentiveOffer && Date.parse(incentiveOffer.expirationDate) >= currentTime);
+  const newVehicleIncentiveFactor: FactorItem = {
+    label: 'Special Offer',
+    value: incentiveOffer
+      ? incentiveOffer.title
+      : 'No current offer listed',
+    description: incentiveOffer
+      ? `${incentiveOffer.programName ?? 'Manufacturer offer'} · ${incentiveIsCurrent ? `through ${new Date(incentiveOffer.expirationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : `expired ${new Date(incentiveOffer.expirationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`}`
+      : 'No matching offer in the incentive database',
+    help: {
+      why: 'Manufacturer incentives can reduce the cost of a new vehicle, but programs have dates, eligibility rules, and trim restrictions.',
+      action: incentiveOffer?.programDescription ?? 'Check with a participating dealer for current offers and eligibility before buying.',
+    },
+    indicatorTone: 'success',
+  };
 
   const factors: FactorItem[] = [
     {
@@ -1210,9 +1220,7 @@ const MarketIntelligenceSnapshot = ({
       onValueClick: onSeeLocalInventory,
       onDescriptionClick: onSeeLocalInventory,
     },
-    isUsed
-      ? { ...trendOrMileageFactor, indicatorTone: 'success' }
-      : trendOrMileageFactor,
+    isUsed ? recentPriceCutsFactor : newVehicleIncentiveFactor,
       {
         label: 'Typical Days on Lot',
       value: market.averageDaysOnLot > 0 ? `${Math.round(market.averageDaysOnLot)} days` : 'Not provided',

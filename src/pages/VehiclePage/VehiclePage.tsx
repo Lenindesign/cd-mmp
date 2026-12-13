@@ -33,6 +33,7 @@ import {
   MARKET_LOCATION_OPTIONS,
   geocodeMarketLocationFromZip,
   resolveMarketLocationFromZip,
+  getVehicleMarketCondition,
   type DealerRadius,
 } from '../../services/marketIntelligenceService';
 import { fetchLiveInventoryForVehicle, mergeLiveInventoryPages, type LiveInventoryResponse } from '../../services/liveInventoryService';
@@ -131,7 +132,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const [isLoadingMoreInventory, setIsLoadingMoreInventory] = useState(false);
   const inventoryRequestController = useRef<AbortController | null>(null);
   const [calculatorTradeInEstimate, setCalculatorTradeInEstimate] = useState<CalculatorTradeInEstimate | null>(null);
-  
+
   // Use props if provided (for home page), otherwise use URL params
   const year = defaultYear || params.year;
   const make = defaultMake || params.make;
@@ -154,19 +155,30 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
     return () => { cancelled = true; };
   }, [marketHubOnly, routeZip]);
 
+  const slug = `${year}/${make}/${model}`;
+
+  const vehicle = useMemo(() => getVehicleBySlug(slug), [slug]);
+
+  const marketHubCondition = vehicle
+    ? searchParams.get('condition') === 'used' || searchParams.get('condition') === 'new'
+      ? searchParams.get('condition') as 'new' | 'used'
+      : getVehicleMarketCondition(vehicle)
+    : 'new';
+  const marketHubVehicle = useMemo(
+    () => vehicle && marketHubOnly ? { ...vehicle, condition: marketHubCondition } : vehicle,
+    [marketHubCondition, marketHubOnly, vehicle]
+  );
+
   useEffect(() => {
-    if (!marketHubOnly) return;
+    if (!marketHubOnly || !vehicle) return;
     const nextParams = new URLSearchParams(searchParams);
     if (marketLocation.zipCode) nextParams.set('zip', marketLocation.zipCode);
     nextParams.set('radius', String(marketIntelligenceRadius));
+    nextParams.set('condition', marketHubCondition);
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true });
     }
-  }, [marketHubOnly, marketLocation.zipCode, marketIntelligenceRadius, searchParams, setSearchParams]);
-  
-  const slug = `${year}/${make}/${model}`;
-  
-  const vehicle = useMemo(() => getVehicleBySlug(slug), [slug]);
+  }, [marketHubOnly, marketHubCondition, marketLocation.zipCode, marketIntelligenceRadius, searchParams, setSearchParams, vehicle]);
 
   useEffect(() => {
     if (!vehicle) return undefined;
@@ -405,6 +417,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const openLocalMarketHub = () => {
     const query = new URLSearchParams({ radius: String(marketIntelligenceRadius) });
     if (marketLocation.zipCode) query.set('zip', marketLocation.zipCode);
+    query.set('condition', getVehicleMarketCondition(vehicle));
     navigate(`/${vehicle.slug}/local-market-hub?${query.toString()}`);
   };
 
@@ -420,7 +433,13 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         <VehicleMarketIntelligenceModal
           isOpen={marketHubOnly || isMarketIntelligenceOpen}
           onClose={() => navigate(`/${vehicle.slug}`)}
-          vehicle={vehicle}
+          vehicle={marketHubVehicle ?? vehicle}
+          showConditionToggle
+          onConditionChange={(condition) => {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.set('condition', condition);
+            setSearchParams(nextParams);
+          }}
           location={marketLocation}
           radiusMiles={marketIntelligenceRadius}
           liveInventory={liveInventory}
@@ -446,7 +465,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         keywords={[vehicle.make, vehicle.model, vehicle.bodyStyle, vehicle.fuelType, 'car review', 'pricing']}
         structuredData={structuredData}
       />
-      
+
       {/* Google One Tap for non-authenticated users on high-intent pages */}
       {shouldShowOneTap && (
         <GoogleOneTap
@@ -459,7 +478,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           isAuthenticated={isAuthenticated}
         />
       )}
-      
+
       <main className="main">
         <Hero vehicle={vehicleData} animateButtons />
         <OfficialELotCarousel
@@ -469,12 +488,14 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           bodyStyle={vehicle.bodyStyle}
           location="Miami, FL"
           priceThreshold={vehicle.priceMax}
+          liveInventory={liveInventory}
+          liveInventoryStatus={liveInventoryStatus}
         />
-        
+
         {/* Content with Sidebar - Part 1 */}
         <div className="content-with-sidebar content-with-sidebar--no-bottom-padding">
           <div className="content-main">
-            <QuickSpecs 
+            <QuickSpecs
               specs={{
                 mpg: vehicle.mpg || 'N/A',
                 seating: vehicle.seatingCapacity ? `${vehicle.seatingCapacity} Seats` : 'N/A',
@@ -498,7 +519,7 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
               variant={marketSnapshotVariant}
               experience="decision-support"
             />
-            <VehicleOverview 
+            <VehicleOverview
               content={`The ${vehicle.make} ${vehicle.model} delivers ${vehicle.features?.slice(0, 2).join(' and ') || 'excellent value'}. With ${vehicle.horsepower || 'competitive'} horsepower and ${vehicle.mpg || 'efficient'} MPG, it's a compelling choice for buyers in this segment.`}
               highs={vehicle.features?.slice(0, 5) || undefined}
               year={parseInt(vehicle.year)}
@@ -522,38 +543,38 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           </div>
           <AdSidebar />
         </div>
-        
+
         {/* Full Width Ad Banner */}
-        <AdBanner 
+        <AdBanner
           imageUrl="https://hips.hearstapps.com/mtg-prod/693a37c1e2108b000272edd6/nissan.jpg"
           altText="Nissan Advertisement"
           link="https://www.nissanusa.com"
         />
-        
+
         {/* Full Width Ad Banner - After Incentives */}
-        <AdBanner 
+        <AdBanner
           imageUrl="https://hips.hearstapps.com/mtg-prod/693a37c1e2108b000272edd6/nissan.jpg"
           altText="Nissan Advertisement"
           link="https://www.nissanusa.com"
         />
-        
+
         {/* Content with Sidebar - Part 3 */}
         <div className="content-with-sidebar content-with-sidebar--no-bottom-padding">
           <div className="content-main">
-            <BuyingPotential 
+            <BuyingPotential
               bodyStyle={vehicle.bodyStyle}
               vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
               vehicleImage={vehicle.image}
             />
-            <VehicleRanking 
+            <VehicleRanking
               bodyStyle={vehicle.bodyStyle}
               currentVehicleId={vehicle.id}
               maxPrice={vehicle.priceMax + 15000}
               showScore={true}
             />
-            <MarketSpeed 
-              vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`} 
-              make={vehicle.make} 
+            <MarketSpeed
+              vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+              make={vehicle.make}
               model={vehicle.model}
               bodyStyle={vehicle.bodyStyle}
               msrp={vehicle.priceMin}
@@ -561,23 +582,23 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           </div>
           <AdSidebar />
         </div>
-        
+
         {/* Full Width Ad Banner - After MarketSpeed */}
-        <AdBanner 
+        <AdBanner
           imageUrl="https://hips.hearstapps.com/mtg-prod/693a37c1e2108b000272edd6/nissan.jpg"
           altText="Nissan Advertisement"
           link="https://www.nissanusa.com"
         />
-        
+
         <section id="pricing">
-          <TrimSelector 
+          <TrimSelector
             trims={trimData}
             subtitle={`The ${recommendedTrimName} trim provides the best balance of features and value for the ${vehicle.make} ${vehicle.model}.`}
             vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
           />
         </section>
-        
-        <Comparison 
+
+        <Comparison
           currentVehicle={{ make: vehicle.make, model: vehicle.model }}
         />
         {/* Dealer Locator Map */}
@@ -610,9 +631,9 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
           />
         </section>
       </main>
-      
+
       {/* Exit Intent Modal */}
-      <ExitIntentModal 
+      <ExitIntentModal
         vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
         vehicleImage={vehicle.image || 'https://hips.hearstapps.com/mtg-prod/659f9ed490e84500088bd486/012-2024-lamborghini-revuelto.jpg'}
         isOpen={isModalOpen}

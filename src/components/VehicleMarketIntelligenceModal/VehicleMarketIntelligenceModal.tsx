@@ -53,6 +53,8 @@ interface VehicleMarketIntelligenceModalProps {
   isLoadingMoreInventory?: boolean;
   requireLiveInventory?: boolean;
   experience?: MarketSnapshotExperience;
+  showConditionToggle?: boolean;
+  onConditionChange?: (condition: 'new' | 'used') => void;
 }
 
 interface DealerInsight {
@@ -226,6 +228,19 @@ const getBestInventoryUnit = (dealer: DealerWithScore, year: number, make: strin
   return match ?? dealer.inventory[0];
 };
 
+const ConditionToggle = ({
+  condition,
+  onChange,
+}: {
+  condition: 'new' | 'used';
+  onChange?: (condition: 'new' | 'used') => void;
+}) => (
+  <div className="market-intelligence-modal__condition-toggle" role="group" aria-label="Inventory condition">
+    <button type="button" aria-pressed={condition === 'new'} onClick={() => onChange?.('new')}>New</button>
+    <button type="button" aria-pressed={condition === 'used'} onClick={() => onChange?.('used')}>Used</button>
+  </div>
+);
+
 const VehicleMarketIntelligenceModal = ({
   isOpen,
   onClose,
@@ -240,6 +255,8 @@ const VehicleMarketIntelligenceModal = ({
   isLoadingMoreInventory,
   requireLiveInventory = false,
   experience = 'unified',
+  showConditionToggle = false,
+  onConditionChange,
 }: VehicleMarketIntelligenceModalProps) => {
   const modalBodyRef = useRef<HTMLDivElement>(null);
   const [isHeaderCompact, setIsHeaderCompact] = useState(false);
@@ -581,7 +598,12 @@ const VehicleMarketIntelligenceModal = ({
           <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
             <div className="market-intelligence-modal__header-main">
               <div className="market-intelligence-modal__hero-copy">
-                <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+                <div className="market-intelligence-modal__eyebrow-row">
+                  <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+                  {showConditionToggle && (
+                    <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
+                  )}
+                </div>
                 <h2 id="market-intelligence-modal-title" className="market-intelligence-modal__title">
                   {vehicle.year} {vehicle.make} {vehicle.model}
                 </h2>
@@ -644,7 +666,12 @@ const VehicleMarketIntelligenceModal = ({
         <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
           <div className="market-intelligence-modal__header-main">
             <div className="market-intelligence-modal__hero-copy">
-              <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+              <div className="market-intelligence-modal__eyebrow-row">
+                <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+                {showConditionToggle && (
+                  <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} onChange={onConditionChange} />
+                )}
+              </div>
               <h2 id="market-intelligence-modal-title" className="market-intelligence-modal__title">
                 {vehicle.year} {vehicle.make} {vehicle.model}
               </h2>
@@ -996,10 +1023,13 @@ const VehicleMarketIntelligenceModal = ({
             </div>
           </section>
 
-          <section className="market-intelligence-modal__section">
+          <section className="market-intelligence-modal__section market-intelligence-modal__section--expert-tip">
             <div className="market-intelligence-modal__section-head">
               <div>
-                <p className="market-intelligence-modal__section-kicker">Your next move</p>
+                <div className="market-intelligence-modal__expert-tip-header">
+                  <BadgeCheck size={24} aria-hidden="true" />
+                  <p>C/D Expert Tip:</p>
+                </div>
                 <h3 className="market-intelligence-modal__section-title">Walk in with a plan, not just a price.</h3>
               </div>
             </div>
@@ -1112,6 +1142,7 @@ const VehicleMarketIntelligenceModal = ({
             </div>
           </section>
 
+          {marketData.modelYearCounts.some(({ year, count }) => year !== Number(vehicle.year) && count > 0) && (
           <section className="market-intelligence-modal__section">
             <div className="market-intelligence-modal__section-head">
               <div>
@@ -1143,6 +1174,7 @@ const VehicleMarketIntelligenceModal = ({
               </article>
             </div>
           </section>
+          )}
 
           <section className="market-intelligence-modal__section">
             <div className="market-intelligence-modal__section-head">
