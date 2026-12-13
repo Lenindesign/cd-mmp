@@ -1,5 +1,6 @@
-import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { getVehicleBySlug, type Vehicle } from '../../services/vehicleService';
 import { addRecentlyViewed } from '../../services/recentlyViewedService';
@@ -109,6 +110,7 @@ const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
 const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVariant = 'full', marketHubOnly = false }: VehiclePageProps) => {
   const params = useParams<{ year: string; make: string; model: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeZipCandidate = searchParams.get('zip')?.replace(/\D/g, '').slice(0, 5) ?? '';
@@ -117,6 +119,10 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const initialRadius: DealerRadius = requestedRadius === 10 || requestedRadius === 25 || requestedRadius === 50 || requestedRadius === 75
     ? requestedRadius
     : 25;
+  const [marketHubConditionOverride, setMarketHubConditionOverride] = useState<'new' | 'used' | null>(() => {
+    const condition = searchParams.get('condition');
+    return condition === 'new' || condition === 'used' ? condition : null;
+  });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isTradeInModalOpen, setIsTradeInModalOpen] = useState(false);
   const [isMarketIntelligenceOpen, setIsMarketIntelligenceOpen] = useState(() => marketHubOnly || searchParams.get('marketExperience') === 'classic');
@@ -130,6 +136,11 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const [nextInventoryFirstRecord, setNextInventoryFirstRecord] = useState<number | null>(null);
   const [isLoadingMoreInventory, setIsLoadingMoreInventory] = useState(false);
   const inventoryRequestController = useRef<AbortController | null>(null);
+  const marketHubOpenerSelectorRef = useRef<string | null>(null);
+  const navigationState = location.state as {
+    localMarketHubOpenerSelector?: string;
+    restoreMarketHubFocusSelector?: string;
+  } | null;
   const [calculatorTradeInEstimate, setCalculatorTradeInEstimate] = useState<CalculatorTradeInEstimate | null>(null);
 
   // Use props if provided (for home page), otherwise use URL params
@@ -140,8 +151,36 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const marketExperience = searchParams.get('marketExperience') === 'classic' ? 'current' : 'unified';
 
   useEffect(() => {
-    if (searchParams.get('marketExperience') === 'classic') setIsMarketIntelligenceOpen(true);
+    if (marketHubOnly) return;
+    setIsMarketIntelligenceOpen(searchParams.get('marketExperience') === 'classic');
+  }, [marketHubOnly, searchParams]);
+
+  useEffect(() => {
+    const condition = searchParams.get('condition');
+    const routeCondition = condition === 'new' || condition === 'used' ? condition : null;
+    setMarketHubConditionOverride((current) => current === routeCondition ? current : routeCondition);
   }, [searchParams]);
+
+  useEffect(() => {
+    const selector = navigationState?.restoreMarketHubFocusSelector;
+    if (!selector) return undefined;
+
+    let frame = 0;
+    let attempts = 0;
+    const focusOpener = () => {
+      const opener = document.querySelector<HTMLElement>(selector);
+      if (opener?.isConnected && opener.getClientRects().length > 0) {
+        opener.focus({ preventScroll: true });
+        navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
+        return;
+      }
+      attempts += 1;
+      if (attempts < 90) frame = window.requestAnimationFrame(focusOpener);
+      else navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
+    };
+    frame = window.requestAnimationFrame(focusOpener);
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash, location.pathname, location.search, navigate, navigationState?.restoreMarketHubFocusSelector]);
 
   useEffect(() => {
     if (!marketHubOnly || !routeZip || routeZip.length !== 5) return undefined;
@@ -159,9 +198,11 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const vehicle = useMemo(() => getVehicleBySlug(slug), [slug]);
 
   const marketHubCondition = vehicle
-    ? searchParams.get('condition') === 'used' || searchParams.get('condition') === 'new'
-      ? searchParams.get('condition') as 'new' | 'used'
+    ? marketHubConditionOverride
+      ?? (searchParams.get('condition') === 'used' || searchParams.get('condition') === 'new'
+        ? searchParams.get('condition') as 'new' | 'used'
       : getVehicleMarketCondition(vehicle)
+      )
     : 'new';
   const marketHubVehicle = useMemo(
     () => vehicle && marketHubOnly ? { ...vehicle, condition: marketHubCondition } : vehicle,
@@ -413,11 +454,33 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
     reviewCount: vehicle.reviewCount,
   });
 
-  const openLocalMarketHub = () => {
+  const openLocalMarketHub = (event?: ReactMouseEvent<HTMLElement>) => {
+    const opener = event?.currentTarget;
+    if (opener) {
+      const classSelector = Array.from(opener.classList)
+        .map((className) => `.${CSS.escape(className)}`)
+        .join('');
+      marketHubOpenerSelectorRef.current = opener.id
+        ? `#${CSS.escape(opener.id)}`
+        : `${opener.tagName.toLowerCase()}${classSelector}`;
+    }
     const query = new URLSearchParams({ radius: String(marketIntelligenceRadius) });
     if (marketLocation.zipCode) query.set('zip', marketLocation.zipCode);
-    query.set('condition', getVehicleMarketCondition(vehicle));
-    navigate(`/${vehicle.slug}/local-market-hub?${query.toString()}`);
+    const condition = getVehicleMarketCondition(vehicle);
+    setMarketHubConditionOverride(condition);
+    query.set('condition', condition);
+    navigate(`/${vehicle.slug}/local-market-hub?${query.toString()}`, {
+      state: { localMarketHubOpenerSelector: marketHubOpenerSelectorRef.current },
+    });
+  };
+
+  const closeLocalMarketHub = () => {
+    const openerSelector = navigationState?.localMarketHubOpenerSelector ?? marketHubOpenerSelectorRef.current;
+    setIsMarketIntelligenceOpen(false);
+    navigate(`/${vehicle.slug}`, {
+      state: openerSelector ? { restoreMarketHubFocusSelector: openerSelector } : null,
+    });
+    marketHubOpenerSelectorRef.current = null;
   };
 
   if (marketHubOnly) {
@@ -431,10 +494,11 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         />
         <VehicleMarketIntelligenceModal
           isOpen={marketHubOnly || isMarketIntelligenceOpen}
-          onClose={() => navigate(`/${vehicle.slug}`)}
+          onClose={closeLocalMarketHub}
           vehicle={marketHubVehicle ?? vehicle}
           showConditionToggle
           onConditionChange={(condition) => {
+            setMarketHubConditionOverride(condition);
             const nextParams = new URLSearchParams(searchParams);
             nextParams.set('condition', condition);
             setSearchParams(nextParams);

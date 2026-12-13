@@ -329,15 +329,23 @@ const getAutotraderInventory = async (request: InventoryRequest): Promise<LiveIn
       })
       : [];
     const vhr = JSON.stringify(listing.vhrPreview ?? '').toUpperCase();
-    const history = Array.isArray(listing.pricingHistory) ? listing.pricingHistory : [];
-    const pricingHistory = history.flatMap(entry => {
+    const historyCandidates = [listing.pricingHistory, listing.priceHistory, listing.price_history, listing.priceChanges, listing.price_changes]
+      .filter(Array.isArray);
+    const history = historyCandidates.find(candidate => candidate.length > 0) ?? historyCandidates[0];
+    const pricingHistory = (Array.isArray(history) ? history : []).flatMap(entry => {
       const record = asRecord(entry);
-      const historyPrice = numericValue(record?.price);
-      const date = textValue(record?.date);
-      return historyPrice !== undefined && date && Number.isFinite(Date.parse(date))
+      const historyPrice = numericValue(record?.price ?? record?.amount ?? record?.value);
+      const rawDate = record?.date ?? record?.timestamp ?? record?.priceDate ?? record?.effectiveDate ?? record?.changedAt;
+      const timestamp = typeof rawDate === 'number' && Number.isFinite(rawDate)
+        ? new Date(Math.abs(rawDate) < 1e12 ? rawDate * 1000 : rawDate)
+        : undefined;
+      const date = timestamp
+        ? Number.isNaN(timestamp.getTime()) ? '' : timestamp.toISOString()
+        : textValue(rawDate);
+      return historyPrice !== undefined && historyPrice > 0 && date && Number.isFinite(Date.parse(date))
         ? [{ date, price: historyPrice }]
         : [];
-    });
+    }).sort((left, right) => Date.parse(left.date) - Date.parse(right.date));
     const priorPrices = pricingHistory.map(entry => entry.price);
     const ownerName = textValue(asRecord(location)?.name);
     const detailUrl = textValue(

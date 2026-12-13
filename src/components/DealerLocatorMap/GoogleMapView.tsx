@@ -37,6 +37,7 @@ interface GoogleMapViewProps {
   listingPhotosOnly?: boolean;
   sidebarContent?: ReactNode;
   sidebarTitle?: string;
+  sidebarHeadingMetric?: ReactNode;
   sidebarSummary?: ReactNode;
   fullscreenControls?: ReactNode;
   sidebarDetailContent?: ReactNode;
@@ -216,6 +217,7 @@ const GoogleMapView = ({
   searchRadiusMiles,
   sidebarContent,
   sidebarTitle = 'Dealers',
+  sidebarHeadingMetric,
   sidebarSummary,
   fullscreenControls,
   sidebarDetailContent,
@@ -227,12 +229,16 @@ const GoogleMapView = ({
 }: GoogleMapViewProps) => {
   const mapViewRef = useRef<HTMLDivElement>(null);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [isMapReady, setIsMapReady] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const inlineSidebar = showInlineSidebar && sidebarContent ? (
     <aside className="google-map-view__sidebar" aria-label={sidebarTitle}>
       <div className="google-map-view__sidebar-header">
-        <h2 className="google-map-view__sidebar-heading">{sidebarTitle}</h2>
+        <div className="google-map-view__sidebar-heading-row">
+          <h2 className="google-map-view__sidebar-heading">{sidebarTitle}</h2>
+          {sidebarHeadingMetric && <span className="google-map-view__sidebar-heading-metric">{sidebarHeadingMetric}</span>}
+        </div>
         {sidebarSummary && <div className="google-map-view__sidebar-summary" role="status" aria-live="polite">{sidebarSummary}</div>}
       </div>
       <div className="google-map-view__sidebar-content">{sidebarContent}</div>
@@ -314,7 +320,7 @@ const GoogleMapView = ({
             style={{ border: 0, width: '100%', height: '100%' }}
             title="Map preview"
           />
-          <div className="google-map-view__fallback-notice">
+          <div className="google-map-view__fallback-notice" role="status" aria-live="polite">
             <strong>Map unavailable right now</strong>
             <span>Dealer listings are available in the panel.</span>
           </div>
@@ -329,8 +335,10 @@ const GoogleMapView = ({
         {inlineSidebar}
         {inlineDetailSidebar}
         <div className="google-map-view__map-area">
-          <p>Unable to load map</p>
-          <p className="google-map-view__error-detail">{mapError}</p>
+          <div className="google-map-view__error-message" role="alert">
+            <strong>Map unavailable right now</strong>
+            <p>Switch to List to browse nearby dealers and their available vehicles.</p>
+          </div>
         </div>
       </div>
     );
@@ -347,7 +355,7 @@ const GoogleMapView = ({
         onLoad={() => console.log('Google Maps API loaded')}
         onError={(error) => {
           console.error('Google Maps API failed to load:', error);
-          setMapError('Check the Google Maps API key, billing, referrer restrictions, and enabled Maps JavaScript API.');
+          setMapError('Google Maps could not be loaded.');
         }}
       >
         <Map
@@ -362,6 +370,7 @@ const GoogleMapView = ({
           streetViewControl={false}
           fullscreenControl={true}
           className="google-map-view__map"
+          onTilesLoaded={() => setIsMapReady(true)}
         >
           <MapContent
             dealers={dealers}
@@ -376,6 +385,13 @@ const GoogleMapView = ({
           />
         </Map>
       </APIProvider>
+      {!isMapReady && (
+        <div className="google-map-view__loading" role="status" aria-live="polite">
+          <span className="google-map-view__loading-spinner" aria-hidden="true" />
+          <span>Loading map…</span>
+          <span className="google-map-view__loading-note">You can browse dealers in the list while it loads.</span>
+        </div>
+      )}
       </div>
 
       {/* Floating Sidebar for Fullscreen Mode */}

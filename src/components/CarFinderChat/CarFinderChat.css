@@ -892,6 +892,10 @@
     right: var(--spacing-4);
     padding: var(--spacing-3) var(--spacing-4);
   }
+
+  .car-finder-chat__fab--above-modal {
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
   
   .car-finder-chat__fab-label {
     display: none;

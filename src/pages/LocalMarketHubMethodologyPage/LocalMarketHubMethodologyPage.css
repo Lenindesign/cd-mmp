@@ -447,6 +447,30 @@
 .local-hub-methodology__validation dt { margin-bottom: 4px; color: #17608d; font-size: 0.76rem; font-weight: 800; text-transform: uppercase; }
 .local-hub-methodology__validation dd { margin: 0; color: #50565b; font-size: 0.9rem; line-height: 1.45; }
 
+.local-hub-methodology .local-hub-methodology__opportunities {
+  margin: 24px 0 12px;
+  padding: 24px;
+  border: 1px solid #d9e0e5;
+  border-radius: 12px;
+  background: #f8fafb;
+}
+
+.local-hub-methodology__opportunities .local-hub-methodology__eyebrow { margin: 0 0 7px; }
+.local-hub-methodology__opportunities h2 { margin-bottom: 7px; }
+.local-hub-methodology__opportunities-intro { max-width: 72ch; color: #59656e; }
+.local-hub-methodology__opportunity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.local-hub-methodology__opportunity-grid article { padding: 16px; border: 1px solid #dce4e9; border-radius: 8px; background: #fff; }
+.local-hub-methodology__opportunity-status { display: inline-flex; margin-bottom: 9px; color: #17608d; font-size: 0.7rem; font-weight: 750; letter-spacing: 0.035em; text-transform: uppercase; }
+.local-hub-methodology__opportunity-grid h3 { margin: 0 0 7px; font-size: 1rem; line-height: 1.35; }
+.local-hub-methodology__opportunity-grid article > p { margin: 0 0 12px; font-size: 0.9rem; }
+.local-hub-methodology__opportunity-grid dl { display: grid; gap: 8px; margin: 0; }
+.local-hub-methodology__opportunity-grid dl > div { padding-top: 8px; border-top: 1px solid #edf0f2; }
+.local-hub-methodology__opportunity-grid dt { margin-bottom: 2px; color: #17608d; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.035em; text-transform: uppercase; }
+.local-hub-methodology__opportunity-grid dd { margin: 0; color: #50565b; font-size: 0.82rem; line-height: 1.45; }
+.local-hub-methodology__opportunity-guardrail { margin-top: 14px; padding: 14px 16px; border-left: 3px solid #17608d; background: #edf3f7; }
+.local-hub-methodology__opportunity-guardrail strong { display: block; margin-bottom: 4px; font-size: 0.88rem; }
+.local-hub-methodology__opportunity-guardrail p { margin: 0; font-size: 0.85rem; }
+
 .local-hub-methodology__analytics {
   margin-top: 28px;
   border: 1px solid #dfe2e5;
@@ -495,4 +519,6 @@
   .local-hub-methodology__tour-copy { padding: 16px; }
   .local-hub-methodology .local-hub-methodology__validation { padding: 18px; }
   .local-hub-methodology__validation dl { grid-template-columns: minmax(0, 1fr); }
+  .local-hub-methodology .local-hub-methodology__opportunities { padding: 18px; }
+  .local-hub-methodology__opportunity-grid { grid-template-columns: minmax(0, 1fr); }
 }

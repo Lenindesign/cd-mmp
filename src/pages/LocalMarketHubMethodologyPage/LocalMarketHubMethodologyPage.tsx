@@ -183,6 +183,42 @@ const LocalMarketHubMethodologyPage = () => {
           </dl>
         </section>
 
+        <section className="local-hub-methodology__opportunities" aria-labelledby="local-hub-methodology-opportunities-title">
+          <p className="local-hub-methodology__eyebrow">Local market opportunities</p>
+          <h2 id="local-hub-methodology-opportunities-title">What else could the listings help shoppers understand?</h2>
+          <p className="local-hub-methodology__opportunities-intro">These ideas use fields returned with Autotrader listings. Each one should answer a distinct shopping question, show its sample size, and make missing or partial data clear.</p>
+          <div className="local-hub-methodology__opportunity-grid">
+            <article>
+              <span className="local-hub-methodology__opportunity-status">Possible with current fields</span>
+              <h3>Is a lower price worth a longer drive?</h3>
+              <p>Compare asking price and dealer distance for similar vehicles, then show the price difference alongside the extra miles to the seller.</p>
+              <dl><div><dt>Autotrader fields</dt><dd>Asking price, dealer distance, trim, condition</dd></div><div><dt>Shopper value</dt><dd>Weigh nearby convenience against a lower advertised price.</dd></div></dl>
+            </article>
+            <article>
+              <span className="local-hub-methodology__opportunity-status">Possible, with careful wording</span>
+              <h3>Which listings have been on the lot longer?</h3>
+              <p>Show listing-age ranges and whether a vehicle is flagged as price reduced. This is context for a dealer conversation, not proof that the seller will negotiate.</p>
+              <dl><div><dt>Autotrader fields</dt><dd>Days on lot, current asking price, reduction flag</dd></div><div><dt>Data limit</dt><dd>A reduction flag does not provide the dated prices or amount of each change.</dd></div></dl>
+            </article>
+            <article>
+              <span className="local-hub-methodology__opportunity-status">Useful for used vehicles</span>
+              <h3>How do mileage and reported history vary?</h3>
+              <p>Summarize mileage and reported ownership, title, accident, or certification details across comparable used listings. Keep unknown history separate from clean history.</p>
+              <dl><div><dt>Autotrader fields</dt><dd>Mileage, owners, title status, accidents, certification</dd></div><div><dt>Shopper value</dt><dd>See what differs among the listings behind a price comparison.</dd></div></dl>
+            </article>
+            <article>
+              <span className="local-hub-methodology__opportunity-status">Useful when inventory is broad</span>
+              <h3>Where is the choice—and where are the gaps?</h3>
+              <p>Count matching listings by trim, exterior color, and dealer, and show whether a search has enough returned inventory to make a comparison.</p>
+              <dl><div><dt>Autotrader fields</dt><dd>Trim, exterior color, dealer, returned listings, coverage</dd></div><div><dt>Shopper value</dt><dd>Understand local selection and whether a preferred configuration is scarce.</dd></div></dl>
+            </article>
+          </div>
+          <div className="local-hub-methodology__opportunity-guardrail">
+            <strong>Keep the signal honest</strong>
+            <p>Autotrader returns current advertised listings, not completed sale prices. Our live Trax response includes a price-history field, but it is empty in the results inspected. A true price-trend feature needs dated price events; the ideas above use current listing facts only.</p>
+          </div>
+        </section>
+
         <section>
           <h2>Where listings come from</h2>
           <p>The Hub uses current dealer listings supplied through Autotrader. Results can change as listings are added, updated, sold, or removed. The total shown reflects matching listings returned for the selected vehicle, ZIP code, radius, and filters.</p>

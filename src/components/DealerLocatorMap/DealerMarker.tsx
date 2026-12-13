@@ -256,6 +256,7 @@ const DealerMarker = ({
         <InfoWindow
           anchor={marker}
           onCloseClick={handleInfoWindowClose}
+          shouldFocus={false}
           // Clicking/selecting a marker lets Google pan the map enough to keep
           // the full listing card in view. Hover previews stay stationary.
           disableAutoPan={!isSelected}

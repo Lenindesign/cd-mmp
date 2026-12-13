@@ -140,6 +140,9 @@ const VehicleMarketIntelligenceModal = ({
   onConditionChange,
 }: VehicleMarketIntelligenceModalProps) => {
   const modalBodyRef = useRef<HTMLDivElement>(null);
+  const modalDialogRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
   const [isHeaderCompact, setIsHeaderCompact] = useState(false);
   const handleModalBodyScroll = (event: UIEvent<HTMLDivElement>) => {
     const nextCompactState = event.currentTarget.scrollTop > 64;
@@ -159,6 +162,9 @@ const VehicleMarketIntelligenceModal = ({
   useEffect(() => {
     if (!isOpen) setIsHeaderCompact(false);
   }, [isOpen]);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const [marketWindow, setMarketWindow] = useState<MarketWindow>('90d');
   const [filteredInventorySummary, setFilteredInventorySummary] = useState<MarketSnapshotFilteredInventorySummary | null>(null);
@@ -166,7 +172,11 @@ const VehicleMarketIntelligenceModal = ({
     setFilteredInventorySummary((currentSummary) => {
       if (currentSummary
         && currentSummary.count === nextSummary.count
+        && currentSummary.dealerCount === nextSummary.dealerCount
         && currentSummary.bestPrice === nextSummary.bestPrice
+        && currentSummary.medianPrice === nextSummary.medianPrice
+        && currentSummary.highestPrice === nextSummary.highestPrice
+        && currentSummary.averageDaysOnLot === nextSummary.averageDaysOnLot
         && currentSummary.potentialSavings === nextSummary.potentialSavings
         && currentSummary.isFiltered === nextSummary.isFiltered) {
         return currentSummary;
@@ -177,20 +187,75 @@ const VehicleMarketIntelligenceModal = ({
   useEffect(() => {
     if (!isOpen) return undefined;
 
+    returnFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const previousBodyOverflow = document.body.style.overflow;
+    let focusFrame = 0;
+
+    const getFocusableElements = () => {
+      const dialog = modalDialogRef.current;
+      if (!dialog) return [];
+      return Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
+      )).filter((element) => (
+        element.getClientRects().length > 0
+        && getComputedStyle(element).visibility !== 'hidden'
+        && !element.closest('[aria-hidden="true"]')
+      ));
+    };
+
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+
+      const dialog = modalDialogRef.current;
+      if (!dialog) return;
+      const focusableElements = getFocusableElements();
+      if (focusableElements.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      const activeElement = document.activeElement;
+      if (!dialog.contains(activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? lastElement : firstElement).focus();
+      } else if (event.shiftKey && activeElement === firstElement) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
       }
     };
 
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', handleEscape);
+    focusFrame = window.requestAnimationFrame(() => {
+      const closeButton = modalDialogRef.current?.querySelector<HTMLElement>('.market-intelligence-modal__close');
+      (closeButton ?? modalDialogRef.current)?.focus({ preventScroll: true });
+    });
 
     return () => {
-      document.body.style.overflow = '';
+      window.cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousBodyOverflow;
       document.removeEventListener('keydown', handleEscape);
+      if (returnFocusRef.current?.isConnected) {
+        returnFocusRef.current.focus({ preventScroll: true });
+      }
+      returnFocusRef.current = null;
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const inventoryForMarket = useMemo<LiveInventoryResponse | null>(() => (
     liveInventoryStatus === 'error' || (requireLiveInventory && liveInventoryStatus === 'loading')
@@ -269,7 +334,7 @@ const VehicleMarketIntelligenceModal = ({
       : med;
 
     const timelineMetrics: TimelineMetric[] = [
-      { label: `Asking price movement · ${selectedWindowLabel}`, trend: priceTrendDirection, trendLabel: priceTrend === undefined ? 'Not reported' : `${formatPercent(priceTrend)}`, insight: priceTrend === undefined ? `Autotrader returned no dated price changes in the selected ${selectedWindowLabel.toLowerCase()} window.` : `Average change in listed prices across listings with dated price history; this is not transaction-price history.` },
+      { label: `Asking price movement · ${selectedWindowLabel}`, trend: priceTrendDirection, trendLabel: priceTrend === undefined ? 'Not reported' : `${formatPercent(priceTrend)}`, insight: priceTrend === undefined ? `No dated price history is available for the selected ${selectedWindowLabel.toLowerCase()} window. Current asking prices remain available above.` : `Average change in listed prices across listings with dated price history; this is not transaction-price history.` },
     ];
 
     const listings = [...localMarket.matches].sort((a, b) => a.unit.price - b.unit.price);
@@ -346,6 +411,25 @@ const VehicleMarketIntelligenceModal = ({
   const conditionToggleCounts = liveInventoryStatus === 'loading' || liveInventoryStatus === 'error'
     ? undefined
     : marketData.conditionCounts;
+  const hasFilteredInventorySummary = filteredInventorySummary?.isFiltered === true;
+  const headerListingCount = hasFilteredInventorySummary
+    ? filteredInventorySummary.count
+    : marketData.localInventory;
+  const headerDealerCount = hasFilteredInventorySummary
+    ? filteredInventorySummary.dealerCount
+    : marketData.dealerCount;
+  const headerLowPrice = hasFilteredInventorySummary
+    ? filteredInventorySummary.bestPrice
+    : marketData.statistics.lowPrice ?? null;
+  const headerMedianPrice = hasFilteredInventorySummary
+    ? filteredInventorySummary.medianPrice
+    : marketData.currentAskingMedian;
+  const headerHighPrice = hasFilteredInventorySummary
+    ? filteredInventorySummary.highestPrice
+    : marketData.statistics.highPrice ?? null;
+  const headerAverageDaysOnLot = hasFilteredInventorySummary
+    ? filteredInventorySummary.averageDaysOnLot
+    : marketData.avgDaysOnLot > 0 ? marketData.avgDaysOnLot : null;
   const nextRadiusMiles = ([10, 25, 50, 75] as const).find((radius) => radius > radiusMiles);
   if (!isOpen) return null;
 
@@ -354,9 +438,11 @@ const VehicleMarketIntelligenceModal = ({
       <div className="market-intelligence-modal__overlay" onClick={onClose}>
         <div
           className="market-intelligence-modal"
+          ref={modalDialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="market-intelligence-modal-title"
+          tabIndex={-1}
           onClick={(event) => event.stopPropagation()}
         >
           <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
@@ -429,7 +515,7 @@ const VehicleMarketIntelligenceModal = ({
               <p className="market-intelligence-modal__source-note container" role="status" aria-live="polite">
                 {liveInventoryStatus === 'loading'
                   ? 'Searching Autotrader for listings near this ZIP code…'
-                  : `Live listings could not be loaded near ZIP ${location.zipCode ?? ''}. Try again or change the search area.`}
+                  : `Live listings could not be loaded near ZIP ${location.zipCode ?? ''}. Change the ZIP code or radius to search again.`}
               </p>
             )}
           </div>
@@ -439,6 +525,8 @@ const VehicleMarketIntelligenceModal = ({
     );
   }
 
+  const guidancePriceReference = marketData.bestValue ?? marketData.bestPrice;
+
   return createPortal(
     <div
       className="market-intelligence-modal__overlay"
@@ -446,9 +534,11 @@ const VehicleMarketIntelligenceModal = ({
     >
       <div
         className="market-intelligence-modal"
+        ref={modalDialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="market-intelligence-modal-title"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
@@ -481,8 +571,8 @@ const VehicleMarketIntelligenceModal = ({
               <div className="market-intelligence-modal__market-summary-meta">
                 <p className="market-intelligence-modal__header-status">
                   {marketData.isLive
-                    ? `${marketData.localInventory} matching ${marketData.condition} listings · ${marketData.dealerCount} dealers${marketData.feedUpdatedAt ? ` · Updated ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(marketData.feedUpdatedAt))}` : ''}`
-                    : `${marketData.localInventory} sample ${marketData.condition} listings · ${marketData.dealerCount} dealers`}
+                    ? `${headerListingCount} matching ${marketData.condition} listings · ${headerDealerCount} dealers${marketData.feedUpdatedAt ? ` · Updated ${new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(marketData.feedUpdatedAt))}` : ''}`
+                    : `${headerListingCount} sample ${marketData.condition} listings · ${headerDealerCount} dealers`}
                 </p>
                 <details className="market-intelligence-modal__source-disclosure">
                   <summary aria-label="About local listing data"><Info size={14} aria-hidden="true" /></summary>
@@ -492,19 +582,19 @@ const VehicleMarketIntelligenceModal = ({
               <div className="market-intelligence-modal__market-summary-metrics">
                 <div>
                   <span>Lowest asking price</span>
-                  <strong>{marketData.statistics.lowPrice !== undefined ? formatPrice(marketData.statistics.lowPrice) : '—'}</strong>
+                  <strong>{headerLowPrice !== null ? formatPrice(headerLowPrice) : '—'}</strong>
                 </div>
                 <div>
                   <span>Median asking price</span>
-                  <strong>{marketData.localInventory > 0 ? formatPrice(marketData.currentAskingMedian) : '—'}</strong>
+                  <strong>{headerListingCount > 0 && headerMedianPrice !== null ? formatPrice(headerMedianPrice) : '—'}</strong>
                 </div>
                 <div>
                   <span>Highest asking price</span>
-                  <strong>{marketData.statistics.highPrice !== undefined ? formatPrice(marketData.statistics.highPrice) : '—'}</strong>
+                  <strong>{headerHighPrice !== null ? formatPrice(headerHighPrice) : '—'}</strong>
                 </div>
                 <div>
                   <span>Average days on lot</span>
-                  <strong>{marketData.avgDaysOnLot > 0 ? `${marketData.avgDaysOnLot} days` : 'Not reported'}</strong>
+                  <strong>{headerAverageDaysOnLot !== null ? `${headerAverageDaysOnLot} days` : 'Not reported'}</strong>
                 </div>
               </div>
             </div>
@@ -546,7 +636,9 @@ const VehicleMarketIntelligenceModal = ({
                 <p className="market-intelligence-modal__section-kicker">Price context · {marketData.condition}</p>
                 <h3 className="market-intelligence-modal__section-title">A local baseline for asking prices.</h3>
                 <p className="market-intelligence-modal__source-note">
-                  The average complements the median above; individual listings vary by trim and equipment.
+                  {hasFilteredInventorySummary
+                    ? 'This average uses all local listings before filters; the summary above reflects your filtered results.'
+                    : 'The average complements the median above; individual listings vary by trim and equipment.'}
                 </p>
               </div>
             </div>
@@ -570,9 +662,11 @@ const VehicleMarketIntelligenceModal = ({
                 <p className="market-intelligence-modal__section-kicker">{marketData.condition === 'used' ? 'Used vehicle benchmark' : 'New vehicle benchmark'}</p>
                 <h3 className="market-intelligence-modal__section-title">A quick read on the current local prices.</h3>
                 <p className="market-intelligence-modal__source-note">
-                  {marketData.condition === 'used'
-                    ? 'Read mileage and reported history alongside price; a lower ask may reflect a different vehicle.'
-                    : 'Reported MSRP gives each listing a reference point; dealer incentives can change the final cost.'}
+                  {hasFilteredInventorySummary
+                    ? 'These averages use all local listings before filters; incentives, mileage, and equipment can affect comparisons.'
+                    : marketData.condition === 'used'
+                      ? 'Read mileage and reported history alongside price; a lower ask may reflect a different vehicle.'
+                      : 'Reported MSRP gives each listing a reference point; dealer incentives can change the final cost.'}
                 </p>
               </div>
             </div>
@@ -619,15 +713,19 @@ const VehicleMarketIntelligenceModal = ({
             </div>
             <div className="market-intelligence-modal__timeline-grid">
               {marketData.timelineMetrics.filter((metric) => metric.label.startsWith('Asking price movement')).map((metric) => (
-                <article key={metric.label} className="market-intelligence-modal__timeline-card">
-                  <div className="market-intelligence-modal__timeline-head">
-                    <strong>{metric.label}</strong>
-                    <Badge variant={metric.trend === 'up' ? 'success' : metric.trend === 'down' ? 'info' : 'neutral'}>
-                      {metric.trendLabel ?? (metric.trend === 'up' ? 'Rising' : metric.trend === 'down' ? 'Falling' : metric.trend === 'flat' ? 'Flat' : 'Not reported')}
-                    </Badge>
-                  </div>
-                  <p>{metric.insight}</p>
-                </article>
+                metric.trend === 'unavailable' ? (
+                  <p key={metric.label} className="market-intelligence-modal__timeline-empty" role="status">{metric.insight}</p>
+                ) : (
+                  <article key={metric.label} className="market-intelligence-modal__timeline-card">
+                    <div className="market-intelligence-modal__timeline-head">
+                      <strong>{metric.label}</strong>
+                      <Badge variant={metric.trend === 'up' ? 'success' : metric.trend === 'down' ? 'info' : 'neutral'}>
+                        {metric.trendLabel ?? (metric.trend === 'up' ? 'Rising' : metric.trend === 'down' ? 'Falling' : metric.trend === 'flat' ? 'Flat' : 'Not reported')}
+                      </Badge>
+                    </div>
+                    <p>{metric.insight}</p>
+                  </article>
+                )
               ))}
             </div>
           </section>
@@ -666,7 +764,7 @@ const VehicleMarketIntelligenceModal = ({
                 </article>
                 <article>
                   <h4>Set a price reference</h4>
-                  <p>“I’m comparing similar local listings, including one currently asking <strong className="market-intelligence-modal__data-point">{formatPrice(marketData.bestPrice.vehicle.price)}</strong>. Can you provide your best itemized out-the-door price?”</p>
+                  <p>“I’m comparing similar local listings, including one currently asking <strong className="market-intelligence-modal__data-point">{formatPrice(guidancePriceReference.vehicle.price)}</strong>. Can you provide your best itemized out-the-door price?”</p>
                 </article>
                 <article>
                   <h4>Verify before you visit</h4>
