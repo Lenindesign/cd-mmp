@@ -6,14 +6,20 @@ import DealerMarker from './DealerMarker';
 import type { GoogleMapsGeocoder, GoogleMapsGeocoderResult } from '../../types/google';
 import './DealerLocatorMap.css';
 
-// Note: When using mapId, styles must be configured in Google Cloud Console
-// Go to: https://console.cloud.google.com/google/maps-apis/studio/styles
-// Create a new style and apply our C/D Design System colors:
-// - Water: #60A5FA (Blue Cobalt Light)
-// - Land/Landscape: #F5F5F5 (Gray 100)
-// - Roads: #FFFFFF with #E5E5E5 stroke
-// - Labels: #222222 (Dark)
-// - Hide POIs and Transit for cleaner look
+const MAP_STYLES: google.maps.MapTypeStyle[] = [
+  { elementType: 'geometry', stylers: [{ color: '#f5f5f5' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#334155' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#ffffff' }] },
+  { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#d5dce2' }] },
+  { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#f5f5f5' }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#dce2e7' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#cbd5dc' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#c6dfec' }] },
+  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#1b5f8a' }] },
+];
 
 interface GoogleMapViewProps {
   dealers: DealerWithScore[];
@@ -24,7 +30,6 @@ interface GoogleMapViewProps {
   onDealerSelect?: (dealer: DealerWithScore) => void;
   onDealerHover?: (dealer: DealerWithScore | null) => void;
   apiKey?: string;
-  mapId?: string;
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
   vehicleName?: string;
@@ -207,7 +212,6 @@ const GoogleMapView = ({
   onDealerSelect,
   onDealerHover,
   apiKey,
-  mapId,
   vehicleName,
   searchRadiusMiles,
   sidebarContent,
@@ -225,7 +229,6 @@ const GoogleMapView = ({
   const [mapError, setMapError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const resolvedMapId = mapId?.trim() || 'DEMO_MAP_ID';
   const inlineSidebar = showInlineSidebar && sidebarContent ? (
     <aside className="google-map-view__sidebar" aria-label={sidebarTitle}>
       <div className="google-map-view__sidebar-header">
@@ -350,7 +353,7 @@ const GoogleMapView = ({
         <Map
           defaultCenter={center}
           defaultZoom={11}
-          mapId={resolvedMapId}
+          styles={MAP_STYLES}
           reuseMaps
           gestureHandling="greedy"
           disableDefaultUI={false}

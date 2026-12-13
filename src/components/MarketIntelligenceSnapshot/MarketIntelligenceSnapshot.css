@@ -1470,14 +1470,15 @@
   position: absolute;
   z-index: 2;
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 42px;
+  height: 42px;
   padding: 0;
   place-items: center;
   background: transparent;
   border: 0;
   border-radius: var(--border-radius-pill);
   cursor: pointer;
+  touch-action: manipulation;
   transform: translate(-50%, -50%);
 }
 
@@ -5002,9 +5003,17 @@
   max-height: none;
   overflow: visible;
   background: var(--color-white);
-  border: 1px solid var(--color-gray-200);
-  border-radius: var(--border-radius-md);
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
+}
+
+.market-snapshot--modal .market-snapshot__local-deals-content {
+  min-width: 0;
+  background: var(--color-white);
+  border: 1px solid var(--color-gray-200);
+  border-top: 0;
+  border-radius: 0 0 var(--border-radius-md) var(--border-radius-md);
 }
 
 .market-snapshot--modal .market-snapshot__local-deal-filter select {
@@ -5242,10 +5251,15 @@
   background: var(--color-gray-50, #f7f8fa);
 }
 
-.market-snapshot__modal-views--unified button.market-snapshot__modal-view--active {
-  color: var(--color-blue-cobalt);
-  background: var(--color-blue-50, #eef6fa);
-  border-color: var(--color-gray-200);
+.market-snapshot--unified .market-snapshot__modal-views--unified button.market-snapshot__modal-view--active {
+  color: var(--color-white);
+  background: var(--color-blue-cobalt);
+  border-color: var(--color-blue-cobalt);
+}
+
+.market-snapshot--unified .market-snapshot__modal-views--unified button.market-snapshot__modal-view--active:hover {
+  background: var(--color-blue-dark);
+  border-color: var(--color-blue-dark);
 }
 
 .market-snapshot__modal-views--toolbar {
@@ -5357,7 +5371,9 @@
   min-width: 0;
   box-sizing: border-box;
   background: color-mix(in srgb, var(--color-white) 82%, var(--color-gray-50));
-  box-shadow: 0 2px 6px rgb(17 24 39 / 8%);
+  border: 1px solid var(--color-gray-200);
+  border-bottom: 0;
+  box-shadow: none;
   border-top-left-radius: var(--border-radius-md);
   border-top-right-radius: var(--border-radius-md);
 }

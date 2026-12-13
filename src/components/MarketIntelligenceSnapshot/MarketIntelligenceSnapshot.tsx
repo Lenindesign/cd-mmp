@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation as useRouterLocation, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { Award, ChevronLeft, ChevronRight, Images, X } from 'lucide-react';
@@ -26,7 +26,6 @@ import { getVehicleIncentives } from '../../services/incentiveAdapter';
 import './MarketIntelligenceSnapshot.css';
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-const GOOGLE_MAPS_MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
 
 interface MarketIntelligenceSnapshotProps {
   vehicle: Vehicle;
@@ -702,6 +701,7 @@ const MarketIntelligenceSnapshot = ({
       ? (typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches ? 'listings' : 'map')
       : 'overview'
   ));
+
   const [selectedMapDealerId, setSelectedMapDealerId] = useState<string | null>(null);
   const [hoveredMapDealerId, setHoveredMapDealerId] = useState<string | null>(null);
   const [compareLocalMatches, setCompareLocalMatches] = useState<MarketInventoryMatch[]>([]);
@@ -712,6 +712,7 @@ const MarketIntelligenceSnapshot = ({
   const zipLookupTimeoutRef = useRef<number | null>(null);
   const dealsScrollerRef = useRef<HTMLDivElement>(null);
   const inventoryChartPlotRef = useRef<HTMLDivElement>(null);
+  const inventoryChartDotRefs = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
     if (pendingSearchZip && pendingSearchZip === currentLocationZipCode && liveInventoryStatus !== 'loading') {
@@ -947,12 +948,13 @@ const MarketIntelligenceSnapshot = ({
     setActiveLocalDealKey(null);
   };
 
-  const showInventoryChartDeal = (localDealKey: string) => {
-    if (pinnedInventoryChartDealKey && pinnedInventoryChartDealKey !== localDealKey) return;
+  const showInventoryChartDeal = (localDealKey: string, force = false) => {
+    if (!force && pinnedInventoryChartDealKey && pinnedInventoryChartDealKey !== localDealKey) return;
     if (inventoryChartTimeoutRef.current !== null) {
       window.clearTimeout(inventoryChartTimeoutRef.current);
       inventoryChartTimeoutRef.current = null;
     }
+    if (force) setPinnedInventoryChartDealKey(null);
     setActiveInventoryChartDealKey(localDealKey);
     showActiveLocalDeal(localDealKey);
   };
@@ -1481,6 +1483,50 @@ const MarketIntelligenceSnapshot = ({
       key: getLocalDealKey(match),
     }];
   });
+  const handleInventoryChartDotKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, currentKey: string) => {
+    const direction = event.key;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(direction)) return;
+
+    const currentPoint = localChartPoints.find(({ key }) => key === currentKey);
+    const plot = inventoryChartPlotRef.current;
+    if (!currentPoint || !plot) return;
+
+    if (direction === 'ArrowLeft' || direction === 'ArrowRight') {
+      const priceOrderedPoints = [...localChartPoints].sort((a, b) => (
+        a.match.unit.price - b.match.unit.price || a.key.localeCompare(b.key)
+      ));
+      const currentIndex = priceOrderedPoints.findIndex(({ key }) => key === currentKey);
+      const nextPoint = priceOrderedPoints[currentIndex + (direction === 'ArrowRight' ? 1 : -1)];
+      const nextButton = nextPoint ? inventoryChartDotRefs.current.get(nextPoint.key) : undefined;
+      if (!nextButton) return;
+      event.preventDefault();
+      nextButton.focus();
+      return;
+    }
+
+    const plotRect = plot.getBoundingClientRect();
+    const candidates = localChartPoints.flatMap((point) => {
+      if (point.key === currentKey) return [];
+      const deltaX = ((point.left - currentPoint.left) / 100) * plotRect.width;
+      const deltaY = ((point.top - currentPoint.top) / 100) * plotRect.height;
+      const primaryDistance = direction === 'ArrowRight' ? deltaX
+        : direction === 'ArrowLeft' ? -deltaX
+          : direction === 'ArrowDown' ? deltaY
+            : -deltaY;
+      if (primaryDistance <= 0) return [];
+      const crossDistance = direction === 'ArrowLeft' || direction === 'ArrowRight'
+        ? Math.abs(deltaY)
+        : Math.abs(deltaX);
+      return [{ point, score: primaryDistance + crossDistance * 1.75 }];
+    }).sort((a, b) => a.score - b.score);
+
+    const nextPoint = candidates[0]?.point;
+    const nextButton = nextPoint ? inventoryChartDotRefs.current.get(nextPoint.key) : undefined;
+    if (!nextButton) return;
+
+    event.preventDefault();
+    nextButton.focus();
+  };
   const activeChartPoint = localChartPoints.find(({ key }) => key === activeInventoryChartDealKey);
   const activeChartImages = activeChartPoint
     ? Array.from(new Set([...(activeChartPoint.match.unit.imageUrls ?? []), activeChartPoint.match.unit.imageUrl].filter((image): image is string => Boolean(image))))
@@ -1610,7 +1656,7 @@ const MarketIntelligenceSnapshot = ({
   };
 
   const inventoryChart = (
-                <section className="market-snapshot__inventory-chart" aria-labelledby={`${idPrefix}-inventory-chart-title`}>
+                <section id={`${idPrefix}-inventory-chart`} className="market-snapshot__inventory-chart" aria-labelledby={`${idPrefix}-inventory-chart-title`}>
                   <div className="market-snapshot__inventory-chart-heading">
                     <div>
                       <h3 id={`${idPrefix}-inventory-chart-title`}>{isUsed ? 'Used prices and mileage' : 'New prices vs. reported MSRP'}</h3>
@@ -1620,7 +1666,8 @@ const MarketIntelligenceSnapshot = ({
                     </div>
                   </div>
                   <div className="market-snapshot__inventory-chart-insights" aria-label="Local deal insights">
-                    <div><span>Listings in view</span><strong>{sortedLocalMatches.length}</strong></div>
+                    <div><span>Listings in view</span><strong>{market.inventoryCount}</strong></div>
+                    <div><span>Dealers nearby</span><strong>{visibleMapDealers.length}</strong></div>
                     <div><span>Below-range asks</span><strong>{favorableListingCount}</strong></div>
                     <div>
                       <span>{isUsed ? 'Lowest ask vs. typical local ask' : 'Largest reported MSRP gap'}</span>
@@ -1639,10 +1686,10 @@ const MarketIntelligenceSnapshot = ({
                       </strong>
                       {bestOpportunityPoint && <small>{bestOpportunityPoint.match.dealer.name}</small>}
                     </div>
-                    <div><span>Dealers nearby</span><strong>{filteredMapDealers.length}</strong></div>
                   </div>
                   {localChartPoints.length > 0 ? (
-                    <div ref={inventoryChartPlotRef} className="market-snapshot__inventory-chart-plot" role="group" aria-label={`Vehicle price compared with ${chartMetricLabel.toLowerCase()}`}>
+                    <div ref={inventoryChartPlotRef} className="market-snapshot__inventory-chart-plot" role="group" aria-label={`Vehicle price compared with ${chartMetricLabel.toLowerCase()}`} aria-describedby={`${idPrefix}-chart-keyboard-help`}>
+                      <span id={`${idPrefix}-chart-keyboard-help`} className="sr-only">Focus a listing dot, then use the left and right arrow keys to move through listings from lower to higher asking price. Use the up and down arrow keys to move to the nearest listing in that direction. Listing details update as you move.</span>
                       <span className="market-snapshot__inventory-chart-y-title">{chartMetricLabel}</span>
                       <div className="market-snapshot__inventory-chart-y-ticks" aria-hidden="true">
                         {[1, 0.5, 0].map((fraction) => {
@@ -1656,16 +1703,22 @@ const MarketIntelligenceSnapshot = ({
                       {localChartPoints.map(({ match, metricValue, comparablePrice, left, top, tone, key }) => (
                         <button
                           key={`${key}-chart-dot`}
+                          ref={(element) => {
+                            if (element) inventoryChartDotRefs.current.set(key, element);
+                            else inventoryChartDotRefs.current.delete(key);
+                          }}
                           type="button"
                           className={`market-snapshot__inventory-chart-dot market-snapshot__inventory-chart-dot--${tone}${activeInventoryChartDealKey === key ? ' market-snapshot__inventory-chart-dot--active' : ''}`}
                           style={{ left: `${left}%`, top: `${top}%` }}
                           aria-label={`${getVehicleMatchTitle(match)}, asking price ${formatPrice(match.unit.price)}, ${match.dealer.name}, ${isUsed ? `vehicle mileage ${formatMileageValue(metricValue)}` : `reported MSRP gap ${formatPrice(metricValue)}`}, ${comparablePrice?.status === 'ready' ? `${comparablePrice.priceLabel}, based on ${comparablePrice.count} local comparable listings` : 'not enough comparable listings'}`}
                           aria-describedby={activeInventoryChartDealKey === key ? `${idPrefix}-chart-card` : undefined}
+                          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
                           aria-pressed={pinnedInventoryChartDealKey === key}
+                          onKeyDown={(event) => handleInventoryChartDotKeyDown(event, key)}
                           onClick={() => pinInventoryChartDeal(key)}
                           onMouseEnter={() => showInventoryChartDeal(key)}
                           onMouseLeave={clearInventoryChartDeal}
-                          onFocus={() => showInventoryChartDeal(key)}
+                          onFocus={() => showInventoryChartDeal(key, true)}
                           onBlur={(event) => {
                             const detailsCard = document.getElementById(`${idPrefix}-chart-card`);
                             if (event.relatedTarget && detailsCard?.contains(event.relatedTarget as Node)) return;
@@ -2371,6 +2424,7 @@ const MarketIntelligenceSnapshot = ({
                 {experience === 'unified' && activeLocalFilterChips.length === 0 && renderLocalViewToggle()}
               </div>
 
+              <div className="market-snapshot__local-deals-content">
               {experience === 'unified' && (activeModalView !== 'map' || activeLocalFilterChips.length > 0) && (
                 <div className="market-snapshot__results-context">
                   {activeModalView !== 'map' && (
@@ -2433,7 +2487,6 @@ const MarketIntelligenceSnapshot = ({
                       onDealerSelect={(dealer) => setSelectedMapDealerId(dealer.id)}
                       onDealerHover={(dealer) => setHoveredMapDealerId(dealer?.id ?? null)}
                       apiKey={GOOGLE_MAPS_API_KEY}
-                      mapId={GOOGLE_MAPS_MAP_ID}
                       vehicleImage={vehicle.image}
                       vehicleImages={vehicle.galleryImages}
                       vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
@@ -2665,6 +2718,7 @@ const MarketIntelligenceSnapshot = ({
                   </div>
                 </section>
               )}
+              </div>
             </div>
           )}
 

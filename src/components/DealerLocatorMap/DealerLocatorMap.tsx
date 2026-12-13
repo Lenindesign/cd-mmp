@@ -16,7 +16,6 @@ import './DealerLocatorMap.css';
 
 // Get API key from environment variable
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-const GOOGLE_MAPS_MAP_ID = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID';
 
 export interface DealerLocatorMapProps {
   vehicle: VehicleInfo;
@@ -658,7 +657,6 @@ const DealerLocatorMap = ({
             onDealerSelect={handleDealerSelect}
             onDealerHover={handleMapMarkerHover}
             apiKey={GOOGLE_MAPS_API_KEY}
-            mapId={GOOGLE_MAPS_MAP_ID}
             vehicleImage={vehicle.image}
             vehicleImages={vehicle.galleryImages}
             vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
