@@ -40,6 +40,15 @@ const LocalMarketHubMethodologyPage = () => {
         </section>
 
         <section>
+          <h2>How value matches are ranked</h2>
+          <p>The list can surface up to 10 value-ranked vehicles first. It ranks a listing only when there are at least five like-for-like local price comparables and the condition-specific details below are reported. This is a transparent ordering aid, not a guaranteed best buy or a prediction of the final price.</p>
+          <p>For new vehicles, the order starts with asking price versus comparable listings for the same model year, trim, and known equipment, then uses reported MSRP as a secondary signal. Current incentives are shown separately because they may depend on eligibility and are not consistently tied to each listing.</p>
+          <p>For used vehicles, the order starts with comparable asking price for similar mileage and matching reported title and accident-history states. A listing must report mileage, a clean title, and no accidents to receive a full value ranking. Certification, one-owner history, and mileage help break ties when reported.</p>
+          <p>Missing or conflicting details are not treated as favorable. Those vehicles remain in the results with a limited-data label; when no listing meets the comparison requirements, the list falls back to lowest asking price. Days on lot and price changes are negotiation context, while distance and dealer ratings are shown separately and do not make a vehicle a better value.</p>
+          <p>The ranking uses the returned live listings and the current filters. It does not include final dealer fees, financing, trade-in value, vehicle inspection findings, or buyer-specific needs. Open the listing and confirm details with the seller before deciding.</p>
+        </section>
+
+        <section>
           <h2>When to use the Hub or ChatGPT</h2>
           <p>The Hub is for comparing current local listings in one consistent ZIP code and radius. Its map, list, filters, and price chart help you inspect where vehicles are, what sellers are asking, and how comparable listings relate.</p>
           <p>ChatGPT can help explain trade-offs, organize your priorities, or prepare questions for a dealer. Unless it is connected to a live inventory source, it may not have the Hub’s current local listings. Use the Hub to check listings, and verify availability and final terms with the seller.</p>

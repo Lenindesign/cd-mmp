@@ -526,7 +526,7 @@ const NegotiationOpportunity = ({
       </div>
       <Button
         as="a"
-        href="#find-dealers"
+        href="#market-intelligence-snapshot"
         variant="outline"
         size="small"
         className="negotiation-opportunity__footer-action"

@@ -11,6 +11,7 @@ import { formatPrice, type VehicleInventoryItem } from '../../services/dealerSer
 import factorInfoIcon from '../../assets/market-intelligence/info.svg';
 import {
   geocodeMarketLocationFromZip,
+  compareMarketValueMatches,
   getVehicleMarketInventory,
   type DealerRadius,
   type MarketLocation,
@@ -19,7 +20,6 @@ import {
 } from '../../services/marketIntelligenceService';
 import type { LiveInventoryResponse } from '../../services/liveInventoryService';
 import type { Vehicle } from '../../services/vehicleService';
-import { getComparableAskingPrice } from '../../services/comparablePriceService';
 import { getVehicleIncentives } from '../../services/incentiveAdapter';
 import './MarketIntelligenceSnapshot.css';
 
@@ -496,60 +496,19 @@ const getComparableFitLabel = ({
   return 'Similar trim / supporting match';
 };
 
-const getMatchScore = ({
-  match,
-  averagePrice,
-  averageMileage,
-  condition,
-}: {
-  match: MarketInventoryMatch;
-  averagePrice: number;
-  averageMileage?: number;
-  condition: 'new' | 'used';
-}) => {
-  const daysOnLot = match.unit.daysOnLot ?? 0;
-  let score = 68;
-
-  if (isGreatPrice(match, averagePrice)) score += 13;
-  else if (isGoodOrGreatPrice(match, averagePrice)) score += 9;
-
-  if (condition === 'used') {
-    if (match.unit.accidents === 0) score += 8;
-    if (match.unit.owners === 1) score += 5;
-    if (match.unit.carfaxScore) score += 4;
-    if (averageMileage !== undefined && (match.unit.mileage ?? Number.POSITIVE_INFINITY) < averageMileage) score += 6;
-  } else {
-    if (daysOnLot >= 30) score += 6;
-    if (daysOnLot <= 14) score += 4;
-  }
-
-  if ((match.unit.recentPriceDropAmount ?? 0) > 0) score += 3;
-  return Math.min(score, 96);
-};
-
 const getPrioritizedMatches = ({
   matches,
-  averagePrice,
-  averageMileage,
   condition,
+  dataSource,
   limit = 3,
 }: {
   matches: MarketInventoryMatch[];
-  averagePrice: number;
-  averageMileage?: number;
   condition: 'new' | 'used';
+  dataSource: 'live' | 'sample';
   limit?: number;
 }) => {
   return [...matches]
-    .sort((a, b) => {
-      const bScore = getMatchScore({ match: b, averagePrice, averageMileage, condition });
-      const aScore = getMatchScore({ match: a, averagePrice, averageMileage, condition });
-      if (bScore !== aScore) return bScore - aScore;
-      if (condition === 'used') {
-        return (a.unit.mileage ?? Number.POSITIVE_INFINITY) - (b.unit.mileage ?? Number.POSITIVE_INFINITY);
-      }
-      return a.unit.price - b.unit.price;
-    })
+    .sort((a, b) => compareMarketValueMatches(a, b, condition, dataSource))
     .slice(0, limit);
 };
 
@@ -588,11 +547,6 @@ const getRepresentativeChartMatches = ({
   }
 
   return Array.from(selected.values()).slice(0, limit);
-};
-
-const getRankedDisplayScore = (score: number, index: number) => {
-  if (index === 0) return score;
-  return Math.max(70, Math.min(score, 95 - index * 4));
 };
 
 const getPercentWithinRange = (value: number, low: number, high: number) => {
@@ -1035,18 +989,14 @@ const MarketIntelligenceSnapshot = ({
         : 'Sample preview · no live listings returned for this area';
   const prioritizedMatches = getPrioritizedMatches({
     matches: market.matches,
-    averagePrice: market.averagePrice,
-    averageMileage: statistics.averageMileage,
     condition: market.condition,
+    dataSource: market.dataSource,
   });
-  const leadMatch = isUsed
-    ? prioritizedMatches[0]
-    : market.bestPriceMatch ?? prioritizedMatches[0];
+  const leadMatch = market.bestValueMatch ?? prioritizedMatches[0];
   const plottedMatchesBase = getPrioritizedMatches({
     matches: market.matches,
-    averagePrice: market.averagePrice,
-    averageMileage: statistics.averageMileage,
     condition: market.condition,
+    dataSource: market.dataSource,
     limit: 10,
   });
   const plottedMatches = leadMatch && !plottedMatchesBase.some((match) => getLocalDealKey(match) === getLocalDealKey(leadMatch))
@@ -1261,20 +1211,9 @@ const MarketIntelligenceSnapshot = ({
   const localColorOptions = EXTERIOR_COLOR_ORDER
     .filter((color) => localColorCounts.has(color))
     .map((color) => ({ color, count: localColorCounts.get(color) ?? 0 }));
-  const comparableListings = useMemo(() => market.matches.map(({ dealer, unit }) => ({
-    dealerId: dealer.id,
-    distanceMiles: dealer.distance,
-    unit,
-  })), [market.matches]);
-  const comparableAskingPrices = useMemo(() => market.dataSource === 'live'
-    ? new Map(market.matches.map((match) => [
-      getLocalDealKey(match),
-      getComparableAskingPrice(match.unit, comparableListings, {
-        radiusMiles,
-        zipCode: currentLocationZipCode,
-      }),
-    ]))
-    : new Map(), [comparableListings, currentLocationZipCode, market.dataSource, market.matches, radiusMiles]);
+  const comparableAskingPrices = useMemo(() => new Map(market.matches.flatMap((match) => (
+    match.comparablePrice ? [[getLocalDealKey(match), match.comparablePrice] as const] : []
+  ))), [market.matches]);
   const sortedLocalMatches = [...market.matches]
     .filter((match) => localDealTrim === 'all' || (getMatchTrimLabel(match) || match.unit.trim) === localDealTrim)
     .filter((match) => {
@@ -1309,12 +1248,11 @@ const MarketIntelligenceSnapshot = ({
         return bSavings - aSavings;
       }
       if (localDealSort === 'deal') {
-        const aSavings = isUsed ? market.averagePrice - a.unit.price : getDisplayMsrp(a) - a.unit.price;
-        const bSavings = isUsed ? market.averagePrice - b.unit.price : getDisplayMsrp(b) - b.unit.price;
-        return bSavings - aSavings;
+        return compareMarketValueMatches(a, b, market.condition, market.dataSource);
       }
       return a.unit.price - b.unit.price;
     });
+  const confidentValueCount = sortedLocalMatches.filter((match) => match.valueRankable).length;
   const filteredInventorySummary = useMemo<MarketSnapshotFilteredInventorySummary>(() => {
     const prices = sortedLocalMatches.map(({ unit }) => unit.price);
     const bestPrice = prices.length ? Math.min(...prices) : null;
@@ -1501,7 +1439,7 @@ const MarketIntelligenceSnapshot = ({
     onFilteredInventorySummaryChange,
   ]);
 
-  const visibleLocalMatches = showAllLocalMatches ? sortedLocalMatches : sortedLocalMatches.slice(0, 3);
+  const visibleLocalMatches = showAllLocalMatches ? sortedLocalMatches : sortedLocalMatches.slice(0, 10);
   const hiddenLocalMatchCount = Math.max(0, sortedLocalMatches.length - visibleLocalMatches.length);
   const chartMetricLabel = isUsed ? 'Mileage' : 'Reported MSRP gap';
   const chartMetricValues = sortedLocalMatches
@@ -1883,7 +1821,7 @@ const MarketIntelligenceSnapshot = ({
           <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
             <span>Sort by</span>
             <select value={localDealSort} onChange={(event) => changeLocalDealSort(event.target.value as LocalDealSort)}>
-              <option value="deal">Best price position</option>
+              <option value="deal">Best overall value</option>
               <option value="price">Lowest asking price</option>
               <option value="distance">Closest dealer</option>
               {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
@@ -2233,7 +2171,7 @@ const MarketIntelligenceSnapshot = ({
                     <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-sort-select">
                       <span>Sort by</span>
                       <select value={localDealSort} onChange={(event) => changeLocalDealSort(event.target.value as LocalDealSort)}>
-                        <option value="deal">Best price position</option>
+                        <option value="deal">Best overall value</option>
                         <option value="price">Lowest asking price</option>
                         <option value="distance">Closest dealer</option>
                         {isUsed && <option value="mileage">Lowest vehicle mileage</option>}
@@ -2357,68 +2295,68 @@ const MarketIntelligenceSnapshot = ({
               )}
 
               {activeModalView === 'map' ? (
-                <>
-                <div className="market-snapshot__map-view">
-                  <GoogleMapView
-                    dealers={visibleMapDealers}
-                    center={{ lat: location.lat, lng: location.lng }}
-                    selectedDealerId={selectedMapDealerId}
-                    hoveredDealerId={hoveredMapDealerId}
-                    onDealerSelect={(dealer) => setSelectedMapDealerId(dealer.id)}
-                    onDealerHover={(dealer) => setHoveredMapDealerId(dealer?.id ?? null)}
-                    apiKey={GOOGLE_MAPS_API_KEY}
-                    mapId={GOOGLE_MAPS_MAP_ID}
-                    vehicleImage={vehicle.image}
-                    vehicleImages={vehicle.galleryImages}
-                    vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-                    searchRadiusMiles={radiusMiles}
-                    listingPhotosOnly
-                    showInlineSidebar
-                    sidebarSummary={(
-                      <>
-                        {liveInventory?.source === 'test-fixture' && <span className="market-snapshot__fixture-label">Controlled test data · local QA</span>}
-                        <span>{isUnifiedSearchPending
-                          ? `Searching near ZIP ${pendingSearchZip || currentLocationZipCode}…`
-                          : isUnifiedSearchError
-                            ? `Live listings unavailable near ZIP ${currentLocationZipCode}. Try again shortly.`
-                            : filteredInventorySummary.isFiltered
-                              ? `${sortedLocalMatches.length} filtered ${sortedLocalMatches.length === 1 ? 'match' : 'matches'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'} · ${market.inventoryCount} total live listings`
-                              : `${market.inventoryCount} live ${market.inventoryCount === 1 ? 'listing' : 'listings'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'}`}</span>
-                        {inventoryCoverageIsPartial && <span className="market-snapshot__coverage-note">Coverage may be partial; additional matching listings may be available.</span>}
-                        {renderLoadMoreInventory()}
-                      </>
-                    )}
-                    sidebarTitle="Dealers"
-                    fullscreenControls={localDealToolbar}
-                    sidebarDetailTitle={selectedMapDealer?.name ?? 'Selected dealer'}
-                    sidebarDetailContent={selectedMapDealer ? (
-                      <div className="market-snapshot__map-dealer-detail">
-                        <button
-                          type="button"
-                          className="market-snapshot__map-dealer-back"
-                          onClick={() => setSelectedMapDealerId(null)}
-                        >
-                          <ChevronLeft size={16} aria-hidden="true" />
-                          Back to dealers
-                        </button>
-                        <div className="bottom-sheet__content">
-                          <DealerDetailContent
-                            dealer={selectedMapDealer}
-                            vehicleModel={vehicle.model}
-                            showDealerName={false}
-                            averageLocalPrice={market.averagePrice}
-                            onCompareVehicle={(unit) => {
-                              const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
-                              if (match) toggleCompareLocalMatch(match);
-                            }}
-                            isVehicleCompared={(unit) => {
-                              const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
-                              return match ? isLocalMatchCompared(match) : false;
-                            }}
-                            isVehicleCompareDisabled={(unit) => {
-                              const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
-                              return Boolean(match && !isLocalMatchCompared(match) && compareLocalMatches.length >= 3);
-                            }}
+                <div className="market-snapshot__map-chart-stack">
+                  <div className="market-snapshot__map-view">
+                    <GoogleMapView
+                      dealers={visibleMapDealers}
+                      center={{ lat: location.lat, lng: location.lng }}
+                      selectedDealerId={selectedMapDealerId}
+                      hoveredDealerId={hoveredMapDealerId}
+                      onDealerSelect={(dealer) => setSelectedMapDealerId(dealer.id)}
+                      onDealerHover={(dealer) => setHoveredMapDealerId(dealer?.id ?? null)}
+                      apiKey={GOOGLE_MAPS_API_KEY}
+                      mapId={GOOGLE_MAPS_MAP_ID}
+                      vehicleImage={vehicle.image}
+                      vehicleImages={vehicle.galleryImages}
+                      vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+                      searchRadiusMiles={radiusMiles}
+                      listingPhotosOnly
+                      showInlineSidebar
+                      sidebarSummary={(
+                        <>
+                          {liveInventory?.source === 'test-fixture' && <span className="market-snapshot__fixture-label">Controlled test data · local QA</span>}
+                          <span>{isUnifiedSearchPending
+                            ? `Searching near ZIP ${pendingSearchZip || currentLocationZipCode}…`
+                            : isUnifiedSearchError
+                              ? `Live listings unavailable near ZIP ${currentLocationZipCode}. Try again shortly.`
+                              : filteredInventorySummary.isFiltered
+                                ? `${sortedLocalMatches.length} filtered ${sortedLocalMatches.length === 1 ? 'match' : 'matches'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'} · ${market.inventoryCount} total live listings`
+                                : `${market.inventoryCount} live ${market.inventoryCount === 1 ? 'listing' : 'listings'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'}`}</span>
+                          {inventoryCoverageIsPartial && <span className="market-snapshot__coverage-note">Coverage may be partial; additional matching listings may be available.</span>}
+                          {renderLoadMoreInventory()}
+                        </>
+                      )}
+                      sidebarTitle="Dealers"
+                      fullscreenControls={localDealToolbar}
+                      sidebarDetailTitle={selectedMapDealer?.name ?? 'Selected dealer'}
+                      sidebarDetailContent={selectedMapDealer ? (
+                        <div className="market-snapshot__map-dealer-detail">
+                          <button
+                            type="button"
+                            className="market-snapshot__map-dealer-back"
+                            onClick={() => setSelectedMapDealerId(null)}
+                          >
+                            <ChevronLeft size={16} aria-hidden="true" />
+                            Back to dealers
+                          </button>
+                          <div className="bottom-sheet__content">
+                            <DealerDetailContent
+                              dealer={selectedMapDealer}
+                              vehicleModel={vehicle.model}
+                              showDealerName={false}
+                              averageLocalPrice={market.averagePrice}
+                              onCompareVehicle={(unit) => {
+                                const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
+                                if (match) toggleCompareLocalMatch(match);
+                              }}
+                              isVehicleCompared={(unit) => {
+                                const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
+                                return match ? isLocalMatchCompared(match) : false;
+                              }}
+                              isVehicleCompareDisabled={(unit) => {
+                                const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
+                                return Boolean(match && !isLocalMatchCompared(match) && compareLocalMatches.length >= 3);
+                              }}
                           />
                         </div>
                       </div>
@@ -2446,15 +2384,22 @@ const MarketIntelligenceSnapshot = ({
                         </ul>
                       </>
                     )}
-                  />
+                    />
+                  </div>
+                  {experience === 'unified' && inventoryChart}
                 </div>
-                {experience === 'unified' && inventoryChart}
-                </>
               ) : activeModalView === 'chart' ? (
                 isUnifiedSearchPending || isUnifiedSearchError ? renderLocalFilterEmptyState() : inventoryChart
               ) : (
               isUnifiedSearchPending || isUnifiedSearchError ? renderLocalFilterEmptyState() :
               <div className="market-snapshot__local-deal-table" role="table" aria-label="Local vehicle matches">
+                {localDealSort === 'deal' && (
+                  <p className="market-snapshot__value-ranking-note" role="note">
+                    {confidentValueCount > 0
+                      ? `Showing the top ${Math.min(confidentValueCount, 10)} value-ranked matches first. ${confidentValueCount} listings have enough comparable price and vehicle details for this ranking; other listings remain available and are marked limited.`
+                      : 'There is not enough comparable price and vehicle detail to identify top values. Listings are shown from lowest asking price first and marked limited.'}
+                  </p>
+                )}
                 <div className="market-snapshot__local-deal-header" role="row">
                   <span role="columnheader">Dealer</span>
                   <span role="columnheader">Trim</span>
@@ -2469,6 +2414,7 @@ const MarketIntelligenceSnapshot = ({
                   const hasPriceReference = isUsed || (match.unit.msrp !== undefined && match.unit.msrp > 0);
                   const trim = getMatchTrimLabel(match) || match.unit.trim;
                   const listingUrl = getListingUrl(match);
+                  const valueRankability = { rankable: match.valueRankable, reason: match.valueLimitReason ?? 'Details are not sufficient for a full value ranking.' };
 
                   return (
                     <div
@@ -2490,7 +2436,17 @@ const MarketIntelligenceSnapshot = ({
                           </span>
                         </a>
                       </span>
-                      <span className="market-snapshot__local-deal-trim" role="cell">{trim}</span>
+                      <span className="market-snapshot__local-deal-trim" role="cell">
+                        <span className="market-snapshot__local-deal-trim-name">{trim}</span>
+                        {localDealSort === 'deal' && (
+                          <em
+                            className={`market-snapshot__value-rankability${valueRankability.rankable ? ' market-snapshot__value-rankability--ready' : ' market-snapshot__value-rankability--limited'}`}
+                            title={valueRankability.rankable ? 'Ranked by comparable asking price and condition-specific details.' : valueRankability.reason}
+                          >
+                            {valueRankability.rankable ? 'Value ranked' : 'Limited data'}
+                          </em>
+                        )}
+                      </span>
                       <strong className="market-snapshot__local-deal-price" role="cell">{formatPrice(match.unit.price)}</strong>
                       <span className="market-snapshot__local-deal-msrp" role="cell">
                         {isUsed ? formatMileageValue(match.unit.mileage) : match.unit.msrp && match.unit.msrp > 0 ? formatPrice(match.unit.msrp) : 'MSRP not reported'}
@@ -2519,7 +2475,7 @@ const MarketIntelligenceSnapshot = ({
                     aria-expanded={showAllLocalMatches}
                     onClick={() => setShowAllLocalMatches((current) => !current)}
                   >
-                    {showAllLocalMatches ? 'Show fewer local matches' : `Show ${hiddenLocalMatchCount} more local matches`}
+                    {showAllLocalMatches ? 'Show fewer local matches' : `Show all ${sortedLocalMatches.length} matching listings`}
                     {showAllLocalMatches ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
                   </button>
                 )}
@@ -2722,13 +2678,7 @@ const MarketIntelligenceSnapshot = ({
                     });
                     const vehicleTitle = `${match.unit.year} ${match.unit.make} ${match.unit.model}`;
                     const trimLabel = getMatchTrimLabel(match);
-                    const matchScore = getMatchScore({
-                      match,
-                      averagePrice: market.averagePrice,
-                      averageMileage: statistics.averageMileage,
-                      condition: market.condition,
-                    });
-                    const displayMatchScore = getRankedDisplayScore(matchScore, index);
+                    const comparablePrice = comparableAskingPrices.get(getLocalDealKey(match));
                     const comparableFitLabel = getComparableFitLabel({ match, leadMatch, vehicle, index });
                     const qualitySignals = getVehicleQualitySignals({
                       match,
@@ -2759,7 +2709,7 @@ const MarketIntelligenceSnapshot = ({
                           <div className="market-snapshot__vehicle-pick-topline">
                             <span className="market-snapshot__comparison-copy">
                               <strong>{comparableFitLabel}</strong>
-                              <em>{displayMatchScore}% comparable</em>
+                              <em>{match.valueRankable ? `${comparablePrice?.count ?? 0} local comparables` : 'Limited comparison data'}</em>
                             </span>
                             <strong>{formatPrice(match.unit.price)}</strong>
                           </div>

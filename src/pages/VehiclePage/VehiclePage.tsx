@@ -21,7 +21,6 @@ import VehicleMarketIntelligenceModal from '../../components/VehicleMarketIntell
 import ExitIntentModal from '../../components/ExitIntentModal';
 import AdBanner from '../../components/AdBanner';
 import { SEO, createVehicleStructuredData } from '../../components/SEO';
-import { DealerLocatorMap } from '../../components/DealerLocatorMap';
 import PaymentCalculator from '../../components/PaymentCalculator';
 import TradeInEstimateModal, {
   type TradeInEstimateCondition,
@@ -601,35 +600,6 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
         <Comparison
           currentVehicle={{ make: vehicle.make, model: vehicle.model }}
         />
-        {/* Dealer Locator Map */}
-        <section id="find-dealers" className="vehicle-page__dealer-locator">
-          <DealerLocatorMap
-            vehicle={{
-              year: parseInt(vehicle.year),
-              make: vehicle.make,
-              model: vehicle.model,
-              image: vehicle.image,
-              galleryImages: vehicle.galleryImages,
-              msrp: vehicle.priceMin,
-              priceMin: vehicle.priceMin,
-              priceMax: vehicle.priceMax,
-              bodyStyle: vehicle.bodyStyle,
-              mpg: vehicle.mpg ? parseInt(vehicle.mpg) : undefined,
-              rating: supabaseRating,
-            }}
-            showVehiclePreview={true}
-            showMap={false}
-            defaultView="list"
-            initialLocation={{ lat: marketLocation.lat, lng: marketLocation.lng }}
-            initialZipCode={marketLocation.label}
-            initialSearchZipCode={marketLocation.zipCode}
-            radiusMiles={marketIntelligenceRadius}
-            liveInventory={liveInventory}
-            liveInventoryStatus={liveInventoryStatus}
-            onLocationChange={setMarketLocation}
-            onRadiusChange={setMarketIntelligenceRadius}
-          />
-        </section>
       </main>
 
       {/* Exit Intent Modal */}

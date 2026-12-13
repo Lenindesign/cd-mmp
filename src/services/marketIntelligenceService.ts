@@ -4,6 +4,7 @@ import {
   type VehicleInventoryItem,
 } from './dealerService';
 import { applyLiveInventoryToDealers, type LiveInventoryResponse } from './liveInventoryService';
+import { getComparableAskingPrice, type ComparablePriceResult } from './comparablePriceService';
 import type { Vehicle } from './vehicleService';
 import type { GoogleMapsGeocoder } from '../types/google';
 
@@ -20,7 +21,9 @@ export interface MarketLocation {
 export interface MarketInventoryMatch {
   dealer: DealerWithScore;
   unit: VehicleInventoryItem;
-  valueScore: number;
+  comparablePrice?: ComparablePriceResult;
+  valueRankable: boolean;
+  valueLimitReason?: string;
 }
 
 export interface VehicleMarketInventory {
@@ -55,6 +58,67 @@ export interface VehicleMarketStatistics {
   lowMileage?: number;
   highMileage?: number;
 }
+
+export const getMarketValueRankability = (
+  match: Pick<MarketInventoryMatch, 'unit' | 'comparablePrice'>,
+  condition: VehicleCondition,
+  dataSource: VehicleMarketInventory['dataSource'],
+) => {
+  const comparable = match.comparablePrice;
+  if (dataSource !== 'live') return { rankable: false, reason: 'Live comparable listings are unavailable.' };
+  if (!comparable || comparable.status !== 'ready') {
+    return { rankable: false, reason: 'Not enough like-for-like local listings to rank price.' };
+  }
+  if (condition === 'new') {
+    if (!match.unit.msrp || match.unit.msrp <= 0) return { rankable: false, reason: 'Reported MSRP is missing.' };
+    if (comparable.equipmentUnknownCount > 0) return { rankable: false, reason: 'Some comparable equipment details are missing.' };
+  } else {
+    if (match.unit.mileage === undefined || match.unit.titleStatus === undefined || match.unit.accidents === undefined) {
+      return { rankable: false, reason: 'Mileage or reported vehicle history is missing.' };
+    }
+    if (match.unit.titleStatus !== 'Clean' || match.unit.accidents !== 0) {
+      return { rankable: false, reason: 'Vehicle history needs review before a value ranking.' };
+    }
+    if (comparable.historyUnknownCount > 0) return { rankable: false, reason: 'Comparable vehicle history is incomplete.' };
+  }
+  return { rankable: true, reason: '' };
+};
+
+export const compareMarketValueMatches = (
+  left: MarketInventoryMatch,
+  right: MarketInventoryMatch,
+  condition: VehicleCondition,
+  dataSource: VehicleMarketInventory['dataSource'],
+) => {
+  const leftRankable = getMarketValueRankability(left, condition, dataSource).rankable;
+  const rightRankable = getMarketValueRankability(right, condition, dataSource).rankable;
+  if (leftRankable !== rightRankable) return leftRankable ? -1 : 1;
+
+  if (leftRankable && rightRankable && left.comparablePrice && right.comparablePrice) {
+    const bandOrder = (priceLabel: ComparablePriceResult['priceLabel']) => (
+      priceLabel === 'Below typical asking price' ? 0
+        : priceLabel === 'Within typical asking range' ? 1
+          : 2
+    );
+    const bandDelta = bandOrder(left.comparablePrice.priceLabel) - bandOrder(right.comparablePrice.priceLabel);
+    if (bandDelta !== 0) return bandDelta;
+    const gapDelta = (left.comparablePrice.gapFromMedian ?? 0) - (right.comparablePrice.gapFromMedian ?? 0);
+    if (gapDelta !== 0) return gapDelta;
+
+    if (condition === 'new') {
+      const leftMsrpGap = (left.unit.msrp ?? left.unit.price) - left.unit.price;
+      const rightMsrpGap = (right.unit.msrp ?? right.unit.price) - right.unit.price;
+      if (leftMsrpGap !== rightMsrpGap) return rightMsrpGap - leftMsrpGap;
+    } else {
+      const qualityDelta = Number(right.unit.isCertified === true) - Number(left.unit.isCertified === true)
+        || Number(right.unit.owners === 1) - Number(left.unit.owners === 1)
+        || (left.unit.mileage ?? Number.POSITIVE_INFINITY) - (right.unit.mileage ?? Number.POSITIVE_INFINITY);
+      if (qualityDelta !== 0) return qualityDelta;
+    }
+  }
+
+  return left.unit.price - right.unit.price;
+};
 
 export type MarketMetricKey =
   | 'matches'
@@ -439,32 +503,35 @@ export const getVehicleMarketInventory = ({
       };
     })
     .filter((dealer) => dealer.inventoryCount > 0);
-  const bestDealDealerId = dealersWithPrices
-    .reduce<(typeof dealersWithPrices)[number] | null>((best, dealer) => (
-      !best || dealer.lowestPrice < best.lowestPrice ? dealer : best
-    ), null)?.id;
-  const dealers = dealersWithPrices.map((dealer) => ({
-    ...dealer,
-    dealScore: { ...dealer.dealScore, isBestDeal: dealer.id === bestDealDealerId },
-  }));
-
-  const baseMatches = dealers.flatMap((dealer) =>
+  const baseMatches = dealersWithPrices.flatMap((dealer) =>
     dealer.inventory.map((unit) => ({ dealer, unit }))
   );
   const averagePrice = Math.round(average(baseMatches.map(({ unit }) => unit.price))) || vehicle.priceMin;
-  const matches = baseMatches.map(({ dealer, unit }) => {
-    const savings = averagePrice - unit.price;
-    const distance = dealer.distance ?? radiusMiles;
-    const daysOnLot = unit.daysOnLot ?? 0;
-    const valueScore = Math.round(
-      savings / Math.max(averagePrice, 1) * 55 +
-      (1 - Math.min(distance, radiusMiles) / radiusMiles) * 20 +
-      Math.min(daysOnLot, 90) / 90 * 15 +
-      Math.max(0, dealer.rating - 3.5) / 1.5 * 10
-    );
-
-    return { dealer, unit, valueScore };
+  const comparableListings = baseMatches.map(({ dealer, unit }) => ({
+    dealerId: dealer.id,
+    distanceMiles: dealer.distance,
+    unit,
+  }));
+  const matchesWithValueContext: MarketInventoryMatch[] = baseMatches.map((match) => {
+    const comparablePrice = dataSource === 'live'
+      ? getComparableAskingPrice(match.unit, comparableListings, { radiusMiles, zipCode: location.zipCode })
+      : undefined;
+    const rankability = getMarketValueRankability({ ...match, comparablePrice }, condition, dataSource);
+    return { ...match, comparablePrice, valueRankable: rankability.rankable, valueLimitReason: rankability.reason || undefined };
   });
+  const bestValueMatch = [...matchesWithValueContext]
+    .filter((match) => match.valueRankable)
+    .sort((left, right) => compareMarketValueMatches(left, right, condition, dataSource))[0];
+  const bestDealDealerId = bestValueMatch?.dealer.id;
+  const dealers = dealersWithPrices.map((dealer) => ({
+    ...dealer,
+    dealScore: { ...dealer.dealScore, isBestDeal: Boolean(bestDealDealerId && dealer.id === bestDealDealerId) },
+  }));
+  const dealersById = new Map(dealers.map((dealer) => [dealer.id, dealer]));
+  const matches = matchesWithValueContext.map((match) => ({
+    ...match,
+    dealer: dealersById.get(match.dealer.id) ?? match.dealer,
+  }));
   const daysOnLot = matches
     .map(({ unit }) => unit.daysOnLot ?? 0)
     .filter((value) => value > 0);
@@ -556,10 +623,6 @@ export const getVehicleMarketInventory = ({
       highMileage: mileages.length > 0 ? Math.max(...mileages) : undefined,
     },
     bestPriceMatch: [...matches].sort((a, b) => a.unit.price - b.unit.price)[0],
-    bestValueMatch: [...matches].sort((a, b) => {
-      const scoreDelta = b.valueScore - a.valueScore;
-      if (scoreDelta !== 0) return scoreDelta;
-      return a.unit.price - b.unit.price;
-    })[0],
+    bestValueMatch: matches.find((match) => bestValueMatch && match.unit === bestValueMatch.unit && match.dealer.id === bestValueMatch.dealer.id),
   };
 };
