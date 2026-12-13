@@ -56,45 +56,6 @@ interface TimelineMetric {
   insight: string;
 }
 
-interface ScoreTooltipProps {
-  id: string;
-  label: string;
-  title: string;
-  intro: string;
-  factors: string[];
-  summary: string;
-}
-
-const ScoreTooltip = ({
-  id,
-  label,
-  title,
-  intro,
-  factors,
-  summary,
-}: ScoreTooltipProps) => (
-  <span className="market-intelligence-modal__score-tooltip">
-    <button
-      type="button"
-      className="market-intelligence-modal__score-tooltip-trigger"
-      aria-label={label}
-      aria-describedby={id}
-    >
-      <Info size={14} strokeWidth={2.25} aria-hidden="true" />
-    </button>
-    <span id={id} className="market-intelligence-modal__score-tooltip-content" role="tooltip">
-      <strong className="market-intelligence-modal__score-tooltip-title">{title}</strong>
-      <span className="market-intelligence-modal__score-tooltip-intro">{intro}</span>
-      <span className="market-intelligence-modal__score-tooltip-factors">
-        {factors.map((factor) => (
-          <span key={factor}>{factor}</span>
-        ))}
-      </span>
-      <span className="market-intelligence-modal__score-tooltip-summary">{summary}</span>
-    </span>
-  </span>
-);
-
 const windowOptions: { value: MarketWindow; label: string }[] = [
   { value: '30d', label: '30 days' },
   { value: '90d', label: '90 days' },
@@ -106,19 +67,7 @@ const marketWindowTabs: TabItem<MarketWindow>[] = windowOptions.map((option) => 
   label: option.label,
 }));
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
 const formatPercent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
-
-const scoreToGrade = (score: number) => {
-  if (score >= 92) return 'A+';
-  if (score >= 86) return 'A';
-  if (score >= 80) return 'B+';
-  if (score >= 72) return 'B';
-  if (score >= 64) return 'C';
-  if (score >= 56) return 'D';
-  return 'F';
-};
 
 const getTrendDirection = (value: number): TrendDirection => {
   if (value > 0.75) return 'up';
@@ -291,20 +240,10 @@ const VehicleMarketIntelligenceModal = ({
       ? Number((historicalPriceChanges.reduce((sum, value) => sum + value, 0) / historicalPriceChanges.length).toFixed(1))
       : undefined;
     const priceTrendDirection = priceTrend === undefined ? 'unavailable' : getTrendDirection(priceTrend);
-    const avgDiscount = Math.max(0, averageAskingPrice - (bestPrice?.vehicle.price ?? averageAskingPrice));
-    const dealScore = clamp(Math.round(
-      45 + Math.min(24, (avgDiscount / Math.max(averageAskingPrice, 1)) * 600) +
-      Math.min(15, avgDaysOnLot / 6) + Math.min(16, localMarket.statistics.priceDropCount * 2)
-    ), 35, 98);
-    const inventoryPerDealer = localMarket.dealerCount ? localInventory / localMarket.dealerCount : 0;
-    const opportunityScore = clamp(Math.round(
-      dealScore * 0.62 + Math.min(100, inventoryPerDealer * 9) * 0.18 + Math.min(100, avgDaysOnLot * 1.25) * 0.2
-    ), 35, 98);
     const selectedWindowLabel = windowOptions.find((option) => option.value === marketWindow)?.label ?? '90 days';
     const currentAskingMedian = prices.length % 2 === 0 && prices.length > 1
       ? Math.round((prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2)
       : med;
-    const valueReadyCount = localMarket.matches.filter((match) => match.valueRankable).length;
 
     const timelineMetrics: TimelineMetric[] = [
       { label: 'Local inventory', trend: 'unavailable', trendLabel: 'Current', insight: `${localInventory} matching listings across ${localMarket.dealerCount} dealers within ${radiusMiles} miles.` },
@@ -356,8 +295,6 @@ const VehicleMarketIntelligenceModal = ({
         sourceUnavailable: !comparisonUsesSameSource,
       },
       currentAskingMedian,
-      valueReadyCount,
-      opportunityScore,
       timelineMetrics,
       listings,
       recommendation,
@@ -525,48 +462,6 @@ const VehicleMarketIntelligenceModal = ({
               <strong><span>{vehicle.staffRating}</span><small>/10</small></strong>
               <span><BadgeCheck size={14} aria-hidden="true" /> C/D rating</span>
             </div>
-          <div className="market-intelligence-modal__header-actions">
-            <div className="market-intelligence-modal__header-metrics">
-              <div className="market-intelligence-modal__header-metric market-intelligence-modal__header-metric--opportunity">
-                <span className="market-intelligence-modal__header-metric-label">
-                  Local inventory signal
-                  <ScoreTooltip
-                    id="market-opportunity-score-tooltip"
-                    label={`Explain market opportunity grade ${scoreToGrade(marketData.opportunityScore)}`}
-                    title={`Why ${scoreToGrade(marketData.opportunityScore)}`}
-                    intro="This rule-based indicator summarizes current local listings; it is not a forecast or a recommendation to buy:"
-                    factors={[
-                      `Average asking price: ${formatPrice(marketData.averageAskingPrice)}`,
-                      `Lowest current ask: ${formatPrice(marketData.bestPrice.vehicle.price)}`,
-                      `${marketData.localInventory} matching listings across ${marketData.dealerCount} dealers`,
-                    ]}
-                    summary={`${marketData.opportunityScore}/100 maps to ${scoreToGrade(marketData.opportunityScore)}. It summarizes asking prices, listing age, and reported price reductions, but does not predict the final price you can negotiate.`}
-                  />
-                </span>
-                <strong>{scoreToGrade(marketData.opportunityScore)}</strong>
-              </div>
-              <div className="market-intelligence-modal__header-metric market-intelligence-modal__header-metric--deal">
-                <span className="market-intelligence-modal__header-metric-label">
-                  Value-ready listings
-                  <ScoreTooltip
-                    id="listing-comparison-score-tooltip"
-                    label="Explain value-ready listing count"
-                    title="Which listings can be ranked for value?"
-                    intro="A listing is ranked only when its comparable price and condition-specific details are available:"
-                    factors={[
-                      `${marketData.valueReadyCount} of ${marketData.localInventory} listings meet the value-ranking requirements`,
-                      marketData.condition === 'new'
-                        ? 'New: enough same-trim and equipment comparables, plus reported MSRP'
-                        : 'Used: enough like-for-like comparables, mileage, clean title, and no reported accidents',
-                      'All other listings remain available and are labeled limited data',
-                    ]}
-                    summary="This count shows data coverage, not a quality rating. Asking prices are not transaction prices; verify fees, incentives, equipment, and availability with the seller."
-                  />
-                </span>
-                <strong>{marketData.valueReadyCount}/{marketData.localInventory}</strong>
-              </div>
-            </div>
-          </div>
           <button
             className="market-intelligence-modal__close"
             onClick={onClose}

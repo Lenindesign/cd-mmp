@@ -115,11 +115,11 @@ interface BuyerGuidance {
 }
 
 const DEAL_RANGE_OPTIONS: Array<{ value: LocalDealPriceFilter; label: string; tone?: string }> = [
-  { value: 'any', label: 'Any deal range' },
-  { value: 'below-typical', label: 'Below typical asking price', tone: 'great' },
-  { value: 'within-typical', label: 'Within typical range', tone: 'fair' },
-  { value: 'above-typical', label: 'Above typical asking price', tone: 'above' },
-  { value: 'not-enough', label: 'Not enough comparables', tone: 'unrated' },
+  { value: 'any', label: 'Any Deal Range' },
+  { value: 'below-typical', label: 'Below Typical Asking Price', tone: 'great' },
+  { value: 'within-typical', label: 'Within Typical Range', tone: 'fair' },
+  { value: 'above-typical', label: 'Above Typical Asking Price', tone: 'above' },
+  { value: 'not-enough', label: 'Not Enough Comparables', tone: 'unrated' },
 ];
 
 function DealRangeFilter({ value, onChange }: { value: LocalDealPriceFilter; onChange: (value: LocalDealPriceFilter) => void }) {
@@ -1578,12 +1578,6 @@ const MarketIntelligenceSnapshot = ({
                         ? 'Each dot is a local listing. Compare asking price with mileage, then select a dot for its details.'
                         : 'Each dot compares asking price with reported MSRP. Dots near $0 are listed close to MSRP; select one to see details. Incentives are separate.'}</p>
                     </div>
-                    <div className="market-snapshot__inventory-chart-legend" aria-label="Deal price legend">
-                      <span title="Below typical asking price" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--great">Below typical</span>
-                      <span title="Within typical asking price range" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--fair">Typical range</span>
-                      <span title="Above typical asking price" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--above">Above typical</span>
-                      <span title="Not enough comparable listings" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--unrated">Limited comps</span>
-                    </div>
                   </div>
                   <div className="market-snapshot__inventory-chart-insights" aria-label="Local deal insights">
                     <div><span>Listings in view</span><strong>{sortedLocalMatches.length}</strong></div>
@@ -1776,6 +1770,12 @@ const MarketIntelligenceSnapshot = ({
                         : renderLocalFilterEmptyState()}
                     </div>
                   )}
+                  <div className="market-snapshot__inventory-chart-legend market-snapshot__inventory-chart-legend--above-note" aria-label="Deal price legend">
+                    <span title="Below typical asking price" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--great">Below typical</span>
+                    <span title="Within typical asking price range" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--fair">Typical range</span>
+                    <span title="Above typical asking price" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--above">Above typical</span>
+                    <span title="Not enough comparable listings" className="market-snapshot__inventory-chart-legend-item market-snapshot__inventory-chart-legend-item--unrated">Limited comps</span>
+                  </div>
                   <p className="market-snapshot__inventory-chart-note">
                     {isUsed
                       ? `Lower asking prices appear to the left; lower vehicle mileage appears near the bottom. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because mileage was not reported. ` : ''}Price comparisons use local comparable asking prices, not sale prices.`
@@ -2343,6 +2343,7 @@ const MarketIntelligenceSnapshot = ({
                             <DealerDetailContent
                               dealer={selectedMapDealer}
                               vehicleModel={vehicle.model}
+                              vehicleImage={vehicle.image ?? undefined}
                               showDealerName={false}
                               averageLocalPrice={market.averagePrice}
                               onCompareVehicle={(unit) => {

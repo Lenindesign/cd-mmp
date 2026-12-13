@@ -10,6 +10,7 @@ import './DealerLocatorMap.css';
 interface DealerDetailContentProps {
   dealer: DealerWithScore;
   vehicleModel: string;
+  vehicleImage?: string;
   showDealerName?: boolean;
   averageLocalPrice?: number;
   onMakeOffer?: (dealer: DealerWithScore, vehicle: VehicleInventoryItem) => void;
@@ -22,6 +23,7 @@ interface DealerDetailContentProps {
 export const DealerDetailContent = ({
   dealer,
   vehicleModel,
+  vehicleImage,
   showDealerName = true,
   averageLocalPrice,
   onMakeOffer,
@@ -340,6 +342,7 @@ export const DealerDetailContent = ({
         isOpen={showSignUpModal}
         onClose={handleCloseSignUpModal}
         vehicleName={pendingSaveItem ? `${pendingSaveItem.year} ${pendingSaveItem.make} ${pendingSaveItem.model} ${pendingSaveItem.trim}` : vehicleModel}
+        vehicleImage={pendingSaveItem?.imageUrl ?? pendingSaveItem?.imageUrls?.[0] ?? vehicleImage}
         animationStyle="elegant"
       />
     </>
@@ -349,6 +352,7 @@ export const DealerDetailContent = ({
 interface DealerBottomSheetProps {
   dealer: DealerWithScore;
   vehicleModel: string;
+  vehicleImage?: string;
   isOpen: boolean;
   onClose: () => void;
   onMakeOffer?: (dealer: DealerWithScore, vehicle: VehicleInventoryItem) => void;
@@ -357,6 +361,7 @@ interface DealerBottomSheetProps {
 const DealerBottomSheet = ({
   dealer,
   vehicleModel,
+  vehicleImage,
   isOpen,
   onClose,
   onMakeOffer,
@@ -426,6 +431,7 @@ const DealerBottomSheet = ({
           <DealerDetailContent
             dealer={dealer}
             vehicleModel={vehicleModel}
+            vehicleImage={vehicleImage}
             onMakeOffer={onMakeOffer}
           />
         </div>

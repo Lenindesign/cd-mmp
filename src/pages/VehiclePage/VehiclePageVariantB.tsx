@@ -339,7 +339,7 @@ const VehiclePageVariantB = ({ variant }: VehiclePageVariantBProps) => {
       {/* Exit Intent Modal */}
       <ExitIntentModal 
         vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-        vehicleImage={vehicle.image || 'https://hips.hearstapps.com/mtg-prod/659f9ed490e84500088bd486/012-2024-lamborghini-revuelto.jpg'}
+        vehicleImage={vehicle.image || undefined}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
       />

@@ -745,6 +745,7 @@ const DealerLocatorMap = ({
                 <DealerDetailContent
                   dealer={selectedDealer}
                   vehicleModel={vehicle.model}
+                  vehicleImage={vehicle.image ?? undefined}
                   onMakeOffer={handleMakeOffer}
                 />
               ) : null
@@ -757,6 +758,7 @@ const DealerLocatorMap = ({
           <DealerBottomSheet
             dealer={selectedDealer}
             vehicleModel={vehicle.model}
+            vehicleImage={vehicle.image ?? undefined}
             isOpen={isBottomSheetOpen}
             onClose={() => {
               setIsBottomSheetOpen(false);
