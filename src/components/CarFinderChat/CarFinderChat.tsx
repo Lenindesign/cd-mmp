@@ -22,7 +22,6 @@ import {
 import { vehicleDatabase } from '../../data/vehicles';
 import type { Vehicle } from '../../types/vehicle';
 import { fetchLiveInventoryForVehicle, type LiveInventoryDealer, type LiveInventoryResponse, type LiveInventoryVehicle } from '../../services/liveInventoryService';
-import { fetchGeminiCarFinderReply } from '../../services/geminiChatService';
 import { OptimizedImage } from '../OptimizedImage';
 import './CarFinderChat.css';
 
@@ -303,6 +302,18 @@ const normalizedFuel = (value?: string): string => {
   return fuel;
 };
 
+const normalizedBodyStyle = (value?: string): string => {
+  const bodyStyle = value?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
+  if (/suv|sportutility|crossover/.test(bodyStyle)) return 'suv';
+  if (/pickup|truck/.test(bodyStyle)) return 'truck';
+  if (/sedan|saloon/.test(bodyStyle)) return 'sedan';
+  if (/hatchback/.test(bodyStyle)) return 'hatchback';
+  if (/convertible|cabriolet/.test(bodyStyle)) return 'convertible';
+  if (/wagon|estate/.test(bodyStyle)) return 'wagon';
+  if (/coupe/.test(bodyStyle)) return 'coupe';
+  return bodyStyle;
+};
+
 const formatPrice = (price: number): string => new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', maximumFractionDigits: 0,
 }).format(price);
@@ -318,8 +329,11 @@ const getListingPreferenceMismatches = (
       ? `asking price over ${formatPrice(context.budget.max)}`
       : `asking price outside ${formatPrice(context.budget.min)}–${formatPrice(context.budget.max)}`);
   }
-  const bodyStyle = listing.bodyStyle || candidate.bodyStyle;
-  if (context.bodyStyles?.length && !context.bodyStyles.some(style => style.toLowerCase() === bodyStyle?.toLowerCase())) {
+  // The catalog's model-level body style is the same source used by the
+  // Similar Models module. Autotrader's per-listing labels can use synonyms
+  // such as “Sport Utility” for “SUV”, so normalize labels before comparing.
+  const bodyStyle = candidate.bodyStyle || listing.bodyStyle;
+  if (context.bodyStyles?.length && !context.bodyStyles.some(style => normalizedBodyStyle(style) === normalizedBodyStyle(bodyStyle))) {
     mismatches.push(bodyStyle ? `not a ${context.bodyStyles.join(' or ')}` : `body style not verified`);
   }
   const fuelType = listing.fuelType || candidate.fuelType;
@@ -764,10 +778,18 @@ const CarFinderChat = ({
       priceMax: contextVehicle.priceMax,
     } : undefined;
     const parsedFocus = newContext.vehicleFocus;
+    const asksForInventory = /\b(listings?|inventory|available|dealers?|show|find|search)\b/i.test(content);
+    // A new search on a vehicle page should use that page's model as its anchor.
+    // Old chat filters (for example, “electric truck”) should not silently hide
+    // this vehicle when the shopper later asks to see its listings.
+    const resetInheritedFilters = Boolean(marketContext && (parsedFocus || asksForInventory));
+    const contextToContinue = resetInheritedFilters
+      ? { zipCode: conversationContext.zipCode }
+      : conversationContext;
     const vehicleFocus = parsedFocus
       ? (routeFocus && sameVehicleModel(parsedFocus, routeFocus) ? routeFocus : parsedFocus)
-      : conversationContext.vehicleFocus ?? routeFocus;
-    const updatedContext = { ...conversationContext, ...newContext, vehicleFocus, zipCode: validZip };
+      : routeFocus ?? conversationContext.vehicleFocus;
+    const updatedContext = { ...contextToContinue, ...newContext, vehicleFocus, zipCode: validZip };
     if (newContext.zipCode) setZipCode(newContext.zipCode);
     setConversationContext(updatedContext);
     
@@ -800,9 +822,13 @@ const CarFinderChat = ({
         hubContextListings = inventoryResult.hubContextListings;
         const listingSource = listings[0]?.source ?? hubContextListings[0]?.source;
         const sourceLabel = listingSource === 'autotrader' ? 'Autotrader' : listingSource === 'dealer-feeds' ? 'dealer inventory' : 'live inventory';
+        const searchTarget = updatedContext.vehicleFocus
+          ? `${updatedContext.vehicleFocus.year} ${updatedContext.vehicleFocus.make} ${updatedContext.vehicleFocus.model}`
+          : 'your search';
+        const filterSummary = describeMatchingApproach(updatedContext);
         const matchSummary = listings.length
-          ? `Showing ${listings.length} current ${sourceLabel} example${listings.length === 1 ? '' : 's'} that match your stated filters near ${updatedContext.zipCode}. ${describeMatchingApproach(updatedContext)} This is a short selection, not a complete inventory count.`
-          : `I couldn't verify a current listing that meets all of your stated filters near ${updatedContext.zipCode}.`;
+          ? `Found ${listings.length} current ${sourceLabel} listing${listings.length === 1 ? '' : 's'} for ${searchTarget} near ZIP ${updatedContext.zipCode} within ${marketContext?.radius ?? 25} miles.${filterSummary ? ` ${filterSummary}` : ''} This is a short selection, not a complete inventory count.`
+          : `No current listing matched ${searchTarget}${filterSummary ? ` (${filterSummary})` : ''} near ZIP ${updatedContext.zipCode} within ${marketContext?.radius ?? 25} miles.`;
         const hubContextSummary = hubContextListings.length
           ? ` The ${contextVehicle?.make ?? hubVehicle?.make} ${contextVehicle?.model ?? hubVehicle?.model} listings for this Hub are shown separately as context because they do not meet or cannot verify every requested filter.`
           : '';
@@ -814,81 +840,7 @@ const CarFinderChat = ({
       }
     }
 
-    const catalogResponse = responseContent;
-    let responseSource: Message['responseSource'] = 'catalog';
-    try {
-      responseContent = await fetchGeminiCarFinderReply({
-        message: content.trim(),
-        history: messages.slice(-8).map(({ role, content: priorContent }) => ({ role, content: priorContent })),
-        marketContext: marketContext ? {
-          zipCode: updatedContext.zipCode ?? marketContext.zipCode,
-          radius: marketContext.radius,
-          condition: marketContext.condition,
-        } : undefined,
-        editorialVehicles: vehicles.slice(0, 8).map(vehicle => ({
-          year: vehicle.year,
-          make: vehicle.make,
-          model: vehicle.model,
-          bodyStyle: vehicle.bodyStyle,
-          fuelType: vehicle.fuelType,
-          priceRange: vehicle.priceRange,
-          priceMin: vehicle.priceMin,
-          priceMax: vehicle.priceMax,
-          staffRating: vehicle.staffRating,
-          communityRating: vehicle.communityRating,
-          reviewCount: vehicle.reviewCount,
-          drivetrain: vehicle.drivetrain,
-          transmission: vehicle.transmission,
-          mpg: vehicle.mpg,
-          horsepower: vehicle.horsepower,
-          seatingCapacity: vehicle.seatingCapacity,
-          cargoSpace: vehicle.cargoSpace,
-          features: vehicle.features,
-          editorsChoice: vehicle.editorsChoice,
-          tenBest: vehicle.tenBest,
-          award: vehicle.award,
-        })),
-        autotraderListings: listings.map(({ vehicle, dealer, matchReasons, source }) => ({
-          vehicle: {
-            year: vehicle.year,
-            make: vehicle.make,
-            model: vehicle.model,
-            trim: vehicle.trim,
-            price: vehicle.price,
-            msrp: vehicle.msrp,
-            isNew: vehicle.isNew,
-            mileage: vehicle.mileage,
-            daysOnLot: vehicle.daysOnLot,
-            exteriorColor: vehicle.exteriorColor,
-            dealerUrl: vehicle.dealerUrl,
-          },
-          dealer: { name: dealer.name, distance: dealer.distance },
-          source,
-          matchReasons,
-        })),
-        hubContextListings: hubContextListings.map(({ vehicle, dealer, matchReasons, source }) => ({
-          vehicle: {
-            year: vehicle.year,
-            make: vehicle.make,
-            model: vehicle.model,
-            trim: vehicle.trim,
-            price: vehicle.price,
-            msrp: vehicle.msrp,
-            isNew: vehicle.isNew,
-            mileage: vehicle.mileage,
-            daysOnLot: vehicle.daysOnLot,
-            exteriorColor: vehicle.exteriorColor,
-            dealerUrl: vehicle.dealerUrl,
-          },
-          dealer: { name: dealer.name, distance: dealer.distance },
-          source,
-          matchReasons,
-        })),
-      });
-      responseSource = 'gemini';
-    } catch {
-      responseContent = `${catalogResponse}\n\nThe AI assistant is temporarily unavailable, so this reply uses the vehicle catalog and listing results only.`;
-    }
+    const responseSource: Message['responseSource'] = 'catalog';
     
     // Add assistant message
     if (conversationGenerationRef.current !== conversationGeneration) return;
