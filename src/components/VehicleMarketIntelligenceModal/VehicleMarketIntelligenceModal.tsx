@@ -10,6 +10,7 @@ import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { Tabs, type TabItem } from '../Tabs';
 import MarketIntelligenceSnapshot from '../MarketIntelligenceSnapshot';
+import SimilarLocalModels from '../SimilarLocalModels/SimilarLocalModels';
 import { formatPrice } from '../../services/dealerService';
 import {
   getVehicleMarketInventory,
@@ -623,6 +624,7 @@ const VehicleMarketIntelligenceModal = ({
           <nav className="market-intelligence-modal__section-nav container" aria-label="Hub sections">
             <a href="#market-intelligence-modal-local-signals-local-matches" onClick={handleHubSectionNavigation}>Inventory</a>
             <a href="#market-intelligence-price-context" onClick={handleHubSectionNavigation}>Price context</a>
+            <a href="#market-intelligence-similar-models" onClick={handleHubSectionNavigation}>Similar models</a>
             <a href="#market-intelligence-modal-local-signals-inventory-chart" onClick={handleHubSectionNavigation}>Price comparison</a>
             <a href="#market-intelligence-market-movement" onClick={handleHubSectionNavigation}>Market movement</a>
             <a href="#market-intelligence-guidance" onClick={handleHubSectionNavigation}>Buyer guidance</a>
@@ -655,6 +657,15 @@ const VehicleMarketIntelligenceModal = ({
               </dl>
             </article>
           </section>
+
+          <SimilarLocalModels
+            vehicle={vehicle}
+            location={location}
+            radiusMiles={radiusMiles}
+            condition={marketData.condition}
+            currentMedian={marketData.isLive && marketData.localInventory > 0 ? marketData.currentAskingMedian : null}
+            inventoryStatus={liveInventoryStatus}
+          />
 
           <section className="market-intelligence-modal__section">
             <div className="market-intelligence-modal__section-head">

@@ -493,6 +493,18 @@
   font-weight: var(--font-weight-bold);
 }
 
+.car-finder-chat__similar-local-caption {
+  margin: -4px 0 0;
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+}
+
+.car-finder-chat__similar-local-options {
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--color-gray-200);
+}
+
 .car-finder-chat__autotrader-card {
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);

@@ -49,6 +49,7 @@ interface Message {
   content: string;
   vehicles?: Vehicle[];
   listings?: AutotraderChatListing[];
+  similarListings?: AutotraderChatListing[];
   timestamp: Date;
   feedback?: 'positive' | 'negative';
   responseSource?: 'gemini' | 'catalog';
@@ -833,7 +834,11 @@ const CarFinderChat = ({
       role: 'assistant',
       content: responseContent,
       vehicles: vehicles.length > 0 ? vehicles : undefined,
-      listings: listings.length > 0 ? listings : undefined,
+      listings: listings.filter(listing => !marketContext || !contextVehicle
+        || listing.matchReasons[0] === 'Current local-market model'),
+      similarListings: marketContext && contextVehicle
+        ? listings.filter(listing => listing.matchReasons[0] !== 'Current local-market model')
+        : undefined,
       timestamp: new Date(),
       responseSource,
     };
@@ -1100,7 +1105,9 @@ const CarFinderChat = ({
                   {resultMode === 'autotrader' && message.listings && message.listings.length > 0 && (
                     <div className="car-finder-chat__autotrader-listings">
                       <p className="car-finder-chat__autotrader-heading">
-                        {message.listings[0].source === 'autotrader'
+                        {marketContext && contextVehicle
+                          ? `Local ${contextVehicle.make} ${contextVehicle.model} listings`
+                          : message.listings[0].source === 'autotrader'
                           ? 'Live Autotrader listings'
                           : message.listings[0].source === 'dealer-feeds'
                             ? 'Live dealer inventory'
@@ -1127,7 +1134,42 @@ const CarFinderChat = ({
                             <span className="car-finder-chat__autotrader-reasons">{matchReasons.join(' · ')}</span>
                             {vehicle.dealerUrl && <a href={vehicle.dealerUrl} target="_blank" rel="noopener noreferrer">View listing <ChevronRight size={13} /></a>}
                             <Link className="car-finder-chat__autotrader-hub-link" to={buildLocalHubHref(vehicle, marketContext, zipCode)}>
-                              <MapPin size={12} /> View in Local Market Hub
+                              <MapPin size={12} /> View local listings
+                            </Link>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+
+                  {resultMode === 'autotrader' && message.similarListings && message.similarListings.length > 0 && (
+                    <div className="car-finder-chat__autotrader-listings car-finder-chat__similar-local-options">
+                      <p className="car-finder-chat__autotrader-heading">Similar local options</p>
+                      <p className="car-finder-chat__similar-local-caption">
+                        Other models with live {marketContext?.condition} listings near ZIP {marketContext?.zipCode}. Suggestions reflect your preferences and Car and Driver model data.
+                      </p>
+                      {message.similarListings.map(({ vehicle, dealer, matchReasons }, index) => (
+                        <article className="car-finder-chat__autotrader-card" key={vehicle.vin || vehicle.dealerUrl || `${dealer.dealerId}-${index}`}>
+                          <OptimizedImage
+                            src={vehicle.imageUrl ?? vehicle.imageUrls?.[0] ?? ''}
+                            alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} listing photo`}
+                            aspectRatio="4/3"
+                            wrapperClassName="car-finder-chat__autotrader-photo"
+                          />
+                          <div className="car-finder-chat__autotrader-copy">
+                            <div className="car-finder-chat__autotrader-primary">
+                              <strong>{vehicle.year} {vehicle.make} {vehicle.model}{vehicle.trim ? ` ${vehicle.trim}` : ''}</strong>
+                              <span className="car-finder-chat__autotrader-price">{formatPrice(vehicle.price)}</span>
+                            </div>
+                            <span className="car-finder-chat__autotrader-dealer">{dealer.name} · {dealer.distance != null ? `${dealer.distance.toFixed(1)} mi away` : 'Distance unavailable'}</span>
+                            <span className="car-finder-chat__autotrader-meta">
+                              {vehicle.mileage != null ? `${vehicle.mileage.toLocaleString()} mi` : vehicle.isNew ? 'New' : 'Mileage not reported'}
+                              {vehicle.daysOnLot != null ? ` · ${vehicle.daysOnLot} days listed` : ''}
+                            </span>
+                            <span className="car-finder-chat__autotrader-reasons">{matchReasons.join(' · ')}</span>
+                            {vehicle.dealerUrl && <a href={vehicle.dealerUrl} target="_blank" rel="noopener noreferrer">View listing <ChevronRight size={13} /></a>}
+                            <Link className="car-finder-chat__autotrader-hub-link" to={buildLocalHubHref(vehicle, marketContext, zipCode)}>
+                              <MapPin size={12} /> Explore this model locally
                             </Link>
                           </div>
                         </article>

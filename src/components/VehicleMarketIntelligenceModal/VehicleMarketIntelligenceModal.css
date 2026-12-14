@@ -1836,3 +1836,25 @@
 .market-intelligence-modal__subhead-radius {
   white-space: nowrap;
 }
+
+/* Keep action labels consistent with the shared Button design system. */
+.market-intelligence-modal :is(
+  .similar-local-models__link,
+  .dealer-info-window__action,
+  .dealer-photo-gallery__listing-link,
+  .market-snapshot__local-deal-link,
+  .market-snapshot__action,
+  .market-snapshot__compare-toggle,
+  .market-snapshot__vehicle-pick-cta,
+  .market-snapshot__all-results,
+  .market-snapshot__opportunities-link,
+  .market-intelligence-modal__footer-actions > a,
+  .market-intelligence-modal__footer-actions > button,
+  .market-intelligence-modal__empty-actions > a,
+  .market-intelligence-modal__empty-actions > button
+) {
+  font-family: var(--font-body);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
