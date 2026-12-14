@@ -279,33 +279,6 @@ const getChoiceNearbyCopy = ({
   return capitalizeFirst(parts.join(', '));
 };
 
-const getDealChips = ({
-  match,
-  averageMileage,
-}: {
-  match: MarketInventoryMatch;
-  averageMileage?: number;
-}): string[] => {
-  if (match.unit.isNew) {
-    return [
-      getDisplayMsrp(match) > match.unit.price ? 'Priced below reported MSRP' : null,
-      (match.unit.recentPriceDropAmount ?? 0) > 0 ? 'Price dropped' : null,
-      match.unit.daysOnLot !== undefined && match.unit.daysOnLot <= 30 ? 'Newly listed' : null,
-      match.unit.isCertified ? 'Certified' : null,
-    ].filter(Boolean) as string[];
-  }
-
-  return [
-    match.unit.accidents === 0 ? 'No accidents reported' : null,
-    match.unit.owners === 1 ? 'One owner' : null,
-    (match.unit.recentPriceDropAmount ?? 0) > 0 ? 'Price dropped' : null,
-    match.unit.carfaxScore ? 'Free history report' : null,
-    averageMileage !== undefined && (match.unit.mileage ?? Number.POSITIVE_INFINITY) < averageMileage
-      ? 'Low mileage'
-      : null,
-  ].filter(Boolean) as string[];
-};
-
 const getBottomLineCopy = (hasHistoryRisk: boolean) => {
   const historyNote = hasHistoryRisk ? 'Review the reported vehicle history and confirm the listing details.' : 'Compare trim and equipment across listings.';
   return `${historyNote} Request an itemized out-the-door quote; asking prices are not transaction prices.`;
@@ -763,7 +736,6 @@ const MarketIntelligenceSnapshot = ({
   const inventoryChartTimeoutRef = useRef<number | null>(null);
   const zipLookupRequestRef = useRef(0);
   const zipLookupTimeoutRef = useRef<number | null>(null);
-  const dealsScrollerRef = useRef<HTMLDivElement>(null);
   const inventoryChartPlotRef = useRef<HTMLDivElement>(null);
   const inventoryChartDotRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -1373,12 +1345,6 @@ const MarketIntelligenceSnapshot = ({
     return { year, count };
   });
 
-  const strongDeals = plottedMatches
-    .map((match) => ({ match, chips: getDealChips({ match, averageMileage: statistics.averageMileage }) }))
-    .filter(({ match, chips }) => match.unit.price <= targetHigh && chips.length >= 2)
-    .sort((a, b) => a.match.unit.price - b.match.unit.price)
-    .slice(0, 8);
-
   const localDealTrims = Array.from(new Set(market.matches.map((match) => getMatchTrimLabel(match) || match.unit.trim)));
   const localColorCounts = market.matches.reduce((counts, match) => {
     const color = getExteriorColorFamily(match.unit.exteriorColor);
@@ -1876,12 +1842,6 @@ const MarketIntelligenceSnapshot = ({
       ?.querySelector<HTMLElement>('.google-map-view__sidebar-content');
     if (sidebar) sidebar.scrollTop = 0;
   }, [idPrefix, selectedMapDealerId]);
-
-  const scrollDeals = (direction: -1 | 1) => {
-    const scroller = dealsScrollerRef.current;
-    if (!scroller) return;
-    scroller.scrollBy({ left: direction * scroller.clientWidth * 0.9, behavior: 'smooth' });
-  };
 
   const inventoryChart = (
                 <section id={`${idPrefix}-inventory-chart`} className="market-snapshot__inventory-chart" aria-labelledby={`${idPrefix}-inventory-chart-title`}>
@@ -3215,14 +3175,6 @@ const MarketIntelligenceSnapshot = ({
           {variant === 'full' && (
             <div className="market-snapshot__actions">
               <Button
-                variant="primary"
-                size="small"
-                className="market-snapshot__action market-snapshot__action--primary"
-                onClick={() => scrollDeals(1)}
-              >
-                Shop All Comparison Listings ({strongDeals.length})
-              </Button>
-              <Button
                 variant="outline"
                 size="small"
                 className="market-snapshot__action market-snapshot__action--outline"
@@ -3257,14 +3209,15 @@ const MarketIntelligenceSnapshot = ({
           </nav>}
 
           {variant === 'full' && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="medium"
+              fullWidth
               className="market-snapshot__opportunities-link"
-              aria-haspopup="dialog"
               onClick={onSeeLocalInventory}
             >
               See more local market opportunities
-            </button>
+            </Button>
           )}
         </section>
 
@@ -3456,106 +3409,6 @@ const MarketIntelligenceSnapshot = ({
       </div>
     </section>
 
-    {variant !== 'modal' && strongDeals.length > 0 && (
-      <section id="market-snapshot-deals" className="market-snapshot-deals" aria-labelledby="market-snapshot-deals-title">
-        <div className="market-snapshot-deals__head">
-          <h2 id="market-snapshot-deals-title">Listings to compare nearby</h2>
-          <p>These listings fall within or below the typical local asking range and have at least two reported listing signals. Trim and equipment may differ.</p>
-        </div>
-
-        <div className="market-snapshot-deals__scroller" ref={dealsScrollerRef}>
-          {strongDeals.map(({ match, chips }) => {
-            const listingUrl = getListingUrl(match);
-            const dealTitle = `${match.unit.year} ${match.unit.make} ${match.unit.model}`;
-            const dealTrim = getMatchTrimLabel(match) || match.unit.trim;
-            const dealMeta = [
-              !match.unit.isNew ? formatMileageValue(match.unit.mileage) : null,
-              match.unit.daysOnLot !== undefined ? `${match.unit.daysOnLot} days listed` : null,
-            ].filter(Boolean).join(' · ');
-
-            return (
-              <article key={`${getLocalDealKey(match)}-strong`} className="market-snapshot-deals__card">
-                <a
-                  className="market-snapshot-deals__media-link"
-                  href={listingUrl}
-                  aria-label={`View ${getVehicleMatchTitle(match)} at ${match.dealer.name}`}
-                >
-                  <span className="market-snapshot-deals__badge">Local comparison</span>
-                  <OptimizedImage
-                    src={match.unit.imageUrl ?? vehicle.image}
-                    alt={getVehicleMatchTitle(match)}
-                    aspectRatio="16/10"
-                    wrapperClassName="market-snapshot-deals__media"
-                  />
-                </a>
-
-                <div className="market-snapshot-deals__body">
-                  {dealTrim && <p className="market-snapshot-deals__trim">{dealTrim}</p>}
-                  <h3 className="market-snapshot-deals__title">{dealTitle}</h3>
-                  <strong className="market-snapshot-deals__price">{formatPrice(match.unit.price)}</strong>
-                  {dealMeta && <p className="market-snapshot-deals__meta">{dealMeta}</p>}
-
-                  {chips.length > 0 && (
-                    <div className="market-snapshot-deals__chips" aria-label="Quality signals">
-                      {chips.map((chip) => (
-                        <span
-                          key={chip}
-                          className={`market-snapshot-deals__chip ${chip === 'Price dropped' ? 'market-snapshot-deals__chip--drop' : ''}`}
-                        >
-                          {chip}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <p className="market-snapshot-deals__dealer">
-                    {match.dealer.name}
-                    {match.dealer.distance !== undefined ? ` · ${match.dealer.distance.toFixed(1)} mi away` : ''}
-                  </p>
-                  {match.unit.vin && <p className="market-snapshot-deals__vin">VIN {match.unit.vin}</p>}
-
-                  <div className="market-snapshot-deals__actions">
-                    <Button
-                      as="a"
-                      href={listingUrl}
-                      variant="primary"
-                      size="medium"
-                      fullWidth
-                      className="market-snapshot-deals__cta market-snapshot-deals__cta--primary"
-                    >
-                      View listing
-                    </Button>
-                    <Button
-                      as="a"
-                      href={listingUrl}
-                      variant="outline"
-                      size="medium"
-                      className="market-snapshot-deals__cta market-snapshot-deals__cta--secondary"
-                    >
-                      Compare
-                    </Button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        <div className="market-snapshot-deals__foot">
-          <span>
-            Showing {strongDeals.length} comparison listings — scroll for more.
-          </span>
-          <div className="market-snapshot-deals__nav" aria-label="Scroll deals">
-            <button type="button" aria-label="Previous deals" onClick={() => scrollDeals(-1)}>
-              <ChevronLeft size={18} aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Next deals" onClick={() => scrollDeals(1)}>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </section>
-    )}
     {mobileFilterDrawer}
     </>
   );
