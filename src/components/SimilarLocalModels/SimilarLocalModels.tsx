@@ -26,8 +26,7 @@ interface ModelMarketResult {
   medianPrice: number;
   lowestPrice: number;
   highestPrice: number;
-  exampleListing: LiveInventoryVehicle;
-  exampleDealerName: string;
+  sampleListings: Array<{ vehicle: LiveInventoryVehicle; dealerName: string }>;
 }
 
 const getSimilarModels = (vehicle: Vehicle): Vehicle[] => {
@@ -68,7 +67,9 @@ const summarizeInventory = (model: Vehicle, inventory: LiveInventoryResponse, co
   if (prices.length === 0) return null;
   const middle = Math.floor(prices.length / 2);
   const medianPrice = prices.length % 2 ? prices[middle] : Math.round((prices[middle - 1] + prices[middle]) / 2);
-  const exampleListing = [...listings].sort((left, right) => Math.abs(left.vehicle.price - medianPrice) - Math.abs(right.vehicle.price - medianPrice))[0];
+  const sampleListings = [...listings]
+    .sort((left, right) => Math.abs(left.vehicle.price - medianPrice) - Math.abs(right.vehicle.price - medianPrice))
+    .slice(0, 3);
   return {
     model,
     inventory,
@@ -77,8 +78,7 @@ const summarizeInventory = (model: Vehicle, inventory: LiveInventoryResponse, co
     medianPrice,
     lowestPrice: prices[0],
     highestPrice: prices[prices.length - 1],
-    exampleListing: exampleListing.vehicle,
-    exampleDealerName: exampleListing.dealerName,
+    sampleListings,
   };
 };
 
@@ -185,19 +185,25 @@ const SimilarLocalModels = ({
                   </div>
                   <span className="similar-local-models__dealer-count">{result.dealerCount} {result.dealerCount === 1 ? 'dealer' : 'dealers'}</span>
                 </div>
-                <div className="similar-local-models__example">
-                  <OptimizedImage
-                    src={result.exampleListing.imageUrl ?? result.exampleListing.imageUrls?.[0] ?? ''}
-                    alt={`${result.exampleListing.year} ${result.exampleListing.make} ${result.exampleListing.model}${result.exampleListing.trim ? ` ${result.exampleListing.trim}` : ''} example listing`}
-                    aspectRatio="4/3"
-                    wrapperClassName="similar-local-models__example-photo"
-                  />
-                  <div className="similar-local-models__example-copy">
-                    <span>Example listing</span>
-                    <strong>{result.exampleListing.trim || 'Trim not reported'}</strong>
-                    <span>{result.exampleDealerName}</span>
-                    <strong className="similar-local-models__example-price">{formatPrice(result.exampleListing.price)}</strong>
-                  </div>
+                <div className="similar-local-models__listings">
+                  <h5>Local listings near the median</h5>
+                  <ul>
+                    {result.sampleListings.map(({ vehicle: listing, dealerName }, index) => (
+                      <li key={`${listing.vin ?? listing.stockNumber ?? `${listing.trim}-${listing.price}`}-${index}`}>
+                        <OptimizedImage
+                          src={listing.imageUrl ?? listing.imageUrls?.[0] ?? ''}
+                          alt={`${listing.year} ${listing.make} ${listing.model}${listing.trim ? ` ${listing.trim}` : ''} listing`}
+                          aspectRatio="4/3"
+                          wrapperClassName="similar-local-models__listing-photo"
+                        />
+                        <span className="similar-local-models__listing-copy">
+                          <strong>{listing.trim || 'Trim not reported'}</strong>
+                          <span>{dealerName}</span>
+                        </span>
+                        <strong className="similar-local-models__listing-price">{formatPrice(listing.price)}</strong>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
                 <div className="similar-local-models__median">
                   <span>Local median asking price</span>
