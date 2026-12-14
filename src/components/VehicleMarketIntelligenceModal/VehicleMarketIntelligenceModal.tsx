@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type UIEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   BadgeCheck,
   Info,
@@ -122,6 +122,76 @@ const ConditionToggle = ({
     </button>
   </div>
 );
+
+const BudgetControl = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const existingCap = Number(searchParams.get('maxPrice'));
+  const [mode, setMode] = useState<'monthly' | 'price'>(() => searchParams.get('budgetMode') === 'monthly' ? 'monthly' : 'price');
+  const [amount, setAmount] = useState(() => searchParams.get('budgetAmount') || (existingCap > 0 ? String(existingCap) : '500'));
+  const priceCap = Number.isFinite(existingCap) && existingCap > 0 ? Math.floor(existingCap) : null;
+
+  const applyBudget = () => {
+    const entered = Number(amount);
+    if (!Number.isFinite(entered) || entered <= 0) return;
+    let cap = entered;
+    if (mode === 'monthly') {
+      const monthlyRate = 0.069 / 12;
+      const months = 72;
+      const financedAmount = entered * (1 - (1 + monthlyRate) ** -months) / monthlyRate;
+      cap = Math.floor((financedAmount / 0.9) / 100) * 100;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.set('maxPrice', String(Math.max(100, Math.floor(cap))));
+    next.set('budgetMode', mode);
+    next.set('budgetAmount', String(Math.floor(entered)));
+    setSearchParams(next, { replace: true });
+  };
+
+  const clearBudget = () => {
+    const next = new URLSearchParams(searchParams);
+    ['maxPrice', 'budgetMode', 'budgetAmount'].forEach((key) => next.delete(key));
+    setSearchParams(next, { replace: true });
+    setMode('price');
+    setAmount('');
+  };
+
+  return (
+    <details className="market-intelligence-modal__budget-control">
+      <summary aria-label={priceCap ? `Budget filter, maximum ${formatPrice(priceCap)}` : 'Set a vehicle budget'}>
+        {priceCap ? `${formatPrice(priceCap)} max` : 'Set Budget'}
+      </summary>
+      <div className="market-intelligence-modal__budget-popover">
+        <strong>Set your budget</strong>
+        <div className="market-intelligence-modal__budget-modes" role="group" aria-label="Budget type">
+          <button type="button" aria-pressed={mode === 'monthly'} onClick={() => setMode('monthly')}>Monthly payment</button>
+          <button type="button" aria-pressed={mode === 'price'} onClick={() => setMode('price')}>Vehicle price</button>
+        </div>
+        <label>
+          <span>{mode === 'monthly' ? 'Monthly payment' : 'Maximum vehicle price'}</span>
+          <div className="market-intelligence-modal__budget-input-wrap">
+            <span aria-hidden="true">$</span>
+            <input
+              type="number"
+              min="1"
+              step={mode === 'monthly' ? '25' : '500'}
+              inputMode="numeric"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter') applyBudget(); }}
+              aria-label={mode === 'monthly' ? 'Monthly payment budget in dollars' : 'Maximum vehicle price in dollars'}
+            />
+            {mode === 'monthly' && <span>/mo</span>}
+          </div>
+        </label>
+        {mode === 'monthly' && <p>Estimated vehicle price uses 6.9% APR, 72 months, and 10% down. Taxes and fees are excluded.</p>}
+        <div className="market-intelligence-modal__budget-actions">
+          {priceCap && <button type="button" className="market-intelligence-modal__budget-clear" onClick={clearBudget}>Clear</button>}
+          <button type="button" className="market-intelligence-modal__budget-apply" onClick={applyBudget}>Apply Budget</button>
+        </div>
+      </div>
+    </details>
+  );
+};
 
 const VehicleMarketIntelligenceModal = ({
   isOpen,
@@ -450,6 +520,7 @@ const VehicleMarketIntelligenceModal = ({
             <div className="market-intelligence-modal__header-main container">
               <div className="market-intelligence-modal__header-topline">
                 <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+                {experience === 'unified' && <BudgetControl />}
                 {showConditionToggle && (
                   <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} counts={conditionToggleCounts} onChange={onConditionChange} />
                 )}
@@ -546,6 +617,7 @@ const VehicleMarketIntelligenceModal = ({
           <div className="market-intelligence-modal__header-main container">
             <div className="market-intelligence-modal__header-topline">
               <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
+              {experience === 'unified' && <BudgetControl />}
               {showConditionToggle && (
                 <ConditionToggle condition={vehicle.condition === 'used' ? 'used' : 'new'} counts={conditionToggleCounts} onChange={onConditionChange} />
               )}

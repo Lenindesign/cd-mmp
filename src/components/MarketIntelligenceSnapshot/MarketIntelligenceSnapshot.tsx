@@ -68,7 +68,7 @@ export interface MarketSnapshotFilteredInventorySummary {
 const DEALER_RADIUS_OPTIONS: DealerRadius[] = [10, 25, 50, 75];
 type LocalDealSort = 'deal' | 'price' | 'savings' | 'distance' | 'mileage' | 'days';
 type LocalDealPriceFilter = 'any' | 'below-typical' | 'within-typical' | 'above-typical' | 'not-enough' | 'at-or-under-market' | 'below-target' | 'great-price';
-type LocalDealQualityFilter = 'all' | 'one-owner' | 'no-accidents';
+type LocalDealQualityFilter = 'all' | 'one-owner' | 'no-accidents' | 'one-owner,no-accidents';
 type LocalDealMileageFilter = 'all' | 'under-30000' | '30000-60000' | '60000-100000' | 'over-100000' | 'not-reported';
 type LocalDealDaysFilter = 'any' | 'under-30' | '30-60' | 'over-60' | 'not-reported';
 type ExteriorColorFamily = 'Black' | 'Blue' | 'Brown' | 'Gold' | 'Gray' | 'Green' | 'Orange' | 'Purple' | 'Red' | 'Silver' | 'White' | 'Yellow' | 'Other' | 'Unknown';
@@ -700,7 +700,7 @@ const MarketIntelligenceSnapshot = ({
   ) as LocalDealPriceFilter);
   const [localDealMaxPrice, setLocalDealMaxPrice] = useState<number | null>(() => getUrlMaxPrice());
   const [localDealQualityFilter, setLocalDealQualityFilter] = useState<LocalDealQualityFilter>(() => getUrlFilter(
-    'quality', ['all', 'one-owner', 'no-accidents'], 'all'
+    'quality', ['all', 'one-owner', 'no-accidents', 'one-owner,no-accidents'], 'all'
   ) as LocalDealQualityFilter);
   const [localDealMileageFilter, setLocalDealMileageFilter] = useState<LocalDealMileageFilter>(() => getUrlFilter(
     'mileage', ['all', 'under-30000', '30000-60000', '60000-100000', 'over-100000', 'not-reported'],
@@ -733,6 +733,7 @@ const MarketIntelligenceSnapshot = ({
   ));
 
   const [selectedMapDealerId, setSelectedMapDealerId] = useState<string | null>(null);
+  const [selectedListDealerId, setSelectedListDealerId] = useState<string | null>(null);
   const [activeMapSelection, setActiveMapSelection] = useState<{ dealerId: string; listingIndex: number } | null>(null);
   const handleActiveMapListingChange = useCallback((dealerId: string, listingIndex: number) => {
     setActiveMapSelection((current) => (
@@ -842,7 +843,12 @@ const MarketIntelligenceSnapshot = ({
     const maxPrice = Number.isFinite(urlMaxPrice) && urlMaxPrice > 0 ? Math.floor(urlMaxPrice) : null;
     setLocalDealMaxPrice(maxPrice);
     const hasLegacyMileageFilter = searchParams.get('quality') === 'under-30000-miles';
-    setLocalDealQualityFilter(read('quality', ['all', 'one-owner', 'no-accidents'], 'all') as LocalDealQualityFilter);
+    const quality = searchParams.get('quality');
+    const allowedQuality = ['one-owner', 'no-accidents'];
+    const normalizedQuality = quality === 'all' || !quality
+      ? 'all'
+      : allowedQuality.filter((filter) => quality.split(',').includes(filter)).join(',') || 'all';
+    setLocalDealQualityFilter(normalizedQuality as LocalDealQualityFilter);
     setLocalDealMileageFilter(read('mileage', ['all', 'under-30000', '30000-60000', '60000-100000', 'over-100000', 'not-reported'], hasLegacyMileageFilter ? 'under-30000' : 'all') as LocalDealMileageFilter);
     setLocalDealDaysFilter(read('days', ['any', 'under-30', '30-60', 'over-60', 'not-reported'], 'any') as LocalDealDaysFilter);
     const color = searchParams.get('color')?.split(',')[0];
@@ -906,6 +912,7 @@ const MarketIntelligenceSnapshot = ({
     setLocalDealDaysFilter('any');
     setLocalDealColor('all');
     setSelectedMapDealerId(null);
+    setSelectedListDealerId(null);
     setShowAllLocalMatches(false);
 
     if (syncFiltersWithUrl) {
@@ -938,6 +945,7 @@ const MarketIntelligenceSnapshot = ({
     setLocalDealQualityFilter(mobileFilterDraft.quality);
     setLocalDealMileageFilter(mobileFilterDraft.mileage);
     setSelectedMapDealerId(null);
+    setSelectedListDealerId(null);
     setShowAllLocalMatches(false);
 
     if (syncFiltersWithUrl) {
@@ -1386,9 +1394,10 @@ const MarketIntelligenceSnapshot = ({
         || (localDealPriceFilter === 'great-price' && getPriceBandTone({ price: match.unit.price, targetLow, targetHigh }) === 'great');
     })
     .filter((match) => localDealMaxPrice === null || match.unit.price <= localDealMaxPrice)
-    .filter((match) => localDealQualityFilter === 'all'
-      || (localDealQualityFilter === 'one-owner' && match.unit.owners === 1)
-      || (localDealQualityFilter === 'no-accidents' && match.unit.accidents === 0))
+    .filter((match) => localDealQualityFilter === 'all' || (
+      (!localDealQualityFilter.includes('one-owner') || match.unit.owners === 1)
+      && (!localDealQualityFilter.includes('no-accidents') || match.unit.accidents === 0)
+    ))
     .filter((match) => !isUsed || localDealMileageFilter === 'all'
       || (localDealMileageFilter === 'under-30000' && match.unit.mileage !== undefined && match.unit.mileage < 30000)
       || (localDealMileageFilter === '30000-60000' && match.unit.mileage !== undefined && match.unit.mileage >= 30000 && match.unit.mileage < 60000)
@@ -1495,12 +1504,11 @@ const MarketIntelligenceSnapshot = ({
     activeLocalFilterChips.push({ key: 'days', label: `Days on lot: ${daysLabels[localDealDaysFilter]}`, remove: () => changeLocalDealDaysFilter('any') });
   }
   if (localDealQualityFilter !== 'all') {
-    const qualityLabels: Record<LocalDealQualityFilter, string> = {
-      all: 'Any',
-      'one-owner': 'One owner',
-      'no-accidents': 'No reported accidents',
-    };
-    activeLocalFilterChips.push({ key: 'quality', label: `History: ${qualityLabels[localDealQualityFilter]}`, remove: () => changeLocalDealQualityFilter('all') });
+    const qualityLabel = [
+      localDealQualityFilter.includes('one-owner') ? 'One owner' : null,
+      localDealQualityFilter.includes('no-accidents') ? 'No reported accidents' : null,
+    ].filter(Boolean).join(' · ');
+    activeLocalFilterChips.push({ key: 'quality', label: `History: ${qualityLabel}`, remove: () => changeLocalDealQualityFilter('all') });
   }
   if (isUsed && localDealMileageFilter !== 'all') {
     const mileageLabels: Record<Exclude<LocalDealMileageFilter, 'all'>, string> = {
@@ -1656,8 +1664,11 @@ const MarketIntelligenceSnapshot = ({
     onFilteredInventorySummaryChange,
   ]);
 
-  const visibleLocalMatches = showAllLocalMatches ? sortedLocalMatches : sortedLocalMatches.slice(0, 10);
-  const hiddenLocalMatchCount = Math.max(0, sortedLocalMatches.length - visibleLocalMatches.length);
+  const listLocalMatches = selectedListDealerId
+    ? sortedLocalMatches.filter((match) => match.dealer.id === selectedListDealerId)
+    : sortedLocalMatches;
+  const visibleLocalMatches = showAllLocalMatches ? listLocalMatches : listLocalMatches.slice(0, 10);
+  const hiddenLocalMatchCount = Math.max(0, listLocalMatches.length - visibleLocalMatches.length);
   const chartMetricLabel = isUsed ? 'Mileage' : 'Reported MSRP gap';
   const chartMetricValues = sortedLocalMatches
     .map((match) => isUsed ? match.unit.mileage : (match.unit.msrp && match.unit.msrp > 0 ? match.unit.msrp - match.unit.price : undefined))
@@ -2352,6 +2363,7 @@ const MarketIntelligenceSnapshot = ({
             label="Quality"
             className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter"
             value={localDealQualityFilter}
+            multiple
             options={[
               { value: 'all', label: 'Any' },
               { value: 'one-owner', label: 'One Owner' },
@@ -2476,6 +2488,7 @@ const MarketIntelligenceSnapshot = ({
                 label="History"
                 className="market-snapshot__mobile-filter-field"
                 value={mobileFilterDraft.quality}
+                multiple
                 options={[
                   { value: 'all', label: 'Any' },
                   { value: 'one-owner', label: 'One Owner' },
@@ -2577,14 +2590,19 @@ const MarketIntelligenceSnapshot = ({
           </select>
         </label>
         {isUsed && (
-          <label className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
-            <span>Quality</span>
-            <select value={localDealQualityFilter} onChange={(event) => changeLocalDealQualityFilter(event.target.value as LocalDealQualityFilter)}>
-              <option value="all">Any</option>
-              <option value="one-owner">One owner</option>
-              <option value="no-accidents">No reported accidents</option>
-            </select>
-          </label>
+          <div className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter">
+            <MarketFilterSelect
+              label="Quality"
+              value={localDealQualityFilter}
+              multiple
+              options={[
+                { value: 'all', label: 'Any' },
+                { value: 'one-owner', label: 'One Owner' },
+                { value: 'no-accidents', label: 'No Reported Accidents' },
+              ]}
+              onChange={(value) => changeLocalDealQualityFilter(value as LocalDealQualityFilter)}
+            />
+          </div>
         )}
       </>}
     </div>
@@ -2965,6 +2983,7 @@ const MarketIntelligenceSnapshot = ({
                     label="Quality"
                     className="market-snapshot__local-deal-trim-filter market-snapshot__local-deal-filter"
                     value={localDealQualityFilter}
+                    multiple
                     options={[
                       { value: 'all', label: 'Any' },
                       { value: 'one-owner', label: 'One Owner' },
@@ -3174,6 +3193,45 @@ const MarketIntelligenceSnapshot = ({
               ) : (
               isUnifiedSearchPending || isUnifiedSearchError ? renderLocalFilterEmptyState() :
               <>
+              <div className="market-snapshot__list-dealer-layout">
+              <aside className="market-snapshot__list-dealer-sidebar" aria-label="Filter listings by dealer">
+                <div className="market-snapshot__list-dealer-sidebar-heading">
+                  <strong>Dealers</strong>
+                  <span>{visibleMapDealers.length}</span>
+                </div>
+                <button
+                  type="button"
+                  className={`market-snapshot__list-dealer-all${selectedListDealerId === null ? ' is-selected' : ''}`}
+                  aria-pressed={selectedListDealerId === null}
+                  onClick={() => { setSelectedListDealerId(null); setShowAllLocalMatches(false); }}
+                >
+                  All dealers <span>{sortedLocalMatches.length}</span>
+                </button>
+                {selectedListDealerId && (
+                  <p className="market-snapshot__list-dealer-filter-status" role="status">
+                    Showing {listLocalMatches.length} {listLocalMatches.length === 1 ? 'listing' : 'listings'} from {visibleMapDealers.find((dealer) => dealer.id === selectedListDealerId)?.name ?? 'selected dealer'}.
+                  </p>
+                )}
+                {visibleMapDealers.length > 0 ? (
+                  <ul className="dealer-locator__dealers market-snapshot__map-dealers market-snapshot__list-dealers" role="list">
+                    {visibleMapDealers.map((dealer, index) => (
+                      <li key={dealer.id}>
+                        <DealerCard
+                          dealer={dealer}
+                          vehicleModel={vehicle.model}
+                          index={index + 1}
+                          variant="compact"
+                          isSelected={selectedListDealerId === dealer.id}
+                          onSelect={(selected) => {
+                            setSelectedListDealerId((current) => current === selected.id ? null : selected.id);
+                            setShowAllLocalMatches(false);
+                          }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="market-snapshot__list-dealer-empty">No dealers match these filters.</p>}
+              </aside>
               <div className="market-snapshot__local-deal-table" role="table" aria-label="Local vehicle matches">
                 {localDealSort === 'deal' && (
                   <p className="market-snapshot__value-ranking-note" role="note">
@@ -3268,13 +3326,14 @@ const MarketIntelligenceSnapshot = ({
                     aria-expanded={showAllLocalMatches}
                     onClick={() => setShowAllLocalMatches((current) => !current)}
                   >
-                    {showAllLocalMatches ? 'Show fewer local matches' : `Show all ${sortedLocalMatches.length} matching listings`}
+                    {showAllLocalMatches ? 'Show fewer local matches' : `Show all ${listLocalMatches.length} matching listings`}
                     {showAllLocalMatches ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
                   </button>
                 )}
                 {visibleLocalMatches.length === 0 && (
                   <div className="market-snapshot__local-deals-empty">{renderLocalFilterEmptyState()}</div>
                 )}
+              </div>
               </div>
               </>
               )}

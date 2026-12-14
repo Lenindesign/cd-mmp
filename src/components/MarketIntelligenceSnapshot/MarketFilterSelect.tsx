@@ -15,9 +15,10 @@ interface MarketFilterSelectProps {
   options: MarketFilterOption[];
   onChange: (value: string) => void;
   className?: string;
+  multiple?: boolean;
 }
 
-export default function MarketFilterSelect({ label, value, options, onChange, className }: MarketFilterSelectProps) {
+export default function MarketFilterSelect({ label, value, options, onChange, className, multiple = false }: MarketFilterSelectProps) {
   const triggerId = useId();
   const labelId = `${triggerId}-label`;
   const listboxId = `${triggerId}-listbox`;
@@ -25,11 +26,15 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
   const listboxRef = useRef<HTMLDivElement>(null);
   const typeaheadRef = useRef('');
   const typeaheadTimerRef = useRef<number | undefined>(undefined);
-  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
+  const selectedValues = multiple && value !== 'all' ? value.split(',') : value === 'all' ? [] : [value];
+  const selectedIndex = Math.max(0, options.findIndex((option) => selectedValues.includes(option.value)));
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(selectedIndex);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({ visibility: 'hidden' });
   const selectedOption = options[selectedIndex] ?? options[0];
+  const selectedLabel = multiple
+    ? selectedValues.length ? options.filter((option) => selectedValues.includes(option.value)).map((option) => option.label).join(' + ') : options[0]?.label
+    : selectedOption?.label;
 
   const positionMenu = useCallback(() => {
     const trigger = triggerRef.current;
@@ -103,6 +108,18 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
   const choose = (index: number) => {
     const option = options[index];
     if (!option) return;
+    if (multiple) {
+      if (option.value === 'all') {
+        onChange('all');
+      } else {
+        const next = new Set(selectedValues);
+        if (next.has(option.value)) next.delete(option.value);
+        else next.add(option.value);
+        onChange(options.filter((item) => next.has(item.value)).map((item) => item.value).join(',') || 'all');
+      }
+      setActiveIndex(index);
+      return;
+    }
     onChange(option.value);
     setIsOpen(false);
     triggerRef.current?.focus();
@@ -167,7 +184,7 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
         onClick={() => (isOpen ? setIsOpen(false) : open())}
         onKeyDown={handleKeyDown}
       >
-        <span id={`${triggerId}-value`} className="market-filter-select__value">{selectedOption?.label ?? ''}</span>
+        <span id={`${triggerId}-value`} className="market-filter-select__value">{selectedLabel ?? ''}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {isOpen && createPortal(
@@ -176,6 +193,7 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
           id={listboxId}
           className="market-filter-select__listbox"
           role="listbox"
+          aria-multiselectable={multiple || undefined}
           aria-labelledby={labelId}
           style={menuStyle}
         >
@@ -185,9 +203,9 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
               id={`${listboxId}-option-${index}`}
               type="button"
               role="option"
-              aria-selected={option.value === value}
+              aria-selected={multiple ? option.value === 'all' ? selectedValues.length === 0 : selectedValues.includes(option.value) : option.value === value}
               data-option-index={index}
-              className={`market-filter-select__option${option.value === value ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`}
+              className={`market-filter-select__option${(multiple ? option.value === 'all' ? selectedValues.length === 0 : selectedValues.includes(option.value) : option.value === value) ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`}
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => choose(index)}
             >

@@ -1251,6 +1251,116 @@
   min-width: 0;
 }
 
+.market-snapshot__list-dealer-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 260px) minmax(0, 1fr);
+  align-items: start;
+  border-top: 1px solid var(--color-gray-200);
+}
+
+.market-snapshot__list-dealer-sidebar {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--spacing-2);
+  max-height: min(70vh, 680px);
+  padding: var(--spacing-3);
+  overflow-y: auto;
+  background: var(--color-gray-50);
+  border-right: 1px solid var(--color-gray-200);
+}
+
+.market-snapshot__list-dealer-sidebar-heading,
+.market-snapshot__list-dealer-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.market-snapshot__list-dealer-sidebar-heading {
+  padding: 0 var(--spacing-1) var(--spacing-1);
+  color: var(--color-gray-700);
+  font-size: var(--font-size-sm);
+}
+
+.market-snapshot__list-dealer-sidebar-heading span,
+.market-snapshot__list-dealer-all span {
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+}
+
+.market-snapshot__list-dealer-all {
+  min-height: 36px;
+  padding: var(--spacing-2) var(--spacing-3);
+  color: var(--color-gray-800);
+  background: var(--color-white);
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.market-snapshot__list-dealer-all.is-selected,
+.market-snapshot__list-dealer-all:hover {
+  background: color-mix(in srgb, var(--color-blue-cobalt) 8%, var(--color-white));
+  border-color: var(--color-blue-cobalt);
+}
+
+.market-snapshot__list-dealers {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-snapshot__list-dealers .dealer-card {
+  border-radius: var(--border-radius-sm);
+}
+
+.market-snapshot__list-dealers .dealer-card--compact {
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--border-radius-sm);
+}
+
+.market-snapshot__list-dealer-filter-status {
+  margin: 0;
+  padding: var(--spacing-1);
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+}
+
+.market-snapshot__list-dealer-empty {
+  margin: 0;
+  padding: var(--spacing-2);
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+}
+
+.market-snapshot--modal .market-snapshot__list-dealer-sidebar {
+  max-height: 620px;
+}
+
+@media (max-width: 760px) {
+  .market-snapshot__list-dealer-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .market-snapshot__list-dealer-sidebar {
+    position: static;
+    max-height: 240px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-gray-200);
+  }
+
+  .market-snapshot__list-dealers {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+}
+
 .market-snapshot__table-scroll-hint {
   display: none;
 }
