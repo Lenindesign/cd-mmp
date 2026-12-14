@@ -404,11 +404,11 @@ const AutoLoanCalculatorPage = () => {
               </div>
             </div>
 
-            <div className="auto-loan-mode-toggle" aria-label="Calculator direction">
-              <button type="button" className={calcMode === 'price' ? 'active' : ''} onClick={() => setCalcMode('price')}>
+            <div className="auto-loan-mode-toggle ui-segmented-control" role="group" aria-label="Calculator direction">
+              <button type="button" aria-pressed={calcMode === 'price'} className={calcMode === 'price' ? 'active' : ''} onClick={() => setCalcMode('price')}>
                 Start with price
               </button>
-              <button type="button" className={calcMode === 'payment' ? 'active' : ''} onClick={() => setCalcMode('payment')}>
+              <button type="button" aria-pressed={calcMode === 'payment'} className={calcMode === 'payment' ? 'active' : ''} onClick={() => setCalcMode('payment')}>
                 Start with payment
               </button>
             </div>

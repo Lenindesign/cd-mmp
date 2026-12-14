@@ -8,7 +8,7 @@ interface DealsViewToggleProps {
 }
 
 const DealsViewToggle = ({ value, onChange }: DealsViewToggleProps) => (
-  <div className="deals-view-toggle" role="group" aria-label="Results view">
+  <div className="deals-view-toggle ui-segmented-control" role="group" aria-label="Results view">
     <button
       type="button"
       className={`deals-view-toggle__button ${value === 'grid' ? 'deals-view-toggle__button--active' : ''}`}

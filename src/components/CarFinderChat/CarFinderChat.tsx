@@ -1033,7 +1033,7 @@ const CarFinderChat = ({
           {isLocatingZip ? <Loader2 size={14} className="car-finder-chat__location-spinner" /> : <MapPin size={14} />}
           <span>{isLocatingZip ? 'Finding…' : 'Use my location'}</span>
         </button>
-        <div className="car-finder-chat__result-toggle" role="group" aria-label="Vehicle result source">
+        <div className="car-finder-chat__result-toggle ui-segmented-control" role="group" aria-label="Vehicle result source">
           <button
             type="button"
             className={resultMode === 'autotrader' ? 'car-finder-chat__result-toggle-button--active' : undefined}

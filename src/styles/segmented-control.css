@@ -1,0 +1,62 @@
+/* Shared single-choice controls match the C/D Tabs segmented variant. */
+.ui-segmented-control.ui-segmented-control.ui-segmented-control {
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--border-radius-md);
+  background: var(--color-gray-100);
+}
+
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > .tabs__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 0;
+  border-radius: calc(var(--border-radius-md) - 1px);
+  background: transparent;
+  color: var(--color-gray-500);
+  font-family: var(--font-heading);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  box-shadow: none;
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button:hover:not(:disabled):not([aria-pressed='true']):not([aria-selected='true']):not(.active):not(.is-selected):not(.tabs__item--active):not(.market-snapshot__modal-view--active):not(.car-finder-chat__result-toggle-button--active),
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > .tabs__item:hover:not(:disabled):not(.tabs__item--active) {
+  color: var(--color-dark);
+}
+
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button[aria-pressed='true'],
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button[aria-selected='true'],
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button.active,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button.is-selected,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button.tabs__item--active,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button.market-snapshot__modal-view--active,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button.car-finder-chat__result-toggle-button--active,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > .tabs__item[aria-selected='true'],
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > .tabs__item--active {
+  background: var(--color-white);
+  color: var(--color-dark);
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button:focus-visible,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > .tabs__item:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--color-blue-cobalt);
+  outline-offset: 2px;
+}
+
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > button:disabled,
+.ui-segmented-control.ui-segmented-control.ui-segmented-control > .tabs__item--disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

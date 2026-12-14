@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import './MarketFilterSelect.css';
 
 export interface MarketFilterOption {
@@ -53,7 +53,7 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
     if (context && optionStyle) context.font = optionStyle.font;
     const widestOption = options.reduce((width, option) => {
       const labelWidth = context?.measureText(option.label).width ?? option.label.length * 7;
-      return Math.max(width, labelWidth + (option.indicatorTone ? 16 : 0));
+      return Math.max(width, labelWidth + (option.indicatorTone ? 16 : 0) + (multiple ? 25 : 0));
     }, 0);
     const horizontalChrome = firstOption && listbox
       ? Number.parseFloat(optionStyle?.paddingLeft ?? '0') + Number.parseFloat(optionStyle?.paddingRight ?? '0')
@@ -68,7 +68,7 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
       ...(openAbove ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
       visibility: 'visible',
     });
-  }, [options]);
+  }, [multiple, options]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -197,22 +197,32 @@ export default function MarketFilterSelect({ label, value, options, onChange, cl
           aria-labelledby={labelId}
           style={menuStyle}
         >
-          {options.map((option, index) => (
-            <button
-              key={option.value}
-              id={`${listboxId}-option-${index}`}
-              type="button"
-              role="option"
-              aria-selected={multiple ? option.value === 'all' ? selectedValues.length === 0 : selectedValues.includes(option.value) : option.value === value}
-              data-option-index={index}
-              className={`market-filter-select__option${(multiple ? option.value === 'all' ? selectedValues.length === 0 : selectedValues.includes(option.value) : option.value === value) ? ' is-selected' : ''}${index === activeIndex ? ' is-active' : ''}`}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => choose(index)}
-            >
-              {option.indicatorTone && <span className={`market-filter-select__option-dot market-filter-select__option-dot--${option.indicatorTone}`} aria-hidden="true" />}
-              {option.label}
-            </button>
-          ))}
+          {options.map((option, index) => {
+            const isSelected = multiple
+              ? option.value === 'all' ? selectedValues.length === 0 : selectedValues.includes(option.value)
+              : option.value === value;
+            return (
+              <button
+                key={option.value}
+                id={`${listboxId}-option-${index}`}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                data-option-index={index}
+                className={`market-filter-select__option${isSelected ? ' is-selected' : ''}${multiple ? ' market-filter-select__option--multiple' : ''}${index === activeIndex ? ' is-active' : ''}`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(index)}
+              >
+                {multiple && (
+                  <span className={`market-filter-select__option-checkbox${isSelected ? ' is-checked' : ''}`} aria-hidden="true">
+                    {isSelected && <Check size={12} strokeWidth={3} />}
+                  </span>
+                )}
+                {option.indicatorTone && <span className={`market-filter-select__option-dot market-filter-select__option-dot--${option.indicatorTone}`} aria-hidden="true" />}
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
         </div>,
         document.body,
       )}

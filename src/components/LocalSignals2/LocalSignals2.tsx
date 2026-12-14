@@ -315,7 +315,7 @@ export const LocalSignals2: React.FC<LocalSignals2Props> = ({
           </div>
 
           <div className="ls2-header__controls">
-            <div className="ls2-segmented-control" role="tablist">
+            <div className="ls2-segmented-control ui-segmented-control" role="tablist">
               <button
                 type="button"
                 role="tab"

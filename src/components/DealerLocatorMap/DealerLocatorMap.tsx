@@ -598,22 +598,24 @@ const DealerLocatorMap = ({
 
       {/* View Toggle (Mobile) */}
       {showMap && <div className="dealer-locator__view-toggle">
-        <button
-          className={`dealer-locator__view-btn ${currentView === 'list' ? 'active' : ''}`}
-          onClick={() => setCurrentView('list')}
-          aria-pressed={currentView === 'list'}
-        >
-          <List size={18} />
-          <span>List</span>
-        </button>
-        <button
-          className={`dealer-locator__view-btn ${currentView === 'map' ? 'active' : ''}`}
-          onClick={() => setCurrentView('map')}
-          aria-pressed={currentView === 'map'}
-        >
-          <Map size={18} />
-          <span>Map</span>
-        </button>
+        <div className="dealer-locator__view-toggle-group ui-segmented-control" role="group" aria-label="Dealer results view">
+          <button
+            className={`dealer-locator__view-btn ${currentView === 'list' ? 'active' : ''}`}
+            onClick={() => setCurrentView('list')}
+            aria-pressed={currentView === 'list'}
+          >
+            <List size={18} />
+            <span>List</span>
+          </button>
+          <button
+            className={`dealer-locator__view-btn ${currentView === 'map' ? 'active' : ''}`}
+            onClick={() => setCurrentView('map')}
+            aria-pressed={currentView === 'map'}
+          >
+            <Map size={18} />
+            <span>Map</span>
+          </button>
+        </div>
       </div>}
 
       {/* Main Content Area */}

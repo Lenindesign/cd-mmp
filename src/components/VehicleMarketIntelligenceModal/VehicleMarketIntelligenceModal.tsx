@@ -113,7 +113,7 @@ const ConditionToggle = ({
   counts?: { new: number; used: number };
   onChange?: (condition: 'new' | 'used') => void;
 }) => (
-  <div className="market-intelligence-modal__condition-toggle" role="group" aria-label="Inventory condition">
+  <div className="market-intelligence-modal__condition-toggle ui-segmented-control" role="group" aria-label="Inventory condition">
     <button type="button" aria-pressed={condition === 'new'} onClick={() => onChange?.('new')}>
       New {counts && <span className="market-intelligence-modal__condition-count">({counts.new})</span>}
     </button>
@@ -126,12 +126,14 @@ const ConditionToggle = ({
 const BudgetControl = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const existingCap = Number(searchParams.get('maxPrice'));
+  const savedBudgetAmount = searchParams.get('budgetAmount');
   const [mode, setMode] = useState<'monthly' | 'price'>(() => searchParams.get('budgetMode') === 'monthly' ? 'monthly' : 'price');
-  const [amount, setAmount] = useState(() => searchParams.get('budgetAmount') || (existingCap > 0 ? String(existingCap) : '500'));
+  const [amount, setAmount] = useState(() => savedBudgetAmount || (existingCap > 0 ? String(existingCap) : '30000'));
   const priceCap = Number.isFinite(existingCap) && existingCap > 0 ? Math.floor(existingCap) : null;
+  const formattedAmount = amount ? Number(amount).toLocaleString('en-US') : '';
 
   const applyBudget = () => {
-    const entered = Number(amount);
+    const entered = Number(amount.replace(/,/g, ''));
     if (!Number.isFinite(entered) || entered <= 0) return;
     let cap = entered;
     if (mode === 'monthly') {
@@ -152,7 +154,12 @@ const BudgetControl = () => {
     ['maxPrice', 'budgetMode', 'budgetAmount'].forEach((key) => next.delete(key));
     setSearchParams(next, { replace: true });
     setMode('price');
-    setAmount('');
+    setAmount('30000');
+  };
+
+  const changeMode = (nextMode: 'monthly' | 'price') => {
+    setMode(nextMode);
+    if (!savedBudgetAmount) setAmount(nextMode === 'monthly' ? '500' : existingCap > 0 ? String(existingCap) : '30000');
   };
 
   return (
@@ -162,21 +169,20 @@ const BudgetControl = () => {
       </summary>
       <div className="market-intelligence-modal__budget-popover">
         <strong>Set your budget</strong>
-        <div className="market-intelligence-modal__budget-modes" role="group" aria-label="Budget type">
-          <button type="button" aria-pressed={mode === 'monthly'} onClick={() => setMode('monthly')}>Monthly payment</button>
-          <button type="button" aria-pressed={mode === 'price'} onClick={() => setMode('price')}>Vehicle price</button>
+        <div className="market-intelligence-modal__budget-modes ui-segmented-control" role="group" aria-label="Budget type">
+          <button type="button" aria-pressed={mode === 'monthly'} onClick={() => changeMode('monthly')}>Monthly payment</button>
+          <button type="button" aria-pressed={mode === 'price'} onClick={() => changeMode('price')}>Vehicle price</button>
         </div>
         <label>
           <span>{mode === 'monthly' ? 'Monthly payment' : 'Maximum vehicle price'}</span>
           <div className="market-intelligence-modal__budget-input-wrap">
             <span aria-hidden="true">$</span>
             <input
-              type="number"
-              min="1"
-              step={mode === 'monthly' ? '25' : '500'}
+              type="text"
+              pattern="[0-9,]*"
               inputMode="numeric"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
+              value={formattedAmount}
+              onChange={(event) => setAmount(event.target.value.replace(/\D/g, ''))}
               onKeyDown={(event) => { if (event.key === 'Enter') applyBudget(); }}
               aria-label={mode === 'monthly' ? 'Monthly payment budget in dollars' : 'Maximum vehicle price in dollars'}
             />

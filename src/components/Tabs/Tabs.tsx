@@ -36,7 +36,7 @@ export default function Tabs<T extends string = string>({
 
   return (
     <div
-      className={`tabs tabs--${variant} ${stretch ? 'tabs--full-width' : ''} ${className}`.trim()}
+      className={`tabs tabs--${variant} ${variant === 'segmented' ? 'ui-segmented-control' : ''} ${stretch ? 'tabs--full-width' : ''} ${className}`.trim()}
       role="tablist"
       aria-label={ariaLabel}
     >

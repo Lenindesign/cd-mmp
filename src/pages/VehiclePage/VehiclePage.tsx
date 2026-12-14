@@ -499,6 +499,10 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
             setMarketHubConditionOverride(condition);
             const nextParams = new URLSearchParams(searchParams);
             nextParams.set('condition', condition);
+            if (condition === 'new') {
+              nextParams.delete('quality');
+              nextParams.delete('mileage');
+            }
             setSearchParams(nextParams);
           }}
           location={marketLocation}

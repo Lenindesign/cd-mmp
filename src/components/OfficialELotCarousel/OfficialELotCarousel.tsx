@@ -280,7 +280,7 @@ const OfficialELotCarousel = ({
           </div>
 
           {isLiveMode ? (
-            <div className="official-elot-condition-switch" role="group" aria-label="Choose new or used listings">
+            <div className="official-elot-condition-switch ui-segmented-control" role="group" aria-label="Choose new or used listings">
               {(['new', 'used'] as const).map((conditionOption) => {
                 const count = liveConditionCounts?.[conditionOption];
                 return (

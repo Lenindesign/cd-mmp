@@ -83,6 +83,9 @@ interface FetchLiveInventoryOptions {
   make: string;
   model: string;
   year: number;
+  startYear?: number;
+  endYear?: number;
+  listingTypes?: Array<'NEW' | 'USED' | 'CERTIFIED'>;
   zip?: string;
   radius?: number;
   signal?: AbortSignal;
@@ -94,6 +97,9 @@ export const fetchLiveInventoryForVehicle = async ({
   make,
   model,
   year,
+  startYear,
+  endYear,
+  listingTypes,
   zip,
   radius,
   signal,
@@ -104,11 +110,14 @@ export const fetchLiveInventoryForVehicle = async ({
     make,
     model,
     year: String(year),
+    ...(startYear !== undefined ? { startYear: String(startYear) } : {}),
+    ...(endYear !== undefined ? { endYear: String(endYear) } : {}),
     ...(zip ? { zip } : {}),
     ...(radius ? { radius: String(radius) } : {}),
     ...(firstRecord !== undefined ? { firstRecord: String(firstRecord) } : {}),
     ...(pageOnly ? { pageOnly: 'true' } : {}),
   });
+  listingTypes?.forEach((listingType) => params.append('listingType', listingType));
 
   const response = await fetch(`/.netlify/functions/live-inventory?${params}`, { signal });
   if (!response.ok) {
