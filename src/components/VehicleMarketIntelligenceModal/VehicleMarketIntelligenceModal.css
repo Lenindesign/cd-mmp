@@ -449,6 +449,9 @@
 }
 
 .market-intelligence-modal__market-summary {
+  /* Match the inventory panel below: expand 4px on the left and inset 4px on the right. */
+  margin-left: calc(-1 * var(--spacing-1));
+  margin-right: var(--spacing-1);
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--color-blue-cobalt) 18%, var(--color-gray-200));
   border-radius: var(--border-radius-md);
