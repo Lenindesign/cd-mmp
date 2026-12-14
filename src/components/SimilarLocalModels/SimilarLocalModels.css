@@ -20,7 +20,7 @@
   padding: var(--spacing-4);
   border: 1px solid var(--color-gray-200);
   border-radius: var(--border-radius-md);
-  background: var(--color-gray-50);
+  background: color-mix(in srgb, var(--color-blue-cobalt) 6%, var(--color-white));
 }
 
 .similar-local-models__card-heading {
