@@ -3378,7 +3378,7 @@ const MarketIntelligenceSnapshot = ({
               className="market-snapshot__opportunities-link"
               onClick={onSeeLocalInventory}
             >
-              See more local market opportunities
+              Explore the in-depth Local Market Hub
             </Button>
           )}
         </section>

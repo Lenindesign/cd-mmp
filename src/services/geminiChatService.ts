@@ -52,6 +52,7 @@ interface CarFinderChatRequest {
   marketContext?: { zipCode: string; radius: number; condition: 'new' | 'used' };
   editorialVehicles: CarFinderEditorialEvidence[];
   autotraderListings: CarFinderChatListingEvidence[];
+  hubContextListings: CarFinderChatListingEvidence[];
 }
 
 export const fetchGeminiCarFinderReply = async (payload: CarFinderChatRequest): Promise<string> => {

@@ -4229,8 +4229,8 @@
 .market-snapshot--full .market-snapshot__header {
   grid-template-columns: minmax(0, 1fr) 172px;
   gap: 16px;
-  height: 54px;
-  align-items: end;
+  height: auto;
+  align-items: start;
 }
 
 .market-snapshot--full .market-snapshot__header-copy {

@@ -49,7 +49,7 @@ interface Message {
   content: string;
   vehicles?: Vehicle[];
   listings?: AutotraderChatListing[];
-  similarListings?: AutotraderChatListing[];
+  hubContextListings?: AutotraderChatListing[];
   timestamp: Date;
   feedback?: 'positive' | 'negative';
   responseSource?: 'gemini' | 'catalog';
@@ -203,16 +203,14 @@ const parseUserIntent = (message: string): Partial<ConversationContext> => {
 const fetchAutotraderListings = async (
   vehicles: Vehicle[],
   zipCode: string,
-  budget?: ConversationContext['budget'],
   radius = 25,
   condition?: 'new' | 'used',
   vehicleFocus?: ConversationContext['vehicleFocus'],
   hubVehicle?: Vehicle,
-): Promise<{ listings: AutotraderChatListing[]; hadErrors: boolean }> => {
-  // On a Local Market Hub, always include the model whose live inventory the
-  // shopper is already viewing. Preference filters may yield no editorial
-  // alternatives (for example, an EV request on a non-EV Hub page), but that
-  // should not hide the actual local-market results.
+  preferences: ConversationContext = {},
+): Promise<{ listings: AutotraderChatListing[]; hubContextListings: AutotraderChatListing[]; hadErrors: boolean }> => {
+  // Keep the active Hub model available as context, but do not treat it as a
+  // preference match unless the returned vehicle satisfies the shopper's filters.
   const candidates = Array.from(new Map(
     [hubVehicle, ...vehicles].filter((vehicle): vehicle is Vehicle => Boolean(vehicle))
       .map(vehicle => [`${vehicle.year}-${vehicle.make}-${vehicle.model}`.toLowerCase(), vehicle]),
@@ -230,35 +228,32 @@ const fetchAutotraderListings = async (
     radius,
   })));
 
-  const listings = responses.flatMap((response, candidateIndex) => {
+  const categorizedListings = responses.flatMap((response, candidateIndex) => {
     if (response.status !== 'fulfilled') return [];
     return response.value.dealers.flatMap((dealer) => dealer.inventory
       .filter((vehicle) => !condition || vehicle.isNew === (condition === 'new'))
-      // Preserve active-Hub results as local-market context even when the
-      // shopper's preference filters do not match; Gemini will disclose that
-      // mismatch instead of implying these listings meet the preference.
-      .filter((vehicle) => contextVehicleMatch(candidates[candidateIndex], hubVehicle)
-        || !budget || (vehicle.price >= budget.min && vehicle.price <= budget.max))
       .map((vehicle) => {
         const candidate = candidates[candidateIndex];
         const isHubModel = Boolean(contextVehicleMatch(candidate, hubVehicle));
         const isAnchorModel = isHubModel || Boolean(contextVehicleMatch(candidate, anchorVehicle));
+        const mismatches = getListingPreferenceMismatches(candidate, vehicle, preferences);
         const matchReasons = [
           isHubModel ? 'Current local-market model' : isAnchorModel ? 'Model you asked about' : `Similar ${candidate.bodyStyle}`,
           ...getStartingPriceReason(candidate, anchorVehicle, isAnchorModel),
-          ...(budget && vehicle.price <= budget.max ? ['within budget'] : []),
+          ...(preferences.budget && vehicle.price >= preferences.budget.min && vehicle.price <= preferences.budget.max ? ['within budget'] : []),
+          ...(mismatches.length ? [`Does not match: ${mismatches.join(', ')}`] : []),
         ];
-        return { vehicle, dealer, matchReasons, source: response.value.source, candidateIndex, isAnchorModel };
+        return { vehicle, dealer, matchReasons, source: response.value.source, candidateIndex, isAnchorModel, isHubModel, mismatches };
       }));
   });
-  const uniqueListings = Array.from(new Map(listings.map((listing) => [
+  const uniqueListings = Array.from(new Map(categorizedListings.map((listing) => [
     listing.vehicle.vin || listing.vehicle.dealerUrl || `${listing.dealer.dealerId}-${listing.vehicle.stockNumber || listing.vehicle.year + listing.vehicle.make + listing.vehicle.model + listing.vehicle.price}`,
     listing,
   ])).values());
 
   // Put the selected model first, then choose nearby-price alternatives. Within
   // each model, keep the ask closest to the reference model's starting price.
-  const ordered = uniqueListings.sort((a, b) => {
+  const ordered = uniqueListings.filter(listing => listing.mismatches.length === 0).sort((a, b) => {
     const candidateOrder = a.candidateIndex - b.candidateIndex;
     if (candidateOrder) return candidateOrder;
     const referencePrice = anchorVehicle?.priceMin ?? vehicles[0]?.priceMin;
@@ -280,8 +275,14 @@ const fetchAutotraderListings = async (
     if (balanced.length === 5) break;
   }
 
+  const hubContextListings = uniqueListings
+    .filter(listing => listing.isHubModel && listing.mismatches.length > 0)
+    .slice(0, 2)
+    .map(({ candidateIndex: _candidateIndex, isAnchorModel: _isAnchorModel, isHubModel: _isHubModel, mismatches: _mismatches, ...listing }) => listing);
+
   return {
     listings: balanced,
+    hubContextListings,
     hadErrors: responses.some((response) => response.status === 'rejected'),
   };
 };
@@ -291,6 +292,48 @@ const sameVehicleModel = (a?: Pick<Vehicle, 'make' | 'model'>, b?: Pick<Vehicle,
   && a.model.toLowerCase() === b.model.toLowerCase());
 
 const contextVehicleMatch = (candidate?: Pick<Vehicle, 'make' | 'model'>, anchor?: Pick<Vehicle, 'make' | 'model'>): boolean => sameVehicleModel(candidate, anchor);
+
+const normalizedFuel = (value?: string): string => {
+  const fuel = value?.toLowerCase() ?? '';
+  if (/plug.?in|phev/.test(fuel)) return 'plug-in hybrid';
+  if (/hybrid/.test(fuel)) return 'hybrid';
+  if (/electric|\bev\b|battery/.test(fuel)) return 'electric';
+  if (/diesel/.test(fuel)) return 'diesel';
+  if (/gas|petrol|combustion/.test(fuel)) return 'gasoline';
+  return fuel;
+};
+
+const formatPrice = (price: number): string => new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 0,
+}).format(price);
+
+const getListingPreferenceMismatches = (
+  candidate: Vehicle,
+  listing: LiveInventoryVehicle,
+  context: ConversationContext,
+): string[] => {
+  const mismatches: string[] = [];
+  if (context.budget && (listing.price < context.budget.min || listing.price > context.budget.max)) {
+    mismatches.push(context.budget.min === 0
+      ? `asking price over ${formatPrice(context.budget.max)}`
+      : `asking price outside ${formatPrice(context.budget.min)}–${formatPrice(context.budget.max)}`);
+  }
+  const bodyStyle = listing.bodyStyle || candidate.bodyStyle;
+  if (context.bodyStyles?.length && !context.bodyStyles.some(style => style.toLowerCase() === bodyStyle?.toLowerCase())) {
+    mismatches.push(bodyStyle ? `not a ${context.bodyStyles.join(' or ')}` : `body style not verified`);
+  }
+  const fuelType = listing.fuelType || candidate.fuelType;
+  if (context.fuelTypes?.length && !context.fuelTypes.some(fuel => normalizedFuel(fuel) === normalizedFuel(fuelType))) {
+    mismatches.push(fuelType ? `not ${context.fuelTypes.join(' or ')}` : `${context.fuelTypes.join(' or ')} powertrain not verified`);
+  }
+  if (context.makes?.length && !context.makes.some(make => make.toLowerCase() === listing.make.toLowerCase())) {
+    mismatches.push(`not a ${context.makes.join(' or ')}`);
+  }
+  if (context.seatingCapacity && (!candidate.seatingCapacity || candidate.seatingCapacity < context.seatingCapacity)) {
+    mismatches.push(candidate.seatingCapacity ? `fewer than ${context.seatingCapacity} seats` : `seat count not verified for ${context.seatingCapacity}+ seats`);
+  }
+  return mismatches;
+};
 
 const getStartingPriceReason = (candidate: Vehicle, anchor: Vehicle | undefined, isAnchorModel: boolean): string[] => {
   if (!anchor) return [];
@@ -486,13 +529,9 @@ const describeMatchingApproach = (context: ConversationContext): string => {
     ...(context.features ?? []),
   ];
   if (!filters.length && !priorities.length) return '';
-  const filteredBy = filters.length ? `Filtered for ${filters.join(', ')}` : 'Filtered to your stated vehicle needs';
-  const rankedBy = context.vehicleFocus
-    ? `, with the vehicle you’re viewing first and ${context.budget ? 'other matches within your budget' : 'same-body-style alternatives near its C/D starting price'}${priorities.length ? `, prioritizing ${priorities.join(', ')}` : ''}, then ranked by expert ratings and awards`
-    : priorities.length
-      ? `, then prioritized ${priorities.join(', ')}`
-      : ', then ranked by expert ratings and awards';
-  return `${filteredBy}${rankedBy}.`;
+  const filteredBy = filters.length ? `Matching ${filters.join(', ')}` : 'Matching your stated requirements';
+  const prioritized = priorities.length ? `, with ${priorities.join(', ')} treated as priorities` : '';
+  return `${filteredBy}${prioritized}; model suggestions are ordered using Car and Driver ratings and awards.`;
 };
 
 // Generate AI response based on context and results
@@ -736,6 +775,7 @@ const CarFinderChat = ({
     const vehicles = searchVehicles(updatedContext);
 
     let listings: AutotraderChatListing[] = [];
+    let hubContextListings: AutotraderChatListing[] = [];
     let responseContent = generateResponse(updatedContext, vehicles, content);
     if (!updatedContext.zipCode) {
       responseContent = vehicles.length
@@ -750,20 +790,25 @@ const CarFinderChat = ({
         const inventoryResult = await fetchAutotraderListings(
           vehicles,
           updatedContext.zipCode,
-          updatedContext.budget,
           marketContext?.radius ?? 25,
           marketContext?.condition,
           updatedContext.vehicleFocus,
           hubVehicle,
+          updatedContext,
         );
         listings = inventoryResult.listings;
-        const listingSource = listings[0]?.source;
+        hubContextListings = inventoryResult.hubContextListings;
+        const listingSource = listings[0]?.source ?? hubContextListings[0]?.source;
         const sourceLabel = listingSource === 'autotrader' ? 'Autotrader' : listingSource === 'dealer-feeds' ? 'dealer inventory' : 'live inventory';
-        responseContent = listings.length
-          ? `I found ${listings.length} current ${sourceLabel} listing${listings.length === 1 ? '' : 's'} near ${updatedContext.zipCode}. ${describeMatchingApproach(updatedContext)} Dealer prices are asking prices; C/D starting-price notes are separate model-level context. Availability can change.`
-          : inventoryResult.hadErrors
-            ? `I couldn’t reach live inventory right now. Please try again in a moment.`
-          : `I couldn’t find matching live listings near ${updatedContext.zipCode}. Try another ZIP code or broaden your preferences.`;
+        const matchSummary = listings.length
+          ? `Showing ${listings.length} current ${sourceLabel} example${listings.length === 1 ? '' : 's'} that match your stated filters near ${updatedContext.zipCode}. ${describeMatchingApproach(updatedContext)} This is a short selection, not a complete inventory count.`
+          : `I couldn't verify a current listing that meets all of your stated filters near ${updatedContext.zipCode}.`;
+        const hubContextSummary = hubContextListings.length
+          ? ` The ${contextVehicle?.make ?? hubVehicle?.make} ${contextVehicle?.model ?? hubVehicle?.model} listings for this Hub are shown separately as context because they do not meet or cannot verify every requested filter.`
+          : '';
+        responseContent = inventoryResult.hadErrors && !listings.length && !hubContextListings.length
+          ? `I couldn’t reach live inventory right now. Please try again in a moment.`
+          : `${matchSummary}${hubContextSummary} Dealer prices are asking prices; C/D starting-price notes are separate model-level context. Availability can change.`;
       } catch {
         responseContent = `I couldn’t reach live Autotrader inventory right now. Please try again in a moment.`;
       }
@@ -821,6 +866,24 @@ const CarFinderChat = ({
           source,
           matchReasons,
         })),
+        hubContextListings: hubContextListings.map(({ vehicle, dealer, matchReasons, source }) => ({
+          vehicle: {
+            year: vehicle.year,
+            make: vehicle.make,
+            model: vehicle.model,
+            trim: vehicle.trim,
+            price: vehicle.price,
+            msrp: vehicle.msrp,
+            isNew: vehicle.isNew,
+            mileage: vehicle.mileage,
+            daysOnLot: vehicle.daysOnLot,
+            exteriorColor: vehicle.exteriorColor,
+            dealerUrl: vehicle.dealerUrl,
+          },
+          dealer: { name: dealer.name, distance: dealer.distance },
+          source,
+          matchReasons,
+        })),
       });
       responseSource = 'gemini';
     } catch {
@@ -834,11 +897,8 @@ const CarFinderChat = ({
       role: 'assistant',
       content: responseContent,
       vehicles: vehicles.length > 0 ? vehicles : undefined,
-      listings: listings.filter(listing => !marketContext || !contextVehicle
-        || listing.matchReasons[0] === 'Current local-market model'),
-      similarListings: marketContext && contextVehicle
-        ? listings.filter(listing => listing.matchReasons[0] !== 'Current local-market model')
-        : undefined,
+      listings,
+      hubContextListings,
       timestamp: new Date(),
       responseSource,
     };
@@ -1106,7 +1166,7 @@ const CarFinderChat = ({
                     <div className="car-finder-chat__autotrader-listings">
                       <p className="car-finder-chat__autotrader-heading">
                         {marketContext && contextVehicle
-                          ? `Local ${contextVehicle.make} ${contextVehicle.model} listings`
+                          ? 'Listings matching your filters'
                           : message.listings[0].source === 'autotrader'
                           ? 'Live Autotrader listings'
                           : message.listings[0].source === 'dealer-feeds'
@@ -1142,13 +1202,13 @@ const CarFinderChat = ({
                     </div>
                   )}
 
-                  {resultMode === 'autotrader' && message.similarListings && message.similarListings.length > 0 && (
+                  {resultMode === 'autotrader' && message.hubContextListings && message.hubContextListings.length > 0 && (
                     <div className="car-finder-chat__autotrader-listings car-finder-chat__similar-local-options">
-                      <p className="car-finder-chat__autotrader-heading">Similar local options</p>
+                      <p className="car-finder-chat__autotrader-heading">Current Hub model · doesn’t match every filter</p>
                       <p className="car-finder-chat__similar-local-caption">
-                        Other models with live {marketContext?.condition} listings near ZIP {marketContext?.zipCode}. Suggestions reflect your preferences and Car and Driver model data.
+                        These listings are for the vehicle on this page. They’re shown for context and are not counted as matches to your request.
                       </p>
-                      {message.similarListings.map(({ vehicle, dealer, matchReasons }, index) => (
+                      {message.hubContextListings.map(({ vehicle, dealer, matchReasons }, index) => (
                         <article className="car-finder-chat__autotrader-card" key={vehicle.vin || vehicle.dealerUrl || `${dealer.dealerId}-${index}`}>
                           <OptimizedImage
                             src={vehicle.imageUrl ?? vehicle.imageUrls?.[0] ?? ''}
@@ -1169,7 +1229,7 @@ const CarFinderChat = ({
                             <span className="car-finder-chat__autotrader-reasons">{matchReasons.join(' · ')}</span>
                             {vehicle.dealerUrl && <a href={vehicle.dealerUrl} target="_blank" rel="noopener noreferrer">View listing <ChevronRight size={13} /></a>}
                             <Link className="car-finder-chat__autotrader-hub-link" to={buildLocalHubHref(vehicle, marketContext, zipCode)}>
-                              <MapPin size={12} /> Explore this model locally
+                              <MapPin size={12} /> View local listings
                             </Link>
                           </div>
                         </article>
