@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import { getVehicleBySlug } from '../../services/vehicleService';
 import './LocalMarketHubMethodologyPage.css';
 
@@ -31,7 +32,7 @@ const LocalMarketHubMethodologyPage = () => {
                 <div className="local-hub-methodology__sample-vehicle">{vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : 'Selected vehicle'}</div>
                 <div className="local-hub-methodology__sample-controls">
                   <span><small>ZIP code</small><strong>33101</strong></span>
-                  <span><small>Distance</small><strong>25 miles⌄</strong></span>
+                  <span><small>Distance</small><strong>25 miles<ChevronDown size={14} aria-hidden="true" /></strong></span>
                   <span className="local-hub-methodology__sample-toggle"><b>New</b><i>Used</i></span>
                 </div>
                 <div className="local-hub-methodology__sample-summary"><b>34 matching listings</b><span>2 nearby dealers · Updated recently</span></div>
@@ -94,7 +95,7 @@ const LocalMarketHubMethodologyPage = () => {
               <div className="local-hub-methodology__tour-copy">
                 <p className="local-hub-methodology__tour-label">Price comparison chart</p>
                 <h3>How does each asking price compare?</h3>
-                <p>Each dot is one listing. Left to right is asking price. New-vehicle charts use reported MSRP gap vertically; used-vehicle charts use mileage. Colors show the listing’s position against like-for-like local comparables when enough data is available.</p>
+                <p>Each dot is one listing with the value needed for the chart. Left to right is asking price. New-vehicle charts use reported MSRP gap vertically; used-vehicle charts use mileage. Colors show the listing’s position against like-for-like local comparables when enough data is available. A “Limited comps” dot can still appear, but it is left out of the below, typical, and above-range counts.</p>
                 <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to reveal price and value patterns across the returned listings. Focus a dot to read its details; use the arrow keys to move between listings by price.</p>
               </div>
             </article>
@@ -108,7 +109,7 @@ const LocalMarketHubMethodologyPage = () => {
               <div className="local-hub-methodology__tour-copy">
                 <p className="local-hub-methodology__tour-label">Price context</p>
                 <h3>What do the asking prices mean?</h3>
-                <p>The asking-price snapshot gives a local baseline. New-vehicle context can include reported MSRP; used-vehicle comparisons focus on similar asking prices, mileage, and reported history.</p>
+                <p>The average asking price is the arithmetic mean of returned listings for this model year, condition, ZIP code, and radius. It uses the matching inventory before narrower trim, deal, mileage, or quality filters, so treat it as broad context rather than a target offer. New-vehicle price comparisons can include reported MSRP; used-vehicle comparisons use similar-mileage listings with matching reported title and accident history.</p>
                 <p className="local-hub-methodology__tour-note"><strong>Why it exists:</strong> to give each listing a reference point while keeping MSRP, advertised price, and your final negotiated cost distinct.</p>
               </div>
             </article>
@@ -171,58 +172,11 @@ const LocalMarketHubMethodologyPage = () => {
           </div>
         </section>
 
-        <section className="local-hub-methodology__validation" aria-labelledby="local-hub-methodology-validation-title">
-          <p className="local-hub-methodology__eyebrow">Product validation</p>
-          <h2 id="local-hub-methodology-validation-title">Keep each module tied to a shopper task.</h2>
-          <p>A module earns its place when it helps someone answer a distinct question with the same search data.</p>
-          <dl>
-            <div><dt>Find</dt><dd>Can shoppers spot nearby sellers and understand travel distance?</dd></div>
-            <div><dt>Compare</dt><dd>Can they scan listings and understand price positions without confusing asking price, MSRP, or mileage?</dd></div>
-            <div><dt>Verify</dt><dd>Can they move from a dealer to a specific listing and confirm its reported details?</dd></div>
-            <div><dt>Trust</dt><dd>Do counts, filters, map pins, chart points, freshness, and coverage describe the same returned inventory?</dd></div>
-          </dl>
-        </section>
-
-        <section className="local-hub-methodology__opportunities" aria-labelledby="local-hub-methodology-opportunities-title">
-          <p className="local-hub-methodology__eyebrow">Local market opportunities</p>
-          <h2 id="local-hub-methodology-opportunities-title">What else could the listings help shoppers understand?</h2>
-          <p className="local-hub-methodology__opportunities-intro">These ideas use fields returned with Autotrader listings. Each one should answer a distinct shopping question, show its sample size, and make missing or partial data clear.</p>
-          <div className="local-hub-methodology__opportunity-grid">
-            <article>
-              <span className="local-hub-methodology__opportunity-status">Possible with current fields</span>
-              <h3>Is a lower price worth a longer drive?</h3>
-              <p>Compare asking price and dealer distance for similar vehicles, then show the price difference alongside the extra miles to the seller.</p>
-              <dl><div><dt>Autotrader fields</dt><dd>Asking price, dealer distance, trim, condition</dd></div><div><dt>Shopper value</dt><dd>Weigh nearby convenience against a lower advertised price.</dd></div></dl>
-            </article>
-            <article>
-              <span className="local-hub-methodology__opportunity-status">Possible, with careful wording</span>
-              <h3>Which listings have been on the lot longer?</h3>
-              <p>Show listing-age ranges and whether a vehicle is flagged as price reduced. This is context for a dealer conversation, not proof that the seller will negotiate.</p>
-              <dl><div><dt>Autotrader fields</dt><dd>Days on lot, current asking price, reduction flag</dd></div><div><dt>Data limit</dt><dd>A reduction flag does not provide the dated prices or amount of each change.</dd></div></dl>
-            </article>
-            <article>
-              <span className="local-hub-methodology__opportunity-status">Useful for used vehicles</span>
-              <h3>How do mileage and reported history vary?</h3>
-              <p>Summarize mileage and reported ownership, title, accident, or certification details across comparable used listings. Keep unknown history separate from clean history.</p>
-              <dl><div><dt>Autotrader fields</dt><dd>Mileage, owners, title status, accidents, certification</dd></div><div><dt>Shopper value</dt><dd>See what differs among the listings behind a price comparison.</dd></div></dl>
-            </article>
-            <article>
-              <span className="local-hub-methodology__opportunity-status">Useful when inventory is broad</span>
-              <h3>Where is the choice—and where are the gaps?</h3>
-              <p>Count matching listings by trim, exterior color, and dealer, and show whether a search has enough returned inventory to make a comparison.</p>
-              <dl><div><dt>Autotrader fields</dt><dd>Trim, exterior color, dealer, returned listings, coverage</dd></div><div><dt>Shopper value</dt><dd>Understand local selection and whether a preferred configuration is scarce.</dd></div></dl>
-            </article>
-          </div>
-          <div className="local-hub-methodology__opportunity-guardrail">
-            <strong>Keep the signal honest</strong>
-            <p>Autotrader returns current advertised listings, not completed sale prices. Our live Trax response includes a price-history field, but it is empty in the results inspected. A true price-trend feature needs dated price events; the ideas above use current listing facts only.</p>
-          </div>
-        </section>
-
         <section>
           <h2>Where listings come from</h2>
-          <p>The Hub uses current dealer listings supplied through Autotrader. Results can change as listings are added, updated, sold, or removed. The total shown reflects matching listings returned for the selected vehicle, ZIP code, radius, and filters.</p>
-          <p>The map, dealer list, and chart use the same matching inventory. A dealer is counted when it has at least one listing that matches the current search.</p>
+          <p>When live results are available, the Hub uses current dealer listings supplied through Autotrader. The data-source label identifies live results or a sample preview; if live listings cannot be loaded, the Hub shows that state without presenting sample vehicles as live results. Listings and prices can change as vehicles are added, updated, sold, or removed. The matching-listing total reflects the selected vehicle, ZIP code, radius, and search filters.</p>
+          <p>The map, dealer list, and chart start from the same filtered results. A dealer is counted when it has at least one matching listing. The chart can show fewer listings when MSRP for a new vehicle or mileage for a used vehicle is missing; its note reports those omissions.</p>
+          <p>The “Updated” time is when the live inventory response was fetched. It does not mean every listing or price changed at that time.</p>
         </section>
 
         <section>
@@ -259,13 +213,13 @@ const LocalMarketHubMethodologyPage = () => {
           <h2>Asking prices and price context</h2>
           <p>Asking price is the seller’s current listed price, not a sale price or a prediction of what you will pay. Taxes, registration, dealer fees, incentives, equipment, and financing can change the final amount.</p>
           <p>For new vehicles, reported MSRP is shown separately from asking price. The difference is a listing-to-MSRP comparison; trim, equipment, and window-sticker details can affect MSRP.</p>
-          <p>Where enough comparable live listings exist, the chart compares a vehicle’s asking price with the median and middle 50% range of local listings for the same model year, make, model, trim, and condition. Verified equipment differences are excluded. If equipment is missing, the comparison calls that out. At least five comparable listings are required. Otherwise, the Hub says there are not enough comparables and does not claim a price position.</p>
-          <p>Used-vehicle comparisons also require reported mileage within a similar range and matching reported title and accident-history states. Unknown history is not treated as clean. Owner count only narrows the comparison when enough same-owner-count listings remain; it does not add a fixed price premium.</p>
+          <p>Where enough comparable live listings exist, the chart compares a vehicle’s asking price with the median and middle 50% range of local listings for the same model year, make, model, trim, and condition. It requires at least five other comparable listings. Verified equipment differences are excluded; missing equipment is called out and prevents a full value ranking. Without enough comparables, the Hub does not assign a price position.</p>
+          <p>Used-vehicle comparisons require reported mileage within the greater of 10,000 miles or 20% of the subject vehicle’s mileage, plus matching reported title and accident-history states. Unknown history is not treated as clean. Owner count only narrows the comparison when at least five same-owner-count listings remain; it does not add a fixed price premium.</p>
         </section>
 
         <section>
           <h2>What the chart shows</h2>
-          <p>Asking price runs left to right. For new listings, the vertical measure is the reported MSRP gap. For used listings, it is mileage. Missing MSRP or mileage is left out of the plotted scale rather than treated as zero. Days on lot is shown separately and does not change the comparable-price estimate.</p>
+          <p>Asking price runs left to right. For new listings, the vertical measure is the reported MSRP gap. For used listings, it is mileage. Listings without reported MSRP or mileage are omitted from the chart, not plotted as zero; the chart note shows how many are omitted. Days on lot is shown separately and does not change the comparable-price estimate.</p>
           <p>Each dot represents a matching listing. Select a dot to see its price context and open the seller’s listing. The comparison is based on advertised prices, not negotiated or completed sales.</p>
         </section>
 
@@ -274,20 +228,6 @@ const LocalMarketHubMethodologyPage = () => {
           <p>A missing mileage, MSRP, equipment detail, owner count, or vehicle-history field stays unknown. The Hub does not fill in missing facts with zero or assume a vehicle has clean history. If listings cannot be loaded, the Hub shows an unavailable state; if the search succeeds but returns no matching listings, it shows an empty-results state.</p>
           <p>Dealer-reported details and availability should be confirmed directly with the seller before you travel or make a decision.</p>
         </section>
-
-        <details className="local-hub-methodology__analytics">
-          <summary>Product analytics reference (Amplitude)</summary>
-          <div className="local-hub-methodology__analytics-content">
-            <p>These figures describe existing make and model pages over the 30 days ending December 12, 2026. They are context for product decisions, not Hub usage or proof that the Hub improves shopping outcomes.</p>
-            <ul>
-              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/new/e3al8pi8" target="_blank" rel="noreferrer">Page activity by content type</a>: about 3.09 million unique users on Model Pages, 338,000 on Used Model Pages, and 11,700 on Make Pages.</li>
-              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/new/cf3e9hzx" target="_blank" rel="noreferrer">Engagement duration</a>: the recorded average values were 48.6 for Model Pages and 41.8 for Used Model Pages. The property’s unit was not verified, so compare these as raw values only.</li>
-              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/new/m32529cl" target="_blank" rel="noreferrer">Cox marketplace widget event</a>: the event was present 1,486,626 times on Model Pages and 128,258 times on Used Model Pages. This is not a click-through rate; missing values are not evidence that the widget was unseen.</li>
-              <li><a href="https://app.amplitude.com/analytics/motortrend/chart/wta4xlw0" target="_blank" rel="noreferrer">Dealer lead journey</a>: the start group includes several page types, so it cannot be read as a Model Page-only conversion rate.</li>
-            </ul>
-            <p>Product implication: preserve clear entry from both new and used vehicle research, keep the Hub’s condition-specific comparisons, and measure Hub search, listing detail, comparison, and dealer-contact steps directly before drawing conclusions about Hub performance.</p>
-          </div>
-        </details>
 
         <Link className="local-hub-methodology__back local-hub-methodology__back--bottom" to={hubPath}>Return to the Local Market Hub</Link>
       </div>
