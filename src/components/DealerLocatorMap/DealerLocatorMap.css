@@ -877,6 +877,7 @@
 
 .dealer-card--compact:is(:hover, .dealer-card--selected, .dealer-card--hovered) {
   border-color: transparent;
+  border-radius: var(--border-radius-sm);
   box-shadow: none;
   background: color-mix(in srgb, var(--color-blue-cobalt) 6%, var(--color-white));
 }
