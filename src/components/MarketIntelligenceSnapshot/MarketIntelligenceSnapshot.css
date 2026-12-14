@@ -5650,9 +5650,8 @@
 }
 
 .market-snapshot--modal .market-snapshot__local-deal-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 70;
+  position: static;
+  z-index: auto;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;

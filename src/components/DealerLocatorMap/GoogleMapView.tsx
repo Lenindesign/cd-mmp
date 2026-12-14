@@ -30,6 +30,8 @@ interface GoogleMapViewProps {
   onDealerSelect?: (dealer: DealerWithScore) => void;
   onDealerHover?: (dealer: DealerWithScore | null) => void;
   onActiveListingChange?: (dealerId: string, listing: VehicleInventoryItem) => void;
+  activeMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
+  hoveredMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
   apiKey?: string;
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
@@ -69,7 +71,10 @@ const MapContent = ({
   hoveredDealerId,
   onDealerSelect,
   onDealerHover,
+  onCloseDealerDetail,
   onActiveListingChange,
+  activeMapListing,
+  hoveredMapListing,
   vehicleName,
   searchRadiusMiles,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
@@ -199,7 +204,10 @@ const MapContent = ({
           isHovered={hoveredDealerId === dealer.id}
           onClick={() => handleMarkerClick(dealer)}
           onHover={handleMarkerHover}
+          onCloseDetails={onCloseDealerDetail}
           onActiveListingChange={onActiveListingChange}
+          activeMapListing={activeMapListing}
+          hoveredMapListing={hoveredMapListing}
           vehicleName={vehicleName}
         />
       ))}
@@ -216,6 +224,8 @@ const GoogleMapView = ({
   onDealerSelect,
   onDealerHover,
   onActiveListingChange,
+  activeMapListing,
+  hoveredMapListing,
   apiKey,
   vehicleName,
   searchRadiusMiles,
@@ -384,7 +394,10 @@ const GoogleMapView = ({
             hoveredDealerId={hoveredDealerId}
             onDealerSelect={onDealerSelect}
             onDealerHover={onDealerHover}
+            onCloseDealerDetail={onCloseDealerDetail}
             onActiveListingChange={onActiveListingChange}
+            activeMapListing={activeMapListing}
+            hoveredMapListing={hoveredMapListing}
             vehicleName={vehicleName}
             searchRadiusMiles={searchRadiusMiles}
           />

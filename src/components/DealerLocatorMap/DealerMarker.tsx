@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InfoWindow, Marker, useMarkerRef } from '@vis.gl/react-google-maps';
 import { createPortal } from 'react-dom';
 import { Award, Star, ChevronLeft, ChevronRight, X, Images } from 'lucide-react';
@@ -13,7 +13,10 @@ interface DealerMarkerProps {
   isHovered?: boolean;
   onClick?: () => void;
   onHover?: (dealer: DealerWithScore | null) => void;
+  onCloseDetails?: () => void;
   onActiveListingChange?: (dealerId: string, listing: VehicleInventoryItem) => void;
+  activeMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
+  hoveredMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
   vehicleName?: string;
 }
 
@@ -24,11 +27,15 @@ const DealerMarker = ({
   isHovered = false,
   onClick,
   onHover,
+  onCloseDetails,
   onActiveListingChange,
+  activeMapListing,
+  hoveredMapListing,
   vehicleName,
 }: DealerMarkerProps) => {
   const [markerRef, marker] = useMarkerRef();
   const [showInfoWindow, setShowInfoWindow] = useState(false);
+  const [isInfoWindowDismissed, setIsInfoWindowDismissed] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [currentListingIndex, setCurrentListingIndex] = useState(0);
   const [hasImageError, setHasImageError] = useState(false);
@@ -36,8 +43,12 @@ const DealerMarker = ({
   const galleryTriggerRef = useRef<HTMLButtonElement>(null);
   const galleryCloseRef = useRef<HTMLButtonElement>(null);
   const infoWindowCloseTimer = useRef<number | null>(null);
+  const skipStaleActiveListingRef = useRef(false);
 
-  const dealerListings = [...dealer.inventory].sort((a, b) => a.price - b.price);
+  const dealerListings = useMemo(
+    () => [...dealer.inventory].sort((a, b) => a.price - b.price),
+    [dealer.inventory],
+  );
   const matchingVehicleCount = dealer.inventory.length;
   const previewPrice = dealer.inventory
     .map(({ price }) => price)
@@ -72,6 +83,41 @@ const DealerMarker = ({
   }, [dealer.id, dealerInventorySignature]);
 
   useEffect(() => {
+    const targetListing = hoveredMapListing?.dealerId === dealer.id
+      ? hoveredMapListing.item
+      : activeMapListing?.dealerId === dealer.id
+        ? activeMapListing.item
+        : null;
+    if (!targetListing) return;
+    const targetIndex = dealerListings.findIndex((listing) => (
+      listing === targetListing
+      || Boolean(listing.vin && targetListing.vin && listing.vin === targetListing.vin)
+      || Boolean(listing.stockNumber && targetListing.stockNumber && listing.stockNumber === targetListing.stockNumber)
+      || (
+        listing.year === targetListing.year
+        && listing.make === targetListing.make
+        && listing.model === targetListing.model
+        && listing.trim === targetListing.trim
+        && listing.price === targetListing.price
+        && listing.exteriorColor === targetListing.exteriorColor
+        && listing.daysOnLot === targetListing.daysOnLot
+      )
+    ));
+    if (targetIndex >= 0 && targetIndex !== currentListingIndex) {
+      // The marker is catching up to the list's selected/previewed listing.
+      // Its active-listing effect runs in this same commit, so don't let the
+      // old index overwrite the newer selection before this update renders.
+      skipStaleActiveListingRef.current = true;
+      setCurrentListingIndex(targetIndex);
+      setCurrentImageIndex(0);
+    }
+  }, [activeMapListing, currentListingIndex, dealer.id, dealerListings, hoveredMapListing]);
+
+  useEffect(() => {
+    if (skipStaleActiveListingRef.current) {
+      skipStaleActiveListingRef.current = false;
+      return;
+    }
     if ((isSelected || showInfoWindow) && activeListing) {
       onActiveListingChange?.(dealer.id, activeListing);
     }
@@ -110,8 +156,17 @@ const DealerMarker = ({
 
   const handleClick = useCallback(() => {
     onClick?.();
+    setIsInfoWindowDismissed(false);
     setShowInfoWindow(true);
   }, [onClick]);
+
+  const handleInfoWindowDismiss = useCallback((event: React.MouseEvent) => {
+    event.stopPropagation();
+    setIsInfoWindowDismissed(true);
+    setShowInfoWindow(false);
+    onHover?.(null);
+    onCloseDetails?.();
+  }, [onCloseDetails, onHover]);
 
   const handleInfoWindowClose = useCallback(() => {
     setShowInfoWindow(false);
@@ -122,6 +177,7 @@ const DealerMarker = ({
       window.clearTimeout(infoWindowCloseTimer.current);
       infoWindowCloseTimer.current = null;
     }
+    setIsInfoWindowDismissed(false);
     onHover?.(dealer);
   }, [dealer, onHover]);
 
@@ -260,7 +316,7 @@ const DealerMarker = ({
       />
 
       {/* Show a compact text preview on hover; expand the listing card after selection or click. */}
-      {(showInfoWindow || isSelected || isHovered) && marker && (
+      {!isInfoWindowDismissed && (showInfoWindow || isSelected || isHovered) && marker && (
         <InfoWindow
           anchor={marker}
           onCloseClick={handleInfoWindowClose}
@@ -298,6 +354,14 @@ const DealerMarker = ({
               </button>
             ) : (
               <>
+            <button
+              type="button"
+              className="dealer-info-window__close"
+              onClick={handleInfoWindowDismiss}
+              aria-label="Close dealer details"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
             {/* Vehicle Image Slideshow */}
             {allImages.length > 0 && !hasImageError && (
               <div className="dealer-info-window__slideshow">
@@ -476,7 +540,34 @@ const DealerMarker = ({
           <div className="dealer-photo-gallery__vehicle-bar">
             <div className="dealer-photo-gallery__vehicle-info">
               <strong>{activeListing ? `${activeListing.year} ${activeListing.make} ${activeListing.model} ${activeListing.trim}` : vehicleName || 'Vehicle photos'}</strong>
-              <span>{dealer.name}</span>
+              <div className="dealer-photo-gallery__dealer-row">
+                <span>{dealer.name}</span>
+                <div className="dealer-photo-gallery__listing-switcher" aria-label="Browse vehicles at this dealer">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCurrentListingIndex((index) => (index + dealerListings.length - 1) % dealerListings.length);
+                      setCurrentImageIndex(0);
+                    }}
+                    disabled={dealerListings.length < 2}
+                    aria-label="Previous vehicle at this dealer"
+                  >
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                  <span aria-live="polite">Vehicle {currentListingIndex + 1} of {dealerListings.length}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCurrentListingIndex((index) => (index + 1) % dealerListings.length);
+                      setCurrentImageIndex(0);
+                    }}
+                    disabled={dealerListings.length < 2}
+                    aria-label="Next vehicle at this dealer"
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
               <div className="dealer-photo-gallery__vehicle-meta">
                 {activeListing && <span>{formatPrice(activeListing.price)}</span>}
                 <span>{activeListing?.isNew ? 'New vehicle' : activeListing?.mileage !== undefined ? `${activeListing.mileage.toLocaleString()} vehicle miles` : 'Vehicle mileage not reported'}</span>
@@ -488,31 +579,6 @@ const DealerMarker = ({
                   Open this listing
                 </a>
               )}
-            </div>
-            <div className="dealer-photo-gallery__vehicle-switcher" aria-label="Browse this dealer's vehicles">
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentListingIndex((index) => (index + dealerListings.length - 1) % dealerListings.length);
-                  setCurrentImageIndex(0);
-                }}
-                disabled={dealerListings.length < 2}
-                aria-label="Previous vehicle at this dealer"
-              >
-                <ChevronLeft size={18} aria-hidden="true" />
-              </button>
-              <span aria-live="polite">Vehicle {currentListingIndex + 1} of {dealerListings.length}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentListingIndex((index) => (index + 1) % dealerListings.length);
-                  setCurrentImageIndex(0);
-                }}
-                disabled={dealerListings.length < 2}
-                aria-label="Next vehicle at this dealer"
-              >
-                <ChevronRight size={18} aria-hidden="true" />
-              </button>
             </div>
           </div>
           <div className="dealer-photo-gallery__stage">

@@ -556,8 +556,9 @@ const VehicleMarketIntelligenceModal = ({
               </h2>
             </div>
             <div className="market-intelligence-modal__vehicle-rating" aria-label={`Car and Driver rating ${vehicle.staffRating} out of 10`}>
+              <span className="market-intelligence-modal__vehicle-rating-label"><BadgeCheck size={14} aria-hidden="true" /> C/D rating</span>
+              <span className="market-intelligence-modal__vehicle-rating-divider" aria-hidden="true" />
               <strong><span>{vehicle.staffRating}</span><small>/10</small></strong>
-              <span><BadgeCheck size={14} aria-hidden="true" /> C/D rating</span>
             </div>
           <button
             className="market-intelligence-modal__close"

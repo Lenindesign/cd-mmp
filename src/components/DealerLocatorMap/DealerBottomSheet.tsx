@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Phone, Navigation, Star, Clock, Award, ExternalLink, Bookmark } from 'lucide-react';
+import { X, Phone, Navigation, Star, Clock, Award, ExternalLink, Bookmark, Check } from 'lucide-react';
 import type { DealerWithScore, VehicleInventoryItem } from '../../services/dealerService';
 import { formatPrice } from '../../services/dealerService';
 import { useAuth } from '../../contexts/AuthContext';
@@ -18,6 +18,9 @@ interface DealerDetailContentProps {
   isVehicleCompared?: (vehicle: VehicleInventoryItem) => boolean;
   isVehicleCompareDisabled?: (vehicle: VehicleInventoryItem) => boolean;
   isMapActiveVehicle?: (vehicle: VehicleInventoryItem) => boolean;
+  isMapPreviewVehicle?: (vehicle: VehicleInventoryItem) => boolean;
+  onPreviewMapVehicle?: (vehicle: VehicleInventoryItem | null) => void;
+  onSelectMapVehicle?: (vehicle: VehicleInventoryItem) => void;
 }
 
 // Reusable dealer detail content component (without modal wrapper)
@@ -32,6 +35,9 @@ export const DealerDetailContent = ({
   isVehicleCompared,
   isVehicleCompareDisabled,
   isMapActiveVehicle,
+  isMapPreviewVehicle,
+  onPreviewMapVehicle,
+  onSelectMapVehicle,
 }: DealerDetailContentProps) => {
   const { user, isAuthenticated, addSavedVehicle, removeSavedVehicle } = useAuth();
   const [showSignUpModal, setShowSignUpModal] = useState(false);
@@ -197,10 +203,10 @@ export const DealerDetailContent = ({
             const priceContext = item.isNew
               ? item.msrp && item.msrp > 0
                 ? item.msrp > item.price
-                  ? `${formatPrice(item.msrp - item.price)} below reported MSRP`
+                  ? `${formatPrice(item.msrp - item.price)} below MSRP`
                   : item.msrp < item.price
-                    ? `${formatPrice(item.price - item.msrp)} above reported MSRP`
-                    : 'At reported MSRP'
+                    ? `${formatPrice(item.price - item.msrp)} above MSRP`
+                    : 'At MSRP'
                 : 'MSRP not reported'
               : averageLocalPrice !== undefined
                 ? averageLocalPrice > item.price
@@ -212,40 +218,74 @@ export const DealerDetailContent = ({
             const isPriceContextFavorable = item.isNew
               ? item.msrp !== undefined && item.msrp > item.price
               : averageLocalPrice !== undefined && averageLocalPrice > item.price;
+            const isMapActive = isMapActiveVehicle?.(item) ?? false;
+            const vehicleName = `${item.year} ${item.make} ${item.model} ${item.trim}`;
+            const visuallySimilarListings = dealer.inventory.filter((candidate) => (
+              candidate.year === item.year
+              && candidate.make === item.make
+              && candidate.model === item.model
+              && candidate.trim === item.trim
+              && candidate.price === item.price
+              && candidate.exteriorColor === item.exteriorColor
+              && candidate.daysOnLot === item.daysOnLot
+              && candidate.mileage === item.mileage
+              && candidate.isNew === item.isNew
+            ));
+            const similarListingPosition = visuallySimilarListings.indexOf(item);
+            const listingDisambiguator = !item.vin && !item.stockNumber && visuallySimilarListings.length > 1
+              ? `Listing ${similarListingPosition + 1} of ${visuallySimilarListings.length}`
+              : null;
+            const listingIdentifier = item.stockNumber
+              ? `Stock ${item.stockNumber}`
+              : item.vin
+                ? `VIN ending ${item.vin.slice(-6).toUpperCase()}`
+                : listingDisambiguator;
             return (
-              <li key={index} className={`bottom-sheet__inventory-item${isMapActiveVehicle?.(item) ? ' bottom-sheet__inventory-item--map-active' : ''}`}>
-                <div className="bottom-sheet__inventory-row">
-                  <div className="bottom-sheet__inventory-details">
-                    <span className="bottom-sheet__inventory-trim">
-                      {item.isNew ? 'New' : 'Used'} {item.year} {item.make} {item.model} {item.trim}
-                    </span>
-                    {isMapActiveVehicle?.(item) && <span className="bottom-sheet__inventory-map-active">Shown on map</span>}
-                    <span className="bottom-sheet__inventory-meta">
-                      {item.exteriorColor}
-                      {item.stockNumber && (
-                        <> · Stock {item.stockNumber}</>
+              <li
+                key={index}
+                className={`bottom-sheet__inventory-item${isMapActiveVehicle?.(item) ? ' bottom-sheet__inventory-item--map-active' : ''}${isMapPreviewVehicle?.(item) ? ' bottom-sheet__inventory-item--map-preview' : ''}`}
+                onMouseEnter={() => onPreviewMapVehicle?.(item)}
+                onMouseLeave={() => onPreviewMapVehicle?.(null)}
+              >
+                <button
+                  type="button"
+                  className="bottom-sheet__inventory-select"
+                  aria-pressed={isMapActive}
+                  onClick={() => onSelectMapVehicle?.(item)}
+                  aria-label={`Show ${vehicleName}${item.exteriorColor ? `, ${item.exteriorColor}` : ''}, asking ${formatPrice(item.price)}${listingIdentifier ? `, ${listingIdentifier}` : ''}, on the map`}
+                >
+                  <span className="bottom-sheet__inventory-row">
+                    <span className="bottom-sheet__inventory-details">
+                      <span className="bottom-sheet__inventory-trim">
+                        {item.isNew ? 'New' : 'Used'} {vehicleName}
+                      </span>
+                      <span className="bottom-sheet__inventory-meta">
+                        {item.exteriorColor || 'Color not listed'}
+                        {listingIdentifier && <> · {listingIdentifier}</>}
+                        {!item.isNew && item.mileage && (
+                          <> · {item.mileage.toLocaleString()} mi</>
+                        )}
+                        {item.daysOnLot !== undefined && (
+                          <> · {item.daysOnLot} {item.daysOnLot === 1 ? 'day' : 'days'} on lot</>
+                        )}
+                        {isMapActive && (
+                          <span className="bottom-sheet__inventory-map-active">
+                            <Check size={12} aria-hidden="true" /> On map
+                          </span>
+                        )}
+                      </span>
+                      <span className={`bottom-sheet__inventory-price-context${isPriceContextFavorable ? ' bottom-sheet__inventory-price-context--favorable' : ''}`}>
+                        {priceContext}
+                      </span>
+                      {missingVehicleData.length > 0 && (
+                        <span className="bottom-sheet__inventory-data-note">Not reported: {missingVehicleData.join(', ')}</span>
                       )}
-                      {!item.isNew && item.mileage && (
-                        <> · Vehicle mileage: {item.mileage.toLocaleString()} mi</>
-                      )}
-                      {item.daysOnLot !== undefined && (
-                        <> · {item.daysOnLot} {item.daysOnLot === 1 ? 'day' : 'days'} on lot</>
-                      )}
                     </span>
-                    <span className={`bottom-sheet__inventory-price-context${isPriceContextFavorable ? ' bottom-sheet__inventory-price-context--favorable' : ''}`}>
-                      {priceContext}
+                    <span className="bottom-sheet__inventory-price">
+                      {formatPrice(item.price)}
                     </span>
-                    {missingVehicleData.length > 0 && (
-                      <span className="bottom-sheet__inventory-data-note">Not reported: {missingVehicleData.join(', ')}</span>
-                    )}
-                  </div>
-                  <span className="bottom-sheet__inventory-price">
-                    {formatPrice(item.price)}
-                    {item.msrp && item.msrp !== item.price && (
-                      <small>Reported MSRP {formatPrice(item.msrp)}</small>
-                    )}
                   </span>
-                </div>
+                </button>
                 <div className="bottom-sheet__inventory-actions">
                   {onCompareVehicle && (
                     <button
