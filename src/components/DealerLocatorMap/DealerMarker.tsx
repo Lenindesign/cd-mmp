@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { InfoWindow, Marker, useMarkerRef } from '@vis.gl/react-google-maps';
 import { createPortal } from 'react-dom';
 import { Award, Star, ChevronLeft, ChevronRight, X, Images } from 'lucide-react';
-import type { DealerWithScore } from '../../services/dealerService';
+import type { DealerWithScore, VehicleInventoryItem } from '../../services/dealerService';
 import { formatPrice, formatDistance } from '../../services/dealerService';
 import './DealerLocatorMap.css';
 
@@ -13,6 +13,7 @@ interface DealerMarkerProps {
   isHovered?: boolean;
   onClick?: () => void;
   onHover?: (dealer: DealerWithScore | null) => void;
+  onActiveListingChange?: (dealerId: string, listing: VehicleInventoryItem) => void;
   vehicleName?: string;
 }
 
@@ -23,6 +24,7 @@ const DealerMarker = ({
   isHovered = false,
   onClick,
   onHover,
+  onActiveListingChange,
   vehicleName,
 }: DealerMarkerProps) => {
   const [markerRef, marker] = useMarkerRef();
@@ -68,6 +70,12 @@ const DealerMarker = ({
   useEffect(() => {
     setCurrentListingIndex(0);
   }, [dealer.id, dealerInventorySignature]);
+
+  useEffect(() => {
+    if ((isSelected || showInfoWindow) && activeListing) {
+      onActiveListingChange?.(dealer.id, activeListing);
+    }
+  }, [activeListing, dealer.id, isSelected, onActiveListingChange, showInfoWindow]);
 
   useEffect(() => {
     setCurrentImageIndex(0);

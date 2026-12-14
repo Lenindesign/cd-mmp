@@ -21,13 +21,9 @@ An AI-powered conversational interface that helps users find their perfect vehic
 - **Vehicle Cards**: Display matching vehicles with key specs
 - **Floating Mode**: Can be used as a floating chat widget
 
-## Google Gemini Integration
+## Grounded Gemini responses
 
-In production, this component integrates with Google Gemini API for:
-- **Intent Classification**: Understand what the user is looking for
-- **Entity Extraction**: Pull out budget, body style, features, etc.
-- **Response Generation**: Create helpful, personalized responses
-- **Conversation Memory**: Remember context across messages
+The chat sends each question and recent conversation to a server-side Gemini function. The function receives matching Autotrader listings and vehicle facts from the Car and Driver catalog as separate evidence sources. It keeps live asking prices distinct from model-level editorial starting prices and tells the shopper when the supplied data cannot answer a question. The Gemini API key stays on the server.
 
 ## Supported Queries
 

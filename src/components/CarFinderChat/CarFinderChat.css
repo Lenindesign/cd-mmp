@@ -454,6 +454,13 @@
   border-bottom-left-radius: var(--border-radius-sm);
 }
 
+.car-finder-chat__response-source {
+  margin: var(--spacing-1) var(--spacing-2) 0;
+  color: var(--color-gray-600);
+  font-size: var(--font-size-2xs);
+  line-height: 1.4;
+}
+
 .car-finder-chat__message-text strong {
   font-weight: var(--font-weight-bold);
   color: var(--color-blue-cobalt);

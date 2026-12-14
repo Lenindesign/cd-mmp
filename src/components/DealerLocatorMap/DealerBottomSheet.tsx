@@ -17,6 +17,7 @@ interface DealerDetailContentProps {
   onCompareVehicle?: (vehicle: VehicleInventoryItem) => void;
   isVehicleCompared?: (vehicle: VehicleInventoryItem) => boolean;
   isVehicleCompareDisabled?: (vehicle: VehicleInventoryItem) => boolean;
+  isMapActiveVehicle?: (vehicle: VehicleInventoryItem) => boolean;
 }
 
 // Reusable dealer detail content component (without modal wrapper)
@@ -30,6 +31,7 @@ export const DealerDetailContent = ({
   onCompareVehicle,
   isVehicleCompared,
   isVehicleCompareDisabled,
+  isMapActiveVehicle,
 }: DealerDetailContentProps) => {
   const { user, isAuthenticated, addSavedVehicle, removeSavedVehicle } = useAuth();
   const [showSignUpModal, setShowSignUpModal] = useState(false);
@@ -211,12 +213,13 @@ export const DealerDetailContent = ({
               ? item.msrp !== undefined && item.msrp > item.price
               : averageLocalPrice !== undefined && averageLocalPrice > item.price;
             return (
-              <li key={index} className="bottom-sheet__inventory-item">
+              <li key={index} className={`bottom-sheet__inventory-item${isMapActiveVehicle?.(item) ? ' bottom-sheet__inventory-item--map-active' : ''}`}>
                 <div className="bottom-sheet__inventory-row">
                   <div className="bottom-sheet__inventory-details">
                     <span className="bottom-sheet__inventory-trim">
                       {item.isNew ? 'New' : 'Used'} {item.year} {item.make} {item.model} {item.trim}
                     </span>
+                    {isMapActiveVehicle?.(item) && <span className="bottom-sheet__inventory-map-active">Shown on map</span>}
                     <span className="bottom-sheet__inventory-meta">
                       {item.exteriorColor}
                       {item.stockNumber && (

@@ -748,6 +748,14 @@ const MarketIntelligenceSnapshot = ({
   ));
 
   const [selectedMapDealerId, setSelectedMapDealerId] = useState<string | null>(null);
+  const [activeMapListing, setActiveMapListing] = useState<{ dealerId: string; item: VehicleInventoryItem } | null>(null);
+  const handleActiveMapListingChange = useCallback((dealerId: string, item: VehicleInventoryItem) => {
+    setActiveMapListing((current) => (
+      current?.dealerId === dealerId && current.item === item
+        ? current
+        : { dealerId, item }
+    ));
+  }, []);
   const [hoveredMapDealerId, setHoveredMapDealerId] = useState<string | null>(null);
   const [compareLocalMatches, setCompareLocalMatches] = useState<MarketInventoryMatch[]>([]);
   const [showAllLocalMatches, setShowAllLocalMatches] = useState(false);
@@ -2938,6 +2946,7 @@ const MarketIntelligenceSnapshot = ({
                       hoveredDealerId={hoveredMapDealerId}
                       onDealerSelect={(dealer) => setSelectedMapDealerId(dealer.id)}
                       onDealerHover={(dealer) => setHoveredMapDealerId(dealer?.id ?? null)}
+                      onActiveListingChange={handleActiveMapListingChange}
                       apiKey={GOOGLE_MAPS_API_KEY}
                       vehicleImage={vehicle.image}
                       vehicleImages={vehicle.galleryImages}
@@ -3003,6 +3012,10 @@ const MarketIntelligenceSnapshot = ({
                                 const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
                                 return Boolean(match && !isLocalMatchCompared(match) && compareLocalMatches.length >= 3);
                               }}
+                              isMapActiveVehicle={(unit) => (
+                                activeMapListing?.dealerId === selectedMapDealer.id
+                                && activeMapListing.item === unit
+                              )}
                           />
                         </div>
                       </div>

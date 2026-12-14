@@ -2,6 +2,14 @@
 
 Simple Express API server for the Vehicle Rating Editor to persist changes to JSON data files.
 
+## Car Finder Gemini chat
+
+The Car Finder chat sends the shopper's question, recent conversation, matching Car and Driver catalog facts, and current Autotrader results to `/.netlify/functions/gemini-chat`. The Gemini credential is read only by the server and is never sent to the browser. Local Vite development uses the same server-side handler logic.
+
+Set `GEMINI_API_KEY` in local `.env.local` and in the Netlify site environment to enable AI answers. `GEMINI_MODEL` is optional; it defaults to `gemini-4-hydrogen`, with `gemini-3.8-flash` as a fallback when the primary model returns a temporary 503. Requests opt out of Gemini server-side conversation storage and pass the recent conversation with each request.
+
+Without `GEMINI_API_KEY`, the chat remains usable with its existing catalog-based response and shows a note that the AI service is unavailable.
+
 ## Setup
 
 The dependencies are already installed via the main `package.json`.

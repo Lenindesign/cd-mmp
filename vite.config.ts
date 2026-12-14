@@ -2,12 +2,15 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fetchLiveInventory } from './server/liveInventory'
 import { createLiveInventoryTestFixture } from './server/liveInventoryTestFixture'
+import { generateGroundedGeminiReply, type GeminiChatPayload } from './server/geminiChat'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   if (env.AUTOTRADER_LIVE_INVENTORY) process.env.AUTOTRADER_LIVE_INVENTORY = env.AUTOTRADER_LIVE_INVENTORY;
   if (env.AUTOTRADER_COOKIE) process.env.AUTOTRADER_COOKIE = env.AUTOTRADER_COOKIE;
+  if (env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
+  if (env.GEMINI_MODEL) process.env.GEMINI_MODEL = env.GEMINI_MODEL;
   const inventoryProxyUrl = env.AUTOTRADER_USE_LOCAL_INVENTORY_ADAPTER === 'true'
     ? ''
     : env.AUTOTRADER_INVENTORY_PROXY_URL?.replace(/\/+$/, '');
@@ -20,6 +23,54 @@ export default defineConfig(({ mode }) => {
       name: 'live-inventory-dev-api',
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
+          if (req.url?.split('?')[0] === '/.netlify/functions/gemini-chat') {
+            if (req.method !== 'POST') {
+              res.statusCode = 405;
+              res.setHeader('Allow', 'POST');
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: 'Use POST.' }));
+              return;
+            }
+
+            const apiKey = process.env.GEMINI_API_KEY;
+            if (!apiKey) {
+              res.statusCode = 503;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: 'Gemini is not configured on this server.' }));
+              return;
+            }
+
+            try {
+              const chunks: Buffer[] = [];
+              let size = 0;
+              for await (const chunk of req) {
+                const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+                size += buffer.length;
+                if (size > 80_000) {
+                  res.statusCode = 413;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'The chat request is too large.' }));
+                  return;
+                }
+                chunks.push(buffer);
+              }
+              const payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as GeminiChatPayload;
+              const reply = await generateGroundedGeminiReply(payload, apiKey, process.env.GEMINI_MODEL);
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ reply }));
+            } catch (error) {
+              const providerStatus = error instanceof Error
+                ? error.message.match(/^Gemini request failed \((\d+)\)/)?.[1]
+                : undefined;
+              console.error(`[gemini-chat] request failed${providerStatus ? ` (provider HTTP ${providerStatus})` : ''}: ${error instanceof Error ? error.name : 'Unknown error'}`);
+              res.statusCode = 502;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: 'Gemini could not answer right now.' }));
+            }
+            return;
+          }
+
           if (!req.url?.startsWith('/.netlify/functions/live-inventory')) {
             next();
             return;

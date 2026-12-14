@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import { vehicleDatabase } from '../../data/vehicles';
 import type { Vehicle } from '../../types/vehicle';
-import { fetchLiveInventoryForVehicle, type LiveInventoryDealer, type LiveInventoryVehicle } from '../../services/liveInventoryService';
+import { fetchLiveInventoryForVehicle, type LiveInventoryDealer, type LiveInventoryResponse, type LiveInventoryVehicle } from '../../services/liveInventoryService';
+import { fetchGeminiCarFinderReply } from '../../services/geminiChatService';
 import { OptimizedImage } from '../OptimizedImage';
 import './CarFinderChat.css';
 
@@ -50,12 +51,14 @@ interface Message {
   listings?: AutotraderChatListing[];
   timestamp: Date;
   feedback?: 'positive' | 'negative';
+  responseSource?: 'gemini' | 'catalog';
 }
 
 interface AutotraderChatListing {
   vehicle: LiveInventoryVehicle;
   dealer: LiveInventoryDealer;
   matchReasons: string[];
+  source?: LiveInventoryResponse['source'];
 }
 
 interface ConversationContext {
@@ -80,6 +83,15 @@ interface ConversationContext {
 type ResultMode = 'autotrader' | 'editorial';
 
 const DEFAULT_CHAT_ZIP = '33101';
+
+const formatChatMessageHtml = (content: string): string => content
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;')
+  .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+  .replace(/\n/g, '<br />');
 
 // Suggested prompts for users
 const suggestedPrompts = [
@@ -222,7 +234,7 @@ const fetchAutotraderListings = async (
           ...getStartingPriceReason(candidate, anchorVehicle, isAnchorModel),
           ...(budget && vehicle.price <= budget.max ? ['within budget'] : []),
         ];
-        return { vehicle, dealer, matchReasons, candidateIndex, isAnchorModel };
+        return { vehicle, dealer, matchReasons, source: response.value.source, candidateIndex, isAnchorModel };
       }));
   });
   const uniqueListings = Array.from(new Map(listings.map((listing) => [
@@ -726,14 +738,74 @@ const CarFinderChat = ({
           updatedContext.vehicleFocus,
         );
         listings = inventoryResult.listings;
+        const listingSource = listings[0]?.source;
+        const sourceLabel = listingSource === 'autotrader' ? 'Autotrader' : listingSource === 'dealer-feeds' ? 'dealer inventory' : 'live inventory';
         responseContent = listings.length
-          ? `I found ${listings.length} current Autotrader listing${listings.length === 1 ? '' : 's'} near ${updatedContext.zipCode}. ${describeMatchingApproach(updatedContext)} Dealer prices are asking prices; C/D starting-price notes are separate model-level context. Availability can change.`
+          ? `I found ${listings.length} current ${sourceLabel} listing${listings.length === 1 ? '' : 's'} near ${updatedContext.zipCode}. ${describeMatchingApproach(updatedContext)} Dealer prices are asking prices; C/D starting-price notes are separate model-level context. Availability can change.`
           : inventoryResult.hadErrors
-            ? `I couldn’t reach live Autotrader inventory right now. Please try again in a moment.`
-            : `Autotrader returned no local listings matching these recommendations near ${updatedContext.zipCode}. Try another ZIP code or broaden your preferences.`;
+            ? `I couldn’t reach live inventory right now. Please try again in a moment.`
+            : `No local listings matched these recommendations near ${updatedContext.zipCode}. Try another ZIP code or broaden your preferences.`;
       } catch {
         responseContent = `I couldn’t reach live Autotrader inventory right now. Please try again in a moment.`;
       }
+    }
+
+    const catalogResponse = responseContent;
+    let responseSource: Message['responseSource'] = 'catalog';
+    try {
+      responseContent = await fetchGeminiCarFinderReply({
+        message: content.trim(),
+        history: messages.slice(-8).map(({ role, content: priorContent }) => ({ role, content: priorContent })),
+        marketContext: marketContext ? {
+          zipCode: updatedContext.zipCode ?? marketContext.zipCode,
+          radius: marketContext.radius,
+          condition: marketContext.condition,
+        } : undefined,
+        editorialVehicles: vehicles.slice(0, 8).map(vehicle => ({
+          year: vehicle.year,
+          make: vehicle.make,
+          model: vehicle.model,
+          bodyStyle: vehicle.bodyStyle,
+          fuelType: vehicle.fuelType,
+          priceRange: vehicle.priceRange,
+          priceMin: vehicle.priceMin,
+          priceMax: vehicle.priceMax,
+          staffRating: vehicle.staffRating,
+          communityRating: vehicle.communityRating,
+          reviewCount: vehicle.reviewCount,
+          drivetrain: vehicle.drivetrain,
+          transmission: vehicle.transmission,
+          mpg: vehicle.mpg,
+          horsepower: vehicle.horsepower,
+          seatingCapacity: vehicle.seatingCapacity,
+          cargoSpace: vehicle.cargoSpace,
+          features: vehicle.features,
+          editorsChoice: vehicle.editorsChoice,
+          tenBest: vehicle.tenBest,
+          award: vehicle.award,
+        })),
+        autotraderListings: listings.map(({ vehicle, dealer, matchReasons, source }) => ({
+          vehicle: {
+            year: vehicle.year,
+            make: vehicle.make,
+            model: vehicle.model,
+            trim: vehicle.trim,
+            price: vehicle.price,
+            msrp: vehicle.msrp,
+            isNew: vehicle.isNew,
+            mileage: vehicle.mileage,
+            daysOnLot: vehicle.daysOnLot,
+            exteriorColor: vehicle.exteriorColor,
+            dealerUrl: vehicle.dealerUrl,
+          },
+          dealer: { name: dealer.name, distance: dealer.distance },
+          source,
+          matchReasons,
+        })),
+      });
+      responseSource = 'gemini';
+    } catch {
+      responseContent = `${catalogResponse}\n\nThe AI assistant is temporarily unavailable, so this reply uses the vehicle catalog and listing results only.`;
     }
     
     // Add assistant message
@@ -745,11 +817,12 @@ const CarFinderChat = ({
       vehicles: vehicles.length > 0 ? vehicles : undefined,
       listings: listings.length > 0 ? listings : undefined,
       timestamp: new Date(),
+      responseSource,
     };
     
     setMessages(prev => [...prev, assistantMessage]);
     setIsTyping(false);
-  }, [conversationContext, marketContext?.condition, marketContext?.radius, zipCode]);
+  }, [conversationContext, marketContext?.condition, marketContext?.radius, marketContext?.zipCode, messages, zipCode]);
 
   // Handle form submit
   const handleSubmit = (e: React.FormEvent) => {
@@ -993,11 +1066,12 @@ const CarFinderChat = ({
                   <div 
                     className="car-finder-chat__message-text"
                     dangerouslySetInnerHTML={{ 
-                      __html: message.content
-                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                        .replace(/\n/g, '<br />') 
+                      __html: formatChatMessageHtml(message.content)
                     }}
                   />
+                  {message.role === 'assistant' && message.responseSource === 'gemini' && (
+                    <p className="car-finder-chat__response-source">Gemini AI · Grounded in Car and Driver vehicle data and available live inventory</p>
+                  )}
                   
                   {resultMode === 'editorial' && message.vehicles && message.vehicles.length > 0 && (
                     <div className="car-finder-chat__vehicles">
@@ -1007,7 +1081,13 @@ const CarFinderChat = ({
 
                   {resultMode === 'autotrader' && message.listings && message.listings.length > 0 && (
                     <div className="car-finder-chat__autotrader-listings">
-                      <p className="car-finder-chat__autotrader-heading">Live Autotrader listings</p>
+                      <p className="car-finder-chat__autotrader-heading">
+                        {message.listings[0].source === 'autotrader'
+                          ? 'Live Autotrader listings'
+                          : message.listings[0].source === 'dealer-feeds'
+                            ? 'Live dealer inventory'
+                            : 'Available inventory'}
+                      </p>
                       {message.listings.map(({ vehicle, dealer, matchReasons }, index) => (
                         <article className="car-finder-chat__autotrader-card" key={vehicle.vin || vehicle.dealerUrl || `${dealer.dealerId}-${index}`}>
                           <OptimizedImage

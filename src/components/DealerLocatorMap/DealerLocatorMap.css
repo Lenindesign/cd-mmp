@@ -875,13 +875,10 @@
   align-self: center;
 }
 
-.dealer-card--compact:hover {
-  background: var(--color-gray-50);
+.dealer-card--compact:is(:hover, .dealer-card--selected, .dealer-card--hovered) {
+  border-color: transparent;
   box-shadow: none;
-}
-
-.dealer-card--compact.dealer-card--hovered {
-  background: var(--color-gray-100);
+  background: color-mix(in srgb, var(--color-blue-cobalt) 6%, var(--color-white));
 }
 
 /* Info container - second column, holds badge, name, and meta stacked */
@@ -2138,6 +2135,22 @@
   padding: var(--spacing-3) 0;
 }
 
+.google-map-view__sidebar--detail .bottom-sheet__inventory-item--map-active {
+  margin-inline: calc(-1 * var(--spacing-2));
+  padding-inline: var(--spacing-2);
+  background: color-mix(in srgb, var(--color-blue-cobalt) 6%, var(--color-white));
+}
+
+.bottom-sheet__inventory-map-active {
+  width: fit-content;
+  padding: 2px var(--spacing-2);
+  border-radius: var(--border-radius-sm);
+  background: color-mix(in srgb, var(--color-blue-cobalt) 6%, var(--color-white));
+  color: var(--color-blue-cobalt-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
 .google-map-view__sidebar--detail .bottom-sheet__inventory-row {
   gap: var(--spacing-2);
 }
@@ -2375,6 +2388,7 @@
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar > .market-snapshot__sort-with-help {
   flex: 0 0 148px;
+  padding-bottom: 8px;
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail {
@@ -2407,7 +2421,6 @@
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail > * {
   flex: 0 0 auto;
-  transform: translateY(8px);
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-toolbar-utilities {
@@ -2415,6 +2428,7 @@
   flex: 0 0 auto;
   align-items: flex-end;
   gap: var(--spacing-2);
+  padding-bottom: 8px;
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-trim-filter {
@@ -2437,6 +2451,13 @@
 
 .dealer-locator__fullscreen-controls .market-snapshot__local-deal-mileage-filter select {
   width: 128px;
+}
+
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail select,
+.dealer-locator__fullscreen-controls .market-snapshot__local-deal-filter-rail .market-snapshot__deal-range-filter > summary {
+  box-sizing: border-box;
+  height: 30px;
+  min-height: 30px;
 }
 
 .dealer-locator__fullscreen-controls .market-snapshot__modal-views--toolbar {
