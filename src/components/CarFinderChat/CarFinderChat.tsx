@@ -206,8 +206,16 @@ const fetchAutotraderListings = async (
   radius = 25,
   condition?: 'new' | 'used',
   vehicleFocus?: ConversationContext['vehicleFocus'],
+  hubVehicle?: Vehicle,
 ): Promise<{ listings: AutotraderChatListing[]; hadErrors: boolean }> => {
-  const candidates = vehicles.slice(0, 4);
+  // On a Local Market Hub, always include the model whose live inventory the
+  // shopper is already viewing. Preference filters may yield no editorial
+  // alternatives (for example, an EV request on a non-EV Hub page), but that
+  // should not hide the actual local-market results.
+  const candidates = Array.from(new Map(
+    [hubVehicle, ...vehicles].filter((vehicle): vehicle is Vehicle => Boolean(vehicle))
+      .map(vehicle => [`${vehicle.year}-${vehicle.make}-${vehicle.model}`.toLowerCase(), vehicle]),
+  ).values()).slice(0, 4);
   const anchorVehicle = vehicleFocus
     ? vehicleDatabase.find(vehicle => sameVehicleModel(vehicle, vehicleFocus)
       && Number(vehicle.year) === vehicleFocus.year)
@@ -224,13 +232,18 @@ const fetchAutotraderListings = async (
   const listings = responses.flatMap((response, candidateIndex) => {
     if (response.status !== 'fulfilled') return [];
     return response.value.dealers.flatMap((dealer) => dealer.inventory
-      .filter((vehicle) => !budget || (vehicle.price >= budget.min && vehicle.price <= budget.max))
       .filter((vehicle) => !condition || vehicle.isNew === (condition === 'new'))
+      // Preserve active-Hub results as local-market context even when the
+      // shopper's preference filters do not match; Gemini will disclose that
+      // mismatch instead of implying these listings meet the preference.
+      .filter((vehicle) => contextVehicleMatch(candidates[candidateIndex], hubVehicle)
+        || !budget || (vehicle.price >= budget.min && vehicle.price <= budget.max))
       .map((vehicle) => {
         const candidate = candidates[candidateIndex];
-        const isAnchorModel = Boolean(contextVehicleMatch(candidate, anchorVehicle));
+        const isHubModel = Boolean(contextVehicleMatch(candidate, hubVehicle));
+        const isAnchorModel = isHubModel || Boolean(contextVehicleMatch(candidate, anchorVehicle));
         const matchReasons = [
-          isAnchorModel ? 'Model you’re viewing' : `Similar ${candidate.bodyStyle}`,
+          isHubModel ? 'Current local-market model' : isAnchorModel ? 'Model you asked about' : `Similar ${candidate.bodyStyle}`,
           ...getStartingPriceReason(candidate, anchorVehicle, isAnchorModel),
           ...(budget && vehicle.price <= budget.max ? ['within budget'] : []),
         ];
@@ -727,8 +740,12 @@ const CarFinderChat = ({
       responseContent = vehicles.length
         ? `${responseContent}\n\nThese are editorial model suggestions, not live listings yet. Send me your 5-digit ZIP code and I’ll search current Autotrader inventory within ${marketContext?.radius ?? 25} miles.`
         : `${responseContent}\n\nSend me your 5-digit ZIP code so I can check current Autotrader inventory near you.`;
-    } else if (vehicles.length > 0) {
+    } else if (vehicles.length > 0 || (marketContext && contextVehicle)) {
       try {
+        const hubVehicle = marketContext && contextVehicle
+          ? vehicleDatabase.find(vehicle => Number(vehicle.year) === Number(contextVehicle.year)
+            && sameVehicleModel(vehicle, contextVehicle))
+          : undefined;
         const inventoryResult = await fetchAutotraderListings(
           vehicles,
           updatedContext.zipCode,
@@ -736,6 +753,7 @@ const CarFinderChat = ({
           marketContext?.radius ?? 25,
           marketContext?.condition,
           updatedContext.vehicleFocus,
+          hubVehicle,
         );
         listings = inventoryResult.listings;
         const listingSource = listings[0]?.source;
@@ -744,7 +762,7 @@ const CarFinderChat = ({
           ? `I found ${listings.length} current ${sourceLabel} listing${listings.length === 1 ? '' : 's'} near ${updatedContext.zipCode}. ${describeMatchingApproach(updatedContext)} Dealer prices are asking prices; C/D starting-price notes are separate model-level context. Availability can change.`
           : inventoryResult.hadErrors
             ? `I couldn’t reach live inventory right now. Please try again in a moment.`
-            : `No local listings matched these recommendations near ${updatedContext.zipCode}. Try another ZIP code or broaden your preferences.`;
+          : `I couldn’t find matching live listings near ${updatedContext.zipCode}. Try another ZIP code or broaden your preferences.`;
       } catch {
         responseContent = `I couldn’t reach live Autotrader inventory right now. Please try again in a moment.`;
       }
@@ -822,7 +840,7 @@ const CarFinderChat = ({
     
     setMessages(prev => [...prev, assistantMessage]);
     setIsTyping(false);
-  }, [conversationContext, marketContext?.condition, marketContext?.radius, marketContext?.zipCode, messages, zipCode]);
+  }, [contextVehicle, conversationContext, marketContext, messages, zipCode]);
 
   // Handle form submit
   const handleSubmit = (e: React.FormEvent) => {
