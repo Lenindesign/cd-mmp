@@ -1460,6 +1460,7 @@
   position: absolute;
   z-index: -1;
   inset: 0 calc(var(--spacing-2) * -1) 0 -3.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-blue-cobalt) 18%, var(--color-gray-200));
   border-radius: var(--border-radius-md);
   background: color-mix(in srgb, var(--color-blue-cobalt) 6%, var(--color-white));
   content: '';
