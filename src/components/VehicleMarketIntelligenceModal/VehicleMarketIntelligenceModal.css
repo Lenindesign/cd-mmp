@@ -979,6 +979,15 @@
   color: var(--color-black);
 }
 
+.market-intelligence-modal__intelligence-method {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--color-gray-600);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  text-wrap: pretty;
+}
+
 .market-intelligence-modal__intelligence-note {
   margin: 0;
   max-width: 60ch;

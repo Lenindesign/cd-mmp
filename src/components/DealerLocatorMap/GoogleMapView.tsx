@@ -1,7 +1,7 @@
 import { useCallback, useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { APIProvider, Map, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { List, X } from 'lucide-react';
-import type { DealerWithScore, VehicleInventoryItem } from '../../services/dealerService';
+import type { DealerWithScore } from '../../services/dealerService';
 import DealerMarker from './DealerMarker';
 import type { GoogleMapsGeocoder, GoogleMapsGeocoderResult } from '../../types/google';
 import './DealerLocatorMap.css';
@@ -29,9 +29,8 @@ interface GoogleMapViewProps {
   hoveredDealerId?: string | null;
   onDealerSelect?: (dealer: DealerWithScore) => void;
   onDealerHover?: (dealer: DealerWithScore | null) => void;
-  onActiveListingChange?: (dealerId: string, listing: VehicleInventoryItem) => void;
-  activeMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
-  hoveredMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
+  onActiveListingIndexChange?: (dealerId: string, listingIndex: number) => void;
+  activeMapSelection?: { dealerId: string; listingIndex: number } | null;
   apiKey?: string;
   vehicleImage?: string;
   vehicleImages?: string[]; // Array of images for slideshow
@@ -72,9 +71,8 @@ const MapContent = ({
   onDealerSelect,
   onDealerHover,
   onCloseDealerDetail,
-  onActiveListingChange,
-  activeMapListing,
-  hoveredMapListing,
+  onActiveListingIndexChange,
+  activeMapSelection,
   vehicleName,
   searchRadiusMiles,
 }: Omit<GoogleMapViewProps, 'apiKey'>) => {
@@ -205,9 +203,8 @@ const MapContent = ({
           onClick={() => handleMarkerClick(dealer)}
           onHover={handleMarkerHover}
           onCloseDetails={onCloseDealerDetail}
-          onActiveListingChange={onActiveListingChange}
-          activeMapListing={activeMapListing}
-          hoveredMapListing={hoveredMapListing}
+          onActiveListingIndexChange={onActiveListingIndexChange}
+          activeMapSelection={activeMapSelection}
           vehicleName={vehicleName}
         />
       ))}
@@ -223,9 +220,8 @@ const GoogleMapView = ({
   hoveredDealerId,
   onDealerSelect,
   onDealerHover,
-  onActiveListingChange,
-  activeMapListing,
-  hoveredMapListing,
+  onActiveListingIndexChange,
+  activeMapSelection,
   apiKey,
   vehicleName,
   searchRadiusMiles,
@@ -395,9 +391,8 @@ const GoogleMapView = ({
             onDealerSelect={onDealerSelect}
             onDealerHover={onDealerHover}
             onCloseDealerDetail={onCloseDealerDetail}
-            onActiveListingChange={onActiveListingChange}
-            activeMapListing={activeMapListing}
-            hoveredMapListing={hoveredMapListing}
+            onActiveListingIndexChange={onActiveListingIndexChange}
+            activeMapSelection={activeMapSelection}
             vehicleName={vehicleName}
             searchRadiusMiles={searchRadiusMiles}
           />

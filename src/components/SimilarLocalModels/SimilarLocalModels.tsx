@@ -15,7 +15,6 @@ interface SimilarLocalModelsProps {
   radiusMiles: number;
   condition: 'new' | 'used';
   currentMedian: number | null;
-  inventoryStatus: 'loading' | 'ready' | 'error';
 }
 
 interface ModelMarketResult {
@@ -94,20 +93,17 @@ const SimilarLocalModels = ({
   radiusMiles,
   condition,
   currentMedian,
-  inventoryStatus,
 }: SimilarLocalModelsProps) => {
   const [results, setResults] = useState<ModelMarketResult[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const candidates = useMemo(() => getSimilarModels(vehicle), [vehicle]);
 
   useEffect(() => {
-    if (inventoryStatus === 'loading') {
-      setStatus('loading');
-      return;
-    }
-    if (inventoryStatus === 'error' || !location.zipCode) {
+    // Similar-model inventory is an independent local search. A transient
+    // failure loading the current model must not suppress these comparisons.
+    if (!location.zipCode) {
       setResults([]);
-      setStatus(inventoryStatus === 'error' ? 'error' : 'ready');
+      setStatus('ready');
       return;
     }
 
@@ -137,7 +133,7 @@ const SimilarLocalModels = ({
     });
 
     return () => controller.abort();
-  }, [candidates, condition, currentMedian, inventoryStatus, location.zipCode, radiusMiles, vehicle.priceMin, vehicle.year]);
+  }, [candidates, condition, currentMedian, location.zipCode, radiusMiles, vehicle.priceMin, vehicle.year]);
 
   const currentName = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
   const locationLabel = location.zipCode ? `ZIP ${location.zipCode}` : location.label;

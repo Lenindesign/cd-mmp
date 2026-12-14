@@ -17,10 +17,11 @@ interface DealerDetailContentProps {
   onCompareVehicle?: (vehicle: VehicleInventoryItem) => void;
   isVehicleCompared?: (vehicle: VehicleInventoryItem) => boolean;
   isVehicleCompareDisabled?: (vehicle: VehicleInventoryItem) => boolean;
-  isMapActiveVehicle?: (vehicle: VehicleInventoryItem) => boolean;
+  isMapActiveVehicle?: (vehicle: VehicleInventoryItem, listingIndex: number) => boolean;
+  activeMapListingIndex?: number;
   isMapPreviewVehicle?: (vehicle: VehicleInventoryItem) => boolean;
   onPreviewMapVehicle?: (vehicle: VehicleInventoryItem | null) => void;
-  onSelectMapVehicle?: (vehicle: VehicleInventoryItem) => void;
+  onSelectMapVehicle?: (vehicle: VehicleInventoryItem, listingIndex: number) => void;
 }
 
 // Reusable dealer detail content component (without modal wrapper)
@@ -35,6 +36,7 @@ export const DealerDetailContent = ({
   isVehicleCompared,
   isVehicleCompareDisabled,
   isMapActiveVehicle,
+  activeMapListingIndex,
   isMapPreviewVehicle,
   onPreviewMapVehicle,
   onSelectMapVehicle,
@@ -42,7 +44,30 @@ export const DealerDetailContent = ({
   const { user, isAuthenticated, addSavedVehicle, removeSavedVehicle } = useAuth();
   const [showSignUpModal, setShowSignUpModal] = useState(false);
   const [pendingSaveItem, setPendingSaveItem] = useState<VehicleInventoryItem | null>(null);
+  const activeMapListingRef = useRef<HTMLLIElement | null>(null);
   const { rating: googleRating, isLoading: isLoadingGoogleRating } = useGoogleDealerRating(dealer, true);
+
+  useEffect(() => {
+    if (activeMapListingIndex === undefined || activeMapListingIndex < 0) return;
+
+    const listing = activeMapListingRef.current;
+    const scrollContainer = listing?.closest<HTMLElement>('.google-map-view__sidebar-content');
+    if (!listing || !scrollContainer) return;
+
+    const containerBounds = scrollContainer.getBoundingClientRect();
+    const listingBounds = listing.getBoundingClientRect();
+    let scrollDelta = 0;
+
+    if (listingBounds.top < containerBounds.top) {
+      scrollDelta = listingBounds.top - containerBounds.top;
+    } else if (listingBounds.bottom > containerBounds.bottom) {
+      scrollDelta = listingBounds.bottom - containerBounds.bottom;
+    }
+
+    if (scrollDelta !== 0) {
+      scrollContainer.scrollTo({ top: scrollContainer.scrollTop + scrollDelta, behavior: 'smooth' });
+    }
+  }, [activeMapListingIndex]);
 
   const isVehicleSaved = (item: VehicleInventoryItem) => {
     const vehicleName = `${item.year} ${item.make} ${item.model} ${item.trim}`;
@@ -218,7 +243,7 @@ export const DealerDetailContent = ({
             const isPriceContextFavorable = item.isNew
               ? item.msrp !== undefined && item.msrp > item.price
               : averageLocalPrice !== undefined && averageLocalPrice > item.price;
-            const isMapActive = isMapActiveVehicle?.(item) ?? false;
+            const isMapActive = isMapActiveVehicle?.(item, index) ?? false;
             const vehicleName = `${item.year} ${item.make} ${item.model} ${item.trim}`;
             const visuallySimilarListings = dealer.inventory.filter((candidate) => (
               candidate.year === item.year
@@ -243,7 +268,8 @@ export const DealerDetailContent = ({
             return (
               <li
                 key={index}
-                className={`bottom-sheet__inventory-item${isMapActiveVehicle?.(item) ? ' bottom-sheet__inventory-item--map-active' : ''}${isMapPreviewVehicle?.(item) ? ' bottom-sheet__inventory-item--map-preview' : ''}`}
+                ref={index === activeMapListingIndex ? activeMapListingRef : null}
+                className={`bottom-sheet__inventory-item${isMapActiveVehicle?.(item, index) ? ' bottom-sheet__inventory-item--map-active' : ''}${isMapPreviewVehicle?.(item) ? ' bottom-sheet__inventory-item--map-preview' : ''}`}
                 onMouseEnter={() => onPreviewMapVehicle?.(item)}
                 onMouseLeave={() => onPreviewMapVehicle?.(null)}
               >
@@ -251,7 +277,7 @@ export const DealerDetailContent = ({
                   type="button"
                   className="bottom-sheet__inventory-select"
                   aria-pressed={isMapActive}
-                  onClick={() => onSelectMapVehicle?.(item)}
+                  onClick={() => onSelectMapVehicle?.(item, index)}
                   aria-label={`Show ${vehicleName}${item.exteriorColor ? `, ${item.exteriorColor}` : ''}, asking ${formatPrice(item.price)}${listingIdentifier ? `, ${listingIdentifier}` : ''}, on the map`}
                 >
                   <span className="bottom-sheet__inventory-row">

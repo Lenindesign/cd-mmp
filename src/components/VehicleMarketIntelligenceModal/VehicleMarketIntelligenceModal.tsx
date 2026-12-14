@@ -649,6 +649,9 @@ const VehicleMarketIntelligenceModal = ({
               <div>
                 <Badge variant="primary">Asking-price snapshot</Badge>
                 <p className="market-intelligence-modal__intelligence-copy">Use this average as a broad reference, not a target offer.</p>
+                <p className="market-intelligence-modal__intelligence-method">
+                  Calculated by averaging current {marketData.condition} {vehicle.year} {vehicle.make} {vehicle.model} listings within {radiusMiles} miles of {location.label}, before your inventory filters. These are asking prices, not completed sale prices; incentives and fees are separate.
+                </p>
               </div>
               <dl className="market-intelligence-modal__intelligence-metrics">
                 <div>
@@ -665,7 +668,6 @@ const VehicleMarketIntelligenceModal = ({
             radiusMiles={radiusMiles}
             condition={marketData.condition}
             currentMedian={marketData.isLive && marketData.localInventory > 0 ? marketData.currentAskingMedian : null}
-            inventoryStatus={liveInventoryStatus}
           />
 
           <section className="market-intelligence-modal__section">

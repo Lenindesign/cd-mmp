@@ -733,22 +733,16 @@ const MarketIntelligenceSnapshot = ({
   ));
 
   const [selectedMapDealerId, setSelectedMapDealerId] = useState<string | null>(null);
-  const [activeMapListing, setActiveMapListing] = useState<{ dealerId: string; item: VehicleInventoryItem } | null>(null);
-  const [hoveredMapListing, setHoveredMapListing] = useState<{ dealerId: string; item: VehicleInventoryItem } | null>(null);
-  const handleActiveMapListingChange = useCallback((dealerId: string, item: VehicleInventoryItem) => {
-    if (hoveredMapListing?.dealerId === dealerId) return;
-    setActiveMapListing((current) => (
-      current?.dealerId === dealerId && current.item === item
+  const [activeMapSelection, setActiveMapSelection] = useState<{ dealerId: string; listingIndex: number } | null>(null);
+  const handleActiveMapListingChange = useCallback((dealerId: string, listingIndex: number) => {
+    setActiveMapSelection((current) => (
+      current?.dealerId === dealerId && current.listingIndex === listingIndex
         ? current
-        : { dealerId, item }
+        : { dealerId, listingIndex }
     ));
-  }, [hoveredMapListing]);
-  const handlePreviewMapListing = useCallback((dealerId: string, item: VehicleInventoryItem | null) => {
-    setHoveredMapListing(item ? { dealerId, item } : null);
   }, []);
-  const handleSelectMapListing = useCallback((dealerId: string, item: VehicleInventoryItem) => {
-    setHoveredMapListing(null);
-    setActiveMapListing({ dealerId, item });
+  const handleSelectMapListing = useCallback((dealerId: string, listingIndex: number) => {
+    setActiveMapSelection({ dealerId, listingIndex });
   }, []);
   const [hoveredMapDealerId, setHoveredMapDealerId] = useState<string | null>(null);
   const [compareLocalMatches, setCompareLocalMatches] = useState<MarketInventoryMatch[]>([]);
@@ -3060,12 +3054,14 @@ const MarketIntelligenceSnapshot = ({
                       center={{ lat: location.lat, lng: location.lng }}
                       selectedDealerId={selectedMapDealerId}
                       hoveredDealerId={hoveredMapDealerId}
-                      onDealerSelect={(dealer) => setSelectedMapDealerId(dealer.id)}
+                      onDealerSelect={(dealer) => {
+                        setSelectedMapDealerId(dealer.id);
+                        setActiveMapSelection({ dealerId: dealer.id, listingIndex: 0 });
+                      }}
                       onDealerHover={(dealer) => setHoveredMapDealerId(dealer?.id ?? null)}
                       onCloseDealerDetail={() => setSelectedMapDealerId(null)}
-                      onActiveListingChange={handleActiveMapListingChange}
-                      activeMapListing={activeMapListing}
-                      hoveredMapListing={hoveredMapListing}
+                      onActiveListingIndexChange={handleActiveMapListingChange}
+                      activeMapSelection={activeMapSelection}
                       apiKey={GOOGLE_MAPS_API_KEY}
                       vehicleImage={vehicle.image}
                       vehicleImages={vehicle.galleryImages}
@@ -3131,16 +3127,14 @@ const MarketIntelligenceSnapshot = ({
                                 const match = getMatchForDealerInventoryItem(selectedMapDealer.id, unit);
                                 return Boolean(match && !isLocalMatchCompared(match) && compareLocalMatches.length >= 3);
                               }}
-                              isMapActiveVehicle={(unit) => (
-                                activeMapListing?.dealerId === selectedMapDealer.id
-                                && activeMapListing.item === unit
+                              isMapActiveVehicle={(_unit, listingIndex) => (
+                                activeMapSelection?.dealerId === selectedMapDealer.id
+                                && activeMapSelection.listingIndex === listingIndex
                               )}
-                              isMapPreviewVehicle={(unit) => (
-                                hoveredMapListing?.dealerId === selectedMapDealer.id
-                                && hoveredMapListing.item === unit
-                              )}
-                              onPreviewMapVehicle={(unit) => handlePreviewMapListing(selectedMapDealer.id, unit)}
-                              onSelectMapVehicle={(unit) => handleSelectMapListing(selectedMapDealer.id, unit)}
+                              activeMapListingIndex={activeMapSelection?.dealerId === selectedMapDealer.id
+                                ? activeMapSelection.listingIndex
+                                : -1}
+                              onSelectMapVehicle={(_unit, listingIndex) => handleSelectMapListing(selectedMapDealer.id, listingIndex)}
                           />
                         </div>
                       </div>
@@ -3160,7 +3154,10 @@ const MarketIntelligenceSnapshot = ({
                                 variant="compact"
                                 isSelected={selectedMapDealerId === dealer.id}
                                 isHovered={hoveredMapDealerId === dealer.id}
-                                onSelect={(selected) => setSelectedMapDealerId(selected.id)}
+                                onSelect={(selected) => {
+                                  setSelectedMapDealerId(selected.id);
+                                  setActiveMapSelection({ dealerId: selected.id, listingIndex: 0 });
+                                }}
                                 onHover={(hovered) => setHoveredMapDealerId(hovered?.id ?? null)}
                               />
                             </li>

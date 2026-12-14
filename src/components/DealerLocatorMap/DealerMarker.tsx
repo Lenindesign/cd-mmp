@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InfoWindow, Marker, useMarkerRef } from '@vis.gl/react-google-maps';
 import { createPortal } from 'react-dom';
 import { Award, Star, ChevronLeft, ChevronRight, X, Images } from 'lucide-react';
-import type { DealerWithScore, VehicleInventoryItem } from '../../services/dealerService';
+import type { DealerWithScore } from '../../services/dealerService';
 import { formatPrice, formatDistance } from '../../services/dealerService';
 import './DealerLocatorMap.css';
 
@@ -14,9 +14,8 @@ interface DealerMarkerProps {
   onClick?: () => void;
   onHover?: (dealer: DealerWithScore | null) => void;
   onCloseDetails?: () => void;
-  onActiveListingChange?: (dealerId: string, listing: VehicleInventoryItem) => void;
-  activeMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
-  hoveredMapListing?: { dealerId: string; item: VehicleInventoryItem } | null;
+  onActiveListingIndexChange?: (dealerId: string, listingIndex: number) => void;
+  activeMapSelection?: { dealerId: string; listingIndex: number } | null;
   vehicleName?: string;
 }
 
@@ -28,35 +27,36 @@ const DealerMarker = ({
   onClick,
   onHover,
   onCloseDetails,
-  onActiveListingChange,
-  activeMapListing,
-  hoveredMapListing,
+  onActiveListingIndexChange,
+  activeMapSelection,
   vehicleName,
 }: DealerMarkerProps) => {
   const [markerRef, marker] = useMarkerRef();
   const [showInfoWindow, setShowInfoWindow] = useState(false);
   const [isInfoWindowDismissed, setIsInfoWindowDismissed] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [currentListingIndex, setCurrentListingIndex] = useState(0);
+  const [localListingIndex, setLocalListingIndex] = useState(0);
   const [hasImageError, setHasImageError] = useState(false);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const galleryTriggerRef = useRef<HTMLButtonElement>(null);
   const galleryCloseRef = useRef<HTMLButtonElement>(null);
   const infoWindowCloseTimer = useRef<number | null>(null);
-  const skipStaleActiveListingRef = useRef(false);
 
   const dealerListings = useMemo(
-    () => [...dealer.inventory].sort((a, b) => a.price - b.price),
+    () => [...dealer.inventory],
     [dealer.inventory],
   );
+  const dealerInventorySignature = dealerListings
+    .map((unit) => unit.vin ?? unit.stockNumber ?? `${unit.year}-${unit.trim}-${unit.price}`)
+    .join('|');
   const matchingVehicleCount = dealer.inventory.length;
   const previewPrice = dealer.inventory
     .map(({ price }) => price)
     .filter((price) => Number.isFinite(price) && price > 0)
     .sort((a, b) => a - b)[0];
-  const dealerInventorySignature = dealerListings
-    .map((unit) => unit.vin ?? unit.stockNumber ?? `${unit.year}-${unit.trim}-${unit.price}`)
-    .join('|');
+  const currentListingIndex = activeMapSelection?.dealerId === dealer.id
+    ? Math.min(Math.max(activeMapSelection.listingIndex, 0), Math.max(dealerListings.length - 1, 0))
+    : localListingIndex;
   const activeListing = dealerListings[currentListingIndex] ?? dealerListings[0];
   const isBestDealListing = Boolean(
     activeListing && dealer.dealScore.isBestDeal && activeListing.price === dealer.lowestPrice,
@@ -79,49 +79,8 @@ const DealerMarker = ({
   const isCompactPreview = isHovered && !showInfoWindow && !isSelected;
 
   useEffect(() => {
-    setCurrentListingIndex(0);
+    setLocalListingIndex(0);
   }, [dealer.id, dealerInventorySignature]);
-
-  useEffect(() => {
-    const targetListing = hoveredMapListing?.dealerId === dealer.id
-      ? hoveredMapListing.item
-      : activeMapListing?.dealerId === dealer.id
-        ? activeMapListing.item
-        : null;
-    if (!targetListing) return;
-    const targetIndex = dealerListings.findIndex((listing) => (
-      listing === targetListing
-      || Boolean(listing.vin && targetListing.vin && listing.vin === targetListing.vin)
-      || Boolean(listing.stockNumber && targetListing.stockNumber && listing.stockNumber === targetListing.stockNumber)
-      || (
-        listing.year === targetListing.year
-        && listing.make === targetListing.make
-        && listing.model === targetListing.model
-        && listing.trim === targetListing.trim
-        && listing.price === targetListing.price
-        && listing.exteriorColor === targetListing.exteriorColor
-        && listing.daysOnLot === targetListing.daysOnLot
-      )
-    ));
-    if (targetIndex >= 0 && targetIndex !== currentListingIndex) {
-      // The marker is catching up to the list's selected/previewed listing.
-      // Its active-listing effect runs in this same commit, so don't let the
-      // old index overwrite the newer selection before this update renders.
-      skipStaleActiveListingRef.current = true;
-      setCurrentListingIndex(targetIndex);
-      setCurrentImageIndex(0);
-    }
-  }, [activeMapListing, currentListingIndex, dealer.id, dealerListings, hoveredMapListing]);
-
-  useEffect(() => {
-    if (skipStaleActiveListingRef.current) {
-      skipStaleActiveListingRef.current = false;
-      return;
-    }
-    if ((isSelected || showInfoWindow) && activeListing) {
-      onActiveListingChange?.(dealer.id, activeListing);
-    }
-  }, [activeListing, dealer.id, isSelected, onActiveListingChange, showInfoWindow]);
 
   useEffect(() => {
     setCurrentImageIndex(0);
@@ -150,13 +109,13 @@ const DealerMarker = ({
   const changeListing = useCallback((direction: -1 | 1) => {
     if (dealerListings.length < 2) return;
     const nextIndex = (currentListingIndex + direction + dealerListings.length) % dealerListings.length;
-    const nextListing = dealerListings[nextIndex];
-    setCurrentListingIndex(nextIndex);
+    if (onActiveListingIndexChange) onActiveListingIndexChange(dealer.id, nextIndex);
+    else setLocalListingIndex(nextIndex);
     setCurrentImageIndex(0);
-    if (nextListing) onActiveListingChange?.(dealer.id, nextListing);
-  }, [currentListingIndex, dealer.id, dealerListings, onActiveListingChange]);
+  }, [currentListingIndex, dealer.id, dealerListings.length, onActiveListingIndexChange]);
 
   const handleListingChange = useCallback((direction: -1 | 1, e: React.MouseEvent) => {
+    e.preventDefault();
     e.stopPropagation();
     changeListing(direction);
   }, [changeListing]);
@@ -231,13 +190,11 @@ const DealerMarker = ({
       }
       if (event.key === 'PageUp' && dealerListings.length > 1) {
         event.preventDefault();
-        setCurrentListingIndex((index) => (index + dealerListings.length - 1) % dealerListings.length);
-        setCurrentImageIndex(0);
+        changeListing(-1);
       }
       if (event.key === 'PageDown' && dealerListings.length > 1) {
         event.preventDefault();
-        setCurrentListingIndex((index) => (index + 1) % dealerListings.length);
-        setCurrentImageIndex(0);
+        changeListing(1);
       }
       if (event.key === 'Tab') {
         const dialog = document.querySelector<HTMLElement>('.dealer-photo-gallery');
@@ -259,7 +216,7 @@ const DealerMarker = ({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleGalleryKeyDown);
     };
-  }, [isGalleryOpen, allImages.length, closeGallery, dealerListings.length]);
+  }, [isGalleryOpen, allImages.length, closeGallery, dealerListings.length, changeListing]);
 
   // Determine marker style based on state
   const getMarkerStyle = () => {
