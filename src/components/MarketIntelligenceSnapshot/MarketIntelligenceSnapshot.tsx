@@ -1896,9 +1896,9 @@ const MarketIntelligenceSnapshot = ({
                     </div>
                   </div>
                   <div className="market-snapshot__inventory-chart-insights" aria-label="Local deal insights">
-                    <div><span>Below-range asks</span><strong>{favorableListingCount}</strong></div>
-                    <div><span>Within typical range</span><strong>{typicalRangeListingCount}</strong></div>
-                    <div><span>Above typical asks</span><strong>{aboveRangeListingCount}</strong></div>
+                    <div><span>Below-range asks</span><strong><i className="market-snapshot__inventory-chart-insight-dot market-snapshot__inventory-chart-insight-dot--great" aria-hidden="true" />{favorableListingCount}</strong></div>
+                    <div><span>Within typical range</span><strong><i className="market-snapshot__inventory-chart-insight-dot market-snapshot__inventory-chart-insight-dot--fair" aria-hidden="true" />{typicalRangeListingCount}</strong></div>
+                    <div><span>Above typical asks</span><strong><i className="market-snapshot__inventory-chart-insight-dot market-snapshot__inventory-chart-insight-dot--above" aria-hidden="true" />{aboveRangeListingCount}</strong></div>
                     <div>
                       <span>{isUsed ? 'Lowest ask vs. typical local ask' : 'Largest reported MSRP gap'}</span>
                       <strong>

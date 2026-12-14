@@ -8,13 +8,11 @@ import { useSupabaseRating, getCategory } from '../../hooks/useSupabaseRating';
 import { getVehicleTrims, getRecommendedTrimName } from '../../services/trimService';
 import Hero from '../../components/Hero';
 import QuickSpecs from '../../components/QuickSpecs';
-import FuelEconomy from '../../components/FuelEconomy';
 import BuyingPotential from '../../components/BuyingPotential';
 import AdSidebar from '../../components/AdSidebar';
 import TrimSelector from '../../components/TrimSelector';
 import Comparison from '../../components/Comparison';
 import VehicleRanking from '../../components/VehicleRanking';
-import MarketSpeed from '../../components/MarketSpeed';
 import VehicleOverview from '../../components/VehicleOverview';
 import OfficialELotCarousel from '../../components/OfficialELotCarousel';
 import MarketIntelligenceSnapshot, { type MarketSnapshotVariant } from '../../components/MarketIntelligenceSnapshot';
@@ -597,24 +595,11 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
               onEstimateTradeIn={() => setIsTradeInModalOpen(true)}
               tradeInEstimate={calculatorTradeInEstimate}
             />
-            <FuelEconomy
-              year={parseInt(vehicle.year)}
-              make={vehicle.make}
-              model={vehicle.model}
-              bodyStyle={vehicle.bodyStyle}
-            />
           </div>
           <AdSidebar />
         </div>
 
         {/* Full Width Ad Banner */}
-        <AdBanner
-          imageUrl="https://hips.hearstapps.com/mtg-prod/693a37c1e2108b000272edd6/nissan.jpg"
-          altText="Nissan Advertisement"
-          link="https://www.nissanusa.com"
-        />
-
-        {/* Full Width Ad Banner - After Incentives */}
         <AdBanner
           imageUrl="https://hips.hearstapps.com/mtg-prod/693a37c1e2108b000272edd6/nissan.jpg"
           altText="Nissan Advertisement"
@@ -634,13 +619,6 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
               currentVehicleId={vehicle.id}
               maxPrice={vehicle.priceMax + 15000}
               showScore={true}
-            />
-            <MarketSpeed
-              vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-              make={vehicle.make}
-              model={vehicle.model}
-              bodyStyle={vehicle.bodyStyle}
-              msrp={vehicle.priceMin}
             />
           </div>
           <AdSidebar />
