@@ -147,12 +147,19 @@ const DealerMarker = ({
     setCurrentImageIndex(prev => (prev === allImages.length - 1 ? 0 : prev + 1));
   }, [allImages.length]);
 
+  const changeListing = useCallback((direction: -1 | 1) => {
+    if (dealerListings.length < 2) return;
+    const nextIndex = (currentListingIndex + direction + dealerListings.length) % dealerListings.length;
+    const nextListing = dealerListings[nextIndex];
+    setCurrentListingIndex(nextIndex);
+    setCurrentImageIndex(0);
+    if (nextListing) onActiveListingChange?.(dealer.id, nextListing);
+  }, [currentListingIndex, dealer.id, dealerListings, onActiveListingChange]);
+
   const handleListingChange = useCallback((direction: -1 | 1, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (dealerListings.length < 2) return;
-    setCurrentListingIndex((current) => (current + direction + dealerListings.length) % dealerListings.length);
-    setCurrentImageIndex(0);
-  }, [dealerListings.length]);
+    changeListing(direction);
+  }, [changeListing]);
 
   const handleClick = useCallback(() => {
     onClick?.();
@@ -545,10 +552,7 @@ const DealerMarker = ({
                 <div className="dealer-photo-gallery__listing-switcher" aria-label="Browse vehicles at this dealer">
                   <button
                     type="button"
-                    onClick={() => {
-                      setCurrentListingIndex((index) => (index + dealerListings.length - 1) % dealerListings.length);
-                      setCurrentImageIndex(0);
-                    }}
+                    onClick={() => changeListing(-1)}
                     disabled={dealerListings.length < 2}
                     aria-label="Previous vehicle at this dealer"
                   >
@@ -557,10 +561,7 @@ const DealerMarker = ({
                   <span aria-live="polite">Vehicle {currentListingIndex + 1} of {dealerListings.length}</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setCurrentListingIndex((index) => (index + 1) % dealerListings.length);
-                      setCurrentImageIndex(0);
-                    }}
+                    onClick={() => changeListing(1)}
                     disabled={dealerListings.length < 2}
                     aria-label="Next vehicle at this dealer"
                   >
