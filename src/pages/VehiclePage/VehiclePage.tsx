@@ -105,6 +105,7 @@ const buildHeroReviewSummary = (vehicle: Vehicle, rating: number) => {
 };
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+const DEFAULT_MARKET_LOCATION = MARKET_LOCATION_OPTIONS.find(({ zipCode }) => zipCode === '10001') ?? MARKET_LOCATION_OPTIONS[0];
 
 const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVariant = 'full', marketHubOnly = false }: VehiclePageProps) => {
   const params = useParams<{ year: string; make: string; model: string }>();
@@ -125,8 +126,8 @@ const VehiclePage = ({ defaultYear, defaultMake, defaultModel, marketSnapshotVar
   const [isTradeInModalOpen, setIsTradeInModalOpen] = useState(false);
   const [isMarketIntelligenceOpen, setIsMarketIntelligenceOpen] = useState(() => marketHubOnly || searchParams.get('marketExperience') === 'classic');
   const [marketLocation, setMarketLocation] = useState(() => {
-    if (!routeZip) return MARKET_LOCATION_OPTIONS[0];
-    return resolveMarketLocationFromZip(routeZip) ?? { ...MARKET_LOCATION_OPTIONS[0], label: `ZIP ${routeZip}`, zipCode: routeZip };
+    if (!routeZip) return DEFAULT_MARKET_LOCATION;
+    return resolveMarketLocationFromZip(routeZip) ?? { ...DEFAULT_MARKET_LOCATION, label: `ZIP ${routeZip}`, zipCode: routeZip };
   });
   const [marketIntelligenceRadius, setMarketIntelligenceRadius] = useState<DealerRadius>(initialRadius);
   const [liveInventory, setLiveInventory] = useState<LiveInventoryResponse | null>(null);
