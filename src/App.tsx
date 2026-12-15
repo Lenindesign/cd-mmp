@@ -151,7 +151,7 @@ const CarFinderChatGate = () => {
 
   const searchParams = new URLSearchParams(location.search);
   const marketContext = isLocalMarketHub ? {
-    zipCode: searchParams.get('zip')?.match(/^\d{5}$/)?.[0] ?? '33101',
+    zipCode: searchParams.get('zip')?.match(/^\d{5}$/)?.[0] ?? '10001',
     radius: Number(searchParams.get('radius')) || 25,
     condition: searchParams.get('condition') === 'used' ? 'used' as const : 'new' as const,
   } : undefined;

@@ -1478,9 +1478,9 @@
 }
 
 .market-intelligence-modal__trim-prices li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 1.1fr);
   align-items: center;
-  justify-content: space-between;
   gap: var(--spacing-3);
   padding: var(--spacing-2) 0;
   border-bottom: 1px solid var(--color-gray-200);
@@ -1490,19 +1490,18 @@
   border-bottom: 0;
 }
 
-.market-intelligence-modal__trim-prices li > span {
+.market-intelligence-modal__trim-price-name {
   display: grid;
   min-width: 0;
   gap: 2px;
 }
 
-.market-intelligence-modal__trim-prices li > span strong,
-.market-intelligence-modal__trim-prices li > strong {
+.market-intelligence-modal__trim-price-name strong {
   color: var(--color-gray-900);
   font-size: var(--font-size-sm);
 }
 
-.market-intelligence-modal__trim-prices li > span small {
+.market-intelligence-modal__trim-price-name small {
   overflow: hidden;
   color: var(--color-gray-600);
   font-size: var(--font-size-xs);
@@ -1510,10 +1509,33 @@
   white-space: nowrap;
 }
 
-.market-intelligence-modal__trim-prices li > strong {
-  flex: 0 0 auto;
-  color: var(--color-blue-cobalt);
+.market-intelligence-modal__trim-price-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-intelligence-modal__trim-price-values > span {
+  display: grid;
+  gap: 2px;
+}
+
+.market-intelligence-modal__trim-price-values small {
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+}
+
+.market-intelligence-modal__trim-price-values strong {
+  color: var(--color-gray-800);
   font-family: var(--font-heading);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.market-intelligence-modal__trim-price-values > span:nth-child(2) strong {
+  color: var(--color-blue-cobalt);
 }
 
 .market-intelligence-modal__trim-prices .market-intelligence-modal__trim-prices-note {
@@ -1902,6 +1924,14 @@
 
   .market-intelligence-modal__visit-checklist-actions {
     width: 100%;
+  }
+
+  .market-intelligence-modal__trim-prices li {
+    grid-template-columns: 1fr;
+  }
+
+  .market-intelligence-modal__trim-price-values {
+    text-align: left;
   }
 
   .market-intelligence-modal__visit-checklist-actions .btn {

@@ -82,7 +82,7 @@ interface ConversationContext {
 
 type ResultMode = 'autotrader' | 'editorial';
 
-const DEFAULT_CHAT_ZIP = '33101';
+const DEFAULT_CHAT_ZIP = '10001';
 
 const formatChatMessageHtml = (content: string): string => content
   .replace(/&/g, '&amp;')

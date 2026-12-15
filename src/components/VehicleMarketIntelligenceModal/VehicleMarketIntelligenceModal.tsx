@@ -11,6 +11,7 @@ import { Button } from '../Button';
 import { Tabs, type TabItem } from '../Tabs';
 import MarketIntelligenceSnapshot from '../MarketIntelligenceSnapshot';
 import SimilarLocalModels from '../SimilarLocalModels/SimilarLocalModels';
+import TrimPriceByTrim, { type TrimPriceRange } from './TrimPriceByTrim';
 import { formatPrice, type DealerWithScore, type VehicleInventoryItem } from '../../services/dealerService';
 import {
   getVehicleMarketInventory,
@@ -110,10 +111,10 @@ interface DealerVisitChecklistProps {
   location: MarketLocation;
   radiusMiles: DealerRadius;
   priceReference?: { dealer: DealerWithScore; vehicle: VehicleInventoryItem };
-  bestPricesByTrim: Array<{ trim: string; price: number; dealerName: string; listingCount: number }>;
+  pricesByTrim: TrimPriceRange[];
 }
 
-const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, priceReference, bestPricesByTrim }: DealerVisitChecklistProps) => {
+const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, priceReference, pricesByTrim }: DealerVisitChecklistProps) => {
   const checklistItems = [
     'Confirm this exact vehicle is still available and ask the dealer to verify its VIN or stock number.',
     condition === 'used'
@@ -142,10 +143,10 @@ const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, price
     '',
     ...listingDetails,
     ...(listingDetails.length ? [''] : []),
-    ...(bestPricesByTrim.length
+    ...(pricesByTrim.length
       ? [
-          `Best current asking price by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model} (${condition}):`,
-          ...bestPricesByTrim.map((item) => `${item.trim}: ${formatPrice(item.price)} at ${item.dealerName} (${item.listingCount} local ${item.listingCount === 1 ? 'listing' : 'listings'})`),
+          `Local asking prices by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model} (${condition}):`,
+          ...pricesByTrim.map((item) => `${item.trim}: low ${formatPrice(item.minimum)}, median ${formatPrice(item.median)}, high ${formatPrice(item.maximum)} (${item.listingCount} listings across ${item.dealerCount} dealers; lowest ask at ${item.dealerName})`),
           '',
         ]
       : []),
@@ -180,20 +181,24 @@ const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, price
           Price reference: <strong>{priceReference.vehicle.year} {priceReference.vehicle.make} {priceReference.vehicle.model} · {priceReference.vehicle.trim}</strong> · {priceReference.dealer.name} · {formatPrice(priceReference.vehicle.price)}
         </p>
       )}
-      {bestPricesByTrim.length > 0 && (
-        <section className="market-intelligence-modal__trim-prices" aria-label={`Best current asking price by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model}`}>
+      {pricesByTrim.length > 0 && (
+        <section className="market-intelligence-modal__trim-prices" aria-label={`Local asking price range by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model}`}>
           <div>
-            <h5>Best current ask by trim</h5>
-            <p>Lowest matching {condition} asking price found within {radiusMiles} miles of {location.zipCode ? `ZIP ${location.zipCode}` : location.label}.</p>
+            <h5>Local price range by trim</h5>
+            <p>Lowest, median, and highest matching {condition} asks within {radiusMiles} miles of {location.zipCode ? `ZIP ${location.zipCode}` : location.label}.</p>
           </div>
           <ul>
-            {bestPricesByTrim.map((item) => (
+            {pricesByTrim.map((item) => (
               <li key={item.trim}>
-                <span>
+                <span className="market-intelligence-modal__trim-price-name">
                   <strong>{item.trim}</strong>
-                  <small>{item.dealerName} · {item.listingCount} {item.listingCount === 1 ? 'listing' : 'listings'}</small>
+                  <small>Lowest ask at {item.dealerName} · {item.listingCount} {item.listingCount === 1 ? 'listing' : 'listings'} · {item.dealerCount} {item.dealerCount === 1 ? 'dealer' : 'dealers'}</small>
                 </span>
-                <strong>{formatPrice(item.price)}</strong>
+                <span className="market-intelligence-modal__trim-price-values">
+                  <span><small>Low</small><strong>{formatPrice(item.minimum)}</strong></span>
+                  <span><small>Median</small><strong>{formatPrice(item.median)}</strong></span>
+                  <span><small>High</small><strong>{formatPrice(item.maximum)}</strong></span>
+                </span>
               </li>
             ))}
           </ul>
@@ -602,34 +607,52 @@ const VehicleMarketIntelligenceModal = ({
           comparison: 'Local averages can reflect a different mix of trims and equipment; incentives and fees are separate.'
         }] : []),
       ], [averageReportedMileage, marketData]);
-  const bestPricesByTrim = useMemo(() => {
-    if (!marketData.isLive) return [];
-
-    const pricesByTrim = new Map<string, { trim: string; price: number; dealerName: string; listingCount: number }>();
+  const trimPriceRanges = useMemo<TrimPriceRange[]>(() => {
+    const pricesByTrim = new Map<string, { trim: string; prices: number[]; dealerIds: Set<string>; dealerName: string; minimum: number }>();
     marketData.listings.forEach(({ dealer, unit }) => {
       if (
         unit.year !== Number(vehicle.year)
         || unit.make.toLowerCase() !== vehicle.make.toLowerCase()
         || unit.model.toLowerCase() !== vehicle.model.toLowerCase()
+        || !Number.isFinite(unit.price)
+        || unit.price <= 0
       ) return;
 
       const trim = unit.trim.trim() || 'Trim not reported';
       const key = trim.toLowerCase();
-      const current = pricesByTrim.get(key);
-      if (!current) {
-        pricesByTrim.set(key, { trim, price: unit.price, dealerName: dealer.name, listingCount: 1 });
-        return;
-      }
-
-      current.listingCount += 1;
-      if (unit.price < current.price) {
-        current.price = unit.price;
+      const current = pricesByTrim.get(key) ?? { trim, prices: [], dealerIds: new Set<string>(), dealerName: dealer.name, minimum: unit.price };
+      current.prices.push(unit.price);
+      current.dealerIds.add(dealer.id);
+      if (unit.price < current.minimum) {
+        current.minimum = unit.price;
         current.dealerName = dealer.name;
       }
+      pricesByTrim.set(key, current);
     });
 
-    return [...pricesByTrim.values()].sort((left, right) => left.price - right.price || left.trim.localeCompare(right.trim));
-  }, [marketData.isLive, marketData.listings, vehicle.make, vehicle.model, vehicle.year]);
+    return [...pricesByTrim.values()]
+      .map(({ trim, prices, dealerIds, dealerName }) => {
+        const orderedPrices = [...prices].sort((a, b) => a - b);
+        const getMedian = (values: number[]) => {
+          const middle = Math.floor(values.length / 2);
+          return values.length % 2 === 0
+            ? Math.round((values[middle - 1] + values[middle]) / 2)
+            : values[middle];
+        };
+        const median = getMedian(orderedPrices);
+        return {
+          trim,
+          minimum: orderedPrices[0],
+          median,
+          maximum: orderedPrices[orderedPrices.length - 1],
+          listingCount: orderedPrices.length,
+          dealerCount: dealerIds.size,
+          dealerName,
+        };
+      })
+      .sort((left, right) => right.listingCount - left.listingCount || left.trim.localeCompare(right.trim));
+  }, [marketData.listings, vehicle.make, vehicle.model, vehicle.year]);
+  const bestPricesByTrim = marketData.isLive ? trimPriceRanges : [];
   const conditionToggleCounts = liveInventoryStatus === 'loading' || liveInventoryStatus === 'error'
     ? undefined
     : marketData.conditionCounts;
@@ -852,6 +875,7 @@ const VehicleMarketIntelligenceModal = ({
             <a href="#market-intelligence-modal-local-signals-inventory-chart" onClick={handleHubSectionNavigation}>Price comparison</a>
             <a href="#market-intelligence-market-movement" onClick={handleHubSectionNavigation}>Market movement</a>
             <a href="#market-intelligence-guidance" onClick={handleHubSectionNavigation}>Buyer guidance</a>
+            <a href="#market-intelligence-trim-prices" onClick={handleHubSectionNavigation}>Prices by trim</a>
           </nav>
 
           <div className="market-intelligence-modal__more-details container">
@@ -1014,7 +1038,7 @@ const VehicleMarketIntelligenceModal = ({
                 location={location}
                 radiusMiles={radiusMiles}
                 priceReference={guidancePriceReference}
-                bestPricesByTrim={bestPricesByTrim}
+                pricesByTrim={bestPricesByTrim}
               />
             </div>
           </section>
@@ -1083,6 +1107,15 @@ const VehicleMarketIntelligenceModal = ({
               </article>
             </div>
           </section>
+
+          <TrimPriceByTrim
+            vehicle={vehicle}
+            locationLabel={location.label}
+            radiusMiles={radiusMiles}
+            condition={marketData.condition}
+            isLive={marketData.isLive}
+            ranges={trimPriceRanges}
+          />
             </div>
           </div>
         </div>
