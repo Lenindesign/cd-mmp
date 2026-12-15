@@ -3351,7 +3351,7 @@ const MarketIntelligenceSnapshot = ({
                     ) : (
                       <>
                         <p className="market-snapshot__map-dealer-hint">Select a dealer to browse its available vehicles.</p>
-                        <ul className="dealer-locator__dealers market-snapshot__map-dealers" role="list">
+                        <ul className="dealer-locator__dealers dealer-locator__dealers--polished market-snapshot__map-dealers" role="list">
                           {visibleMapDealers.map((dealer, index) => (
                             <li key={dealer.id}>
                               <DealerCard
@@ -3402,7 +3402,7 @@ const MarketIntelligenceSnapshot = ({
                   </p>
                 )}
                 {visibleMapDealers.length > 0 ? (
-                  <ul className="dealer-locator__dealers market-snapshot__map-dealers market-snapshot__list-dealers" role="list">
+                  <ul className="dealer-locator__dealers dealer-locator__dealers--polished market-snapshot__map-dealers market-snapshot__list-dealers" role="list">
                     {visibleMapDealers.map((dealer, index) => (
                       <li key={dealer.id}>
                         <DealerCard

@@ -629,7 +629,7 @@ const DealerLocatorMap = ({
               {liveInventoryStatus === 'ready' ? <><p>No live dealers found in this area.</p><p>Try expanding your search radius or changing your location.</p></> : null}
             </div>
           ) : (
-            <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact' : ''}`} role="list">
+            <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact dealer-locator__dealers--polished' : ''}`} role="list">
               {dealers.map((dealer, idx) => (
                 <li key={dealer.id}>
                   <DealerCard
@@ -716,7 +716,7 @@ const DealerLocatorMap = ({
               ) : (
                 <>
                   <p className="dealer-locator__sidebar-hint">Select a dealer to browse its available vehicles.</p>
-                  <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact' : ''}`} role="list">
+                  <ul className={`dealer-locator__dealers ${cardVariant === 'compact' ? 'dealer-locator__dealers--compact dealer-locator__dealers--polished' : ''}`} role="list">
                     {dealers.map((dealer, idx) => (
                       <li key={dealer.id}>
                         <DealerCard
