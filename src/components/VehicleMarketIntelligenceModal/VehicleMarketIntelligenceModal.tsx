@@ -146,7 +146,7 @@ const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, price
     ...(pricesByTrim.length
       ? [
           `Local asking prices by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model} (${condition}):`,
-          ...pricesByTrim.map((item) => `${item.trim}: low ${formatPrice(item.minimum)}, median ${formatPrice(item.median)}, high ${formatPrice(item.maximum)} (${item.listingCount} listings across ${item.dealerCount} dealers; lowest ask at ${item.dealerName})`),
+          ...pricesByTrim.map((item) => `${item.trim}: low ${formatPrice(item.minimum)}, median ${formatPrice(item.median)}, high ${formatPrice(item.maximum)}; price distribution ${item.lowerQuarterCount} lower-quarter, ${item.middleHalfCount} middle-half, ${item.upperQuarterCount} upper-quarter listings (${item.listingCount} listings across ${item.dealerCount} dealers; lowest ask at ${item.dealerName})`),
           '',
         ]
       : []),
@@ -185,7 +185,7 @@ const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, price
         <section className="market-intelligence-modal__trim-prices" aria-label={`Local asking price range by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model}`}>
           <div>
             <h5>Local price range by trim</h5>
-            <p>Lowest, median, and highest matching {condition} asks within {radiusMiles} miles of {location.zipCode ? `ZIP ${location.zipCode}` : location.label}.</p>
+            <p>Ask prices and listing counts by price tier for matching {condition} vehicles within {radiusMiles} miles of {location.zipCode ? `ZIP ${location.zipCode}` : location.label}.</p>
           </div>
           <ul>
             {pricesByTrim.map((item) => (
@@ -199,10 +199,15 @@ const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, price
                   <span><small>Median</small><strong>{formatPrice(item.median)}</strong></span>
                   <span><small>High</small><strong>{formatPrice(item.maximum)}</strong></span>
                 </span>
+                <span className="market-intelligence-modal__trim-price-counts" aria-label={`Price distribution: ${item.lowerQuarterCount} lower quarter, ${item.middleHalfCount} middle half, ${item.upperQuarterCount} upper quarter listings`}>
+                  <span><strong>{item.lowerQuarterCount}</strong> lower quarter</span>
+                  <span><strong>{item.middleHalfCount}</strong> middle half</span>
+                  <span><strong>{item.upperQuarterCount}</strong> upper quarter</span>
+                </span>
               </li>
             ))}
           </ul>
-          <p className="market-intelligence-modal__trim-prices-note">Compare only matching trim and equipment. Asking prices exclude taxes, fees, and incentives.</p>
+          <p className="market-intelligence-modal__trim-prices-note">Counts split listings by sorted asking-price rank: lower 25%, middle 50%, and upper 25%; identical prices at a cutoff can fall in adjacent groups. Asking prices exclude taxes, fees, and incentives.</p>
         </section>
       )}
       <ul>
@@ -640,6 +645,8 @@ const VehicleMarketIntelligenceModal = ({
             : values[middle];
         };
         const median = getMedian(orderedPrices);
+        const lowerQuarterCount = Math.ceil(orderedPrices.length * 0.25);
+        const upperQuarterCount = Math.min(lowerQuarterCount, orderedPrices.length - lowerQuarterCount);
         return {
           trim,
           minimum: orderedPrices[0],
@@ -648,6 +655,9 @@ const VehicleMarketIntelligenceModal = ({
           listingCount: orderedPrices.length,
           dealerCount: dealerIds.size,
           dealerName,
+          lowerQuarterCount,
+          middleHalfCount: orderedPrices.length - lowerQuarterCount - upperQuarterCount,
+          upperQuarterCount,
         };
       })
       .sort((left, right) => right.listingCount - left.listingCount || left.trim.localeCompare(right.trim));

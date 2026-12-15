@@ -13,6 +13,9 @@ export interface TrimPriceRange {
   listingCount: number;
   dealerCount: number;
   dealerName: string;
+  lowerQuarterCount: number;
+  middleHalfCount: number;
+  upperQuarterCount: number;
 }
 
 interface TrimPriceByTrimProps {

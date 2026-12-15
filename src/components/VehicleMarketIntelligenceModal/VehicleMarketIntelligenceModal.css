@@ -1538,6 +1538,20 @@
   color: var(--color-blue-cobalt);
 }
 
+.market-intelligence-modal__trim-price-counts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-4);
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+}
+
+.market-intelligence-modal__trim-price-counts strong {
+  color: var(--color-gray-800);
+  font-variant-numeric: tabular-nums;
+}
+
 .market-intelligence-modal__trim-prices .market-intelligence-modal__trim-prices-note {
   margin-top: 0;
 }
