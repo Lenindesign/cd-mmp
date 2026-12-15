@@ -1400,6 +1400,156 @@
   text-wrap: pretty;
 }
 
+.market-intelligence-modal__visit-checklist {
+  display: grid;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--border-radius-md);
+  background: var(--color-white);
+}
+
+.market-intelligence-modal__visit-checklist-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+}
+
+.market-intelligence-modal__visit-checklist-heading h4 {
+  margin: 0 0 var(--spacing-1);
+  color: var(--color-black);
+  font-size: 1rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.market-intelligence-modal__visit-checklist-heading p,
+.market-intelligence-modal__visit-checklist-note {
+  margin: 0;
+  color: var(--color-gray-600);
+  font-size: var(--font-size-sm);
+}
+
+.market-intelligence-modal__visit-checklist-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.market-intelligence-modal__visit-checklist-reference {
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--border-radius-sm);
+  background: var(--color-gray-50);
+  color: var(--color-gray-700);
+  font-size: var(--font-size-sm);
+}
+
+.market-intelligence-modal__trim-prices {
+  display: grid;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-gray-200);
+  border-radius: var(--border-radius-sm);
+  background: var(--color-white);
+}
+
+.market-intelligence-modal__trim-prices h5 {
+  margin: 0;
+  color: var(--color-gray-900);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.market-intelligence-modal__trim-prices p {
+  margin: var(--spacing-1) 0 0;
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.market-intelligence-modal__trim-prices ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-intelligence-modal__trim-prices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) 0;
+  border-bottom: 1px solid var(--color-gray-200);
+}
+
+.market-intelligence-modal__trim-prices li:last-child {
+  border-bottom: 0;
+}
+
+.market-intelligence-modal__trim-prices li > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.market-intelligence-modal__trim-prices li > span strong,
+.market-intelligence-modal__trim-prices li > strong {
+  color: var(--color-gray-900);
+  font-size: var(--font-size-sm);
+}
+
+.market-intelligence-modal__trim-prices li > span small {
+  overflow: hidden;
+  color: var(--color-gray-600);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.market-intelligence-modal__trim-prices li > strong {
+  flex: 0 0 auto;
+  color: var(--color-blue-cobalt);
+  font-family: var(--font-heading);
+}
+
+.market-intelligence-modal__trim-prices .market-intelligence-modal__trim-prices-note {
+  margin-top: 0;
+}
+
+.market-intelligence-modal__visit-checklist ul {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-intelligence-modal__visit-checklist li label {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--spacing-2);
+  color: var(--color-gray-800);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.market-intelligence-modal__visit-checklist input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--color-blue-cobalt);
+}
+
+.market-intelligence-modal__visit-checklist-note {
+  font-size: var(--font-size-xs);
+}
+
 .market-intelligence-modal__alternatives-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1741,12 +1891,22 @@
   .market-intelligence-modal__timeline-grid,
   .market-intelligence-modal__strategy-grid,
   .market-intelligence-modal__toolkit-notes,
+  .market-intelligence-modal__visit-checklist-heading,
   .market-intelligence-modal__alternatives-row,
   .market-intelligence-modal__kpi-grid,
   .market-intelligence-modal__quality-grid,
   .market-intelligence-modal__method-grid,
   .market-intelligence-modal__condition-grid {
     grid-template-columns: 1fr;
+  }
+
+  .market-intelligence-modal__visit-checklist-actions {
+    width: 100%;
+  }
+
+  .market-intelligence-modal__visit-checklist-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 
   .market-intelligence-modal__market-summary-metrics {

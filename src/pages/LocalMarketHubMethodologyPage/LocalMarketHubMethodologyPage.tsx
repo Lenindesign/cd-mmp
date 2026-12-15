@@ -19,6 +19,11 @@ const LocalMarketHubMethodologyPage = () => {
           {' '}Asking prices and availability can change. Contact the seller to confirm the vehicle and request a complete out-the-door quote.
         </p>
 
+        <section className="local-hub-methodology__value" aria-labelledby="local-hub-methodology-value-title">
+          <h2 id="local-hub-methodology-value-title">See how a listing compares before you visit.</h2>
+          <p>The Hub brings nearby inventory and price context together. Compare a vehicle with similar local listings, see how many matches support the comparison, and understand when details are missing. That helps you decide which vehicles are worth a closer look and what to confirm with the seller.</p>
+        </section>
+
         <section className="local-hub-methodology__stats" aria-labelledby="local-hub-methodology-stats-title">
           <h2 id="local-hub-methodology-stats-title">What the market statistics mean</h2>
           <p className="local-hub-methodology__stats-intro">The snapshot at the top of the Hub describes the listings returned for the current vehicle, condition, ZIP code, radius, and filters.</p>

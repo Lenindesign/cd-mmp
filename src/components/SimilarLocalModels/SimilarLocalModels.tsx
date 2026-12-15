@@ -25,7 +25,7 @@ interface ModelMarketResult {
   medianPrice: number;
   lowestPrice: number;
   highestPrice: number;
-  sampleListings: Array<{ vehicle: LiveInventoryVehicle; dealerName: string }>;
+  sampleListings: Array<{ vehicle: LiveInventoryVehicle; dealerName: string; dealerId: string }>;
 }
 
 const getSimilarModels = (vehicle: Vehicle): Vehicle[] => {
@@ -60,7 +60,7 @@ const summarizeInventory = (model: Vehicle, inventory: LiveInventoryResponse, co
     ...dealer,
     inventory: dealer.inventory.filter((listing) => listing.isNew === (condition === 'new')),
   })).filter((dealer) => dealer.inventory.length > 0);
-  const listings = dealers.flatMap((dealer) => dealer.inventory.map((vehicle) => ({ vehicle, dealerName: dealer.name })));
+  const listings = dealers.flatMap((dealer) => dealer.inventory.map((vehicle) => ({ vehicle, dealerName: dealer.name, dealerId: dealer.dealerId })));
   if (listings.length === 0) return null;
   const prices = listings.map(({ vehicle }) => vehicle.price).filter((price) => Number.isFinite(price) && price > 0).sort((a, b) => a - b);
   if (prices.length === 0) return null;
@@ -81,9 +81,10 @@ const summarizeInventory = (model: Vehicle, inventory: LiveInventoryResponse, co
   };
 };
 
-const getLocalHubHref = (model: Vehicle, location: MarketLocation, radiusMiles: number, condition: 'new' | 'used') => {
+const getLocalHubHref = (model: Vehicle, location: MarketLocation, radiusMiles: number, condition: 'new' | 'used', dealerId?: string) => {
   const params = new URLSearchParams({ radius: String(radiusMiles), condition });
   if (location.zipCode) params.set('zip', location.zipCode);
+  if (dealerId) params.set('dealerId', dealerId);
   return `/${model.slug}/local-market-hub?${params.toString()}`;
 };
 
@@ -184,21 +185,48 @@ const SimilarLocalModels = ({
                 <div className="similar-local-models__listings">
                   <h5>Local listings near the median</h5>
                   <ul>
-                    {result.sampleListings.map(({ vehicle: listing, dealerName }, index) => (
-                      <li key={`${listing.vin ?? listing.stockNumber ?? `${listing.trim}-${listing.price}`}-${index}`}>
-                        <OptimizedImage
-                          src={listing.imageUrl ?? listing.imageUrls?.[0] ?? ''}
-                          alt={`${listing.year} ${listing.make} ${listing.model}${listing.trim ? ` ${listing.trim}` : ''} listing`}
-                          aspectRatio="4/3"
-                          wrapperClassName="similar-local-models__listing-photo"
-                        />
-                        <span className="similar-local-models__listing-copy">
-                          <strong>{listing.trim || 'Trim not reported'}</strong>
-                          <span>{dealerName}</span>
-                        </span>
-                        <strong className="similar-local-models__listing-price">{formatPrice(listing.price)}</strong>
-                      </li>
-                    ))}
+                    {result.sampleListings.map(({ vehicle: listing, dealerName, dealerId }, index) => {
+                      const listingLabel = `${listing.year} ${listing.make} ${listing.model}${listing.trim ? ` ${listing.trim}` : ''} at ${dealerName} for ${formatPrice(listing.price)}`;
+                      const listingContent = (
+                        <>
+                          <OptimizedImage
+                            src={listing.imageUrl ?? listing.imageUrls?.[0] ?? ''}
+                            alt=""
+                            aspectRatio="4/3"
+                            wrapperClassName="similar-local-models__listing-photo"
+                          />
+                          <span className="similar-local-models__listing-copy">
+                            <strong>{listing.trim || 'Trim not reported'}</strong>
+                            <span>{dealerName}</span>
+                          </span>
+                          <strong className="similar-local-models__listing-price">{formatPrice(listing.price)}</strong>
+                        </>
+                      );
+
+                      return (
+                        <li key={`${listing.vin ?? listing.stockNumber ?? `${listing.trim}-${listing.price}`}-${index}`}>
+                          {listing.dealerUrl ? (
+                            <a
+                              className="similar-local-models__listing-link"
+                              href={listing.dealerUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Open listing for ${listingLabel} in a new tab`}
+                            >
+                              {listingContent}
+                            </a>
+                          ) : (
+                            <Link
+                              className="similar-local-models__listing-link"
+                              to={getLocalHubHref(result.model, location, radiusMiles, condition, dealerId)}
+                              aria-label={`Browse ${dealerName} listings for ${result.model.year} ${result.model.make} ${result.model.model}`}
+                            >
+                              {listingContent}
+                            </Link>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
                 <div className="similar-local-models__median">

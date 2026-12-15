@@ -11,7 +11,7 @@ import { Button } from '../Button';
 import { Tabs, type TabItem } from '../Tabs';
 import MarketIntelligenceSnapshot from '../MarketIntelligenceSnapshot';
 import SimilarLocalModels from '../SimilarLocalModels/SimilarLocalModels';
-import { formatPrice } from '../../services/dealerService';
+import { formatPrice, type DealerWithScore, type VehicleInventoryItem } from '../../services/dealerService';
 import {
   getVehicleMarketInventory,
   type DealerRadius,
@@ -102,6 +102,123 @@ const getTrendDirection = (value: number): TrendDirection => {
   if (value > 0.75) return 'up';
   if (value < -0.75) return 'down';
   return 'flat';
+};
+
+interface DealerVisitChecklistProps {
+  vehicle: VehicleRecord;
+  condition: 'new' | 'used';
+  location: MarketLocation;
+  radiusMiles: DealerRadius;
+  priceReference?: { dealer: DealerWithScore; vehicle: VehicleInventoryItem };
+  bestPricesByTrim: Array<{ trim: string; price: number; dealerName: string; listingCount: number }>;
+}
+
+const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, priceReference, bestPricesByTrim }: DealerVisitChecklistProps) => {
+  const checklistItems = [
+    'Confirm this exact vehicle is still available and ask the dealer to verify its VIN or stock number.',
+    condition === 'used'
+      ? 'Confirm the odometer, title status, accident history, service records, and warranty.'
+      : 'Confirm the exact trim, equipment, and reported MSRP match the listing.',
+    'Get itemized out-the-door quotes from at least three dealers for the same vehicle configuration. Ask by phone or in person, and request each quote in writing so you can compare taxes, registration, dealer fees, add-ons, and incentives.',
+    'Ask whether the asking price has changed and compare the quote with similar local listings.',
+    'Review financing and trade-in offers separately so each price is clear.',
+  ];
+  const [checkedItems, setCheckedItems] = useState<number[]>([]);
+  const listingDetails = priceReference
+    ? [
+        `Local price reference: ${priceReference.vehicle.year} ${priceReference.vehicle.make} ${priceReference.vehicle.model} ${priceReference.vehicle.trim}`,
+        `Dealer: ${priceReference.dealer.name}`,
+        `Asking price: ${formatPrice(priceReference.vehicle.price)}`,
+        priceReference.vehicle.exteriorColor ? `Exterior: ${priceReference.vehicle.exteriorColor}` : '',
+        priceReference.vehicle.mileage !== undefined ? `Mileage: ${priceReference.vehicle.mileage.toLocaleString()} miles` : '',
+        priceReference.vehicle.vin ? `VIN: ${priceReference.vehicle.vin}` : '',
+        priceReference.vehicle.stockNumber ? `Stock number: ${priceReference.vehicle.stockNumber}` : '',
+      ].filter(Boolean)
+    : [];
+  const heading = `${vehicle.year} ${vehicle.make} ${vehicle.model} dealer visit checklist`;
+  const checklistText = [
+    heading,
+    `Search area: ${location.zipCode ? `ZIP ${location.zipCode}` : location.label}, within ${radiusMiles} miles · ${condition} listings`,
+    '',
+    ...listingDetails,
+    ...(listingDetails.length ? [''] : []),
+    ...(bestPricesByTrim.length
+      ? [
+          `Best current asking price by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model} (${condition}):`,
+          ...bestPricesByTrim.map((item) => `${item.trim}: ${formatPrice(item.price)} at ${item.dealerName} (${item.listingCount} local ${item.listingCount === 1 ? 'listing' : 'listings'})`),
+          '',
+        ]
+      : []),
+    'Before you visit:',
+    ...checklistItems.map((item, index) => `[${checkedItems.includes(index) ? 'x' : ' '}] ${item}`),
+  ].join('\n');
+  const subject = encodeURIComponent(heading);
+  const body = encodeURIComponent(checklistText);
+  const downloadChecklist = () => {
+    const url = URL.createObjectURL(new Blob([checklistText], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${vehicle.year}-${vehicle.make}-${vehicle.model}-dealer-checklist.txt`.replace(/[^a-z0-9.-]+/gi, '-');
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  return (
+    <section className="market-intelligence-modal__visit-checklist" aria-labelledby="market-intelligence-modal-visit-checklist-title">
+      <div className="market-intelligence-modal__visit-checklist-heading">
+        <div>
+          <h4 id="market-intelligence-modal-visit-checklist-title">Dealer visit checklist</h4>
+          <p>Check off what you’ve confirmed, then take the list with you.</p>
+        </div>
+        <div className="market-intelligence-modal__visit-checklist-actions">
+          <Button type="button" variant="outline" size="small" onClick={downloadChecklist}>Download text</Button>
+          <Button as="a" href={`mailto:?subject=${subject}&body=${body}`} variant="outline" size="small">Email checklist</Button>
+        </div>
+      </div>
+      {priceReference && (
+        <p className="market-intelligence-modal__visit-checklist-reference">
+          Price reference: <strong>{priceReference.vehicle.year} {priceReference.vehicle.make} {priceReference.vehicle.model} · {priceReference.vehicle.trim}</strong> · {priceReference.dealer.name} · {formatPrice(priceReference.vehicle.price)}
+        </p>
+      )}
+      {bestPricesByTrim.length > 0 && (
+        <section className="market-intelligence-modal__trim-prices" aria-label={`Best current asking price by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model}`}>
+          <div>
+            <h5>Best current ask by trim</h5>
+            <p>Lowest matching {condition} asking price found within {radiusMiles} miles of {location.zipCode ? `ZIP ${location.zipCode}` : location.label}.</p>
+          </div>
+          <ul>
+            {bestPricesByTrim.map((item) => (
+              <li key={item.trim}>
+                <span>
+                  <strong>{item.trim}</strong>
+                  <small>{item.dealerName} · {item.listingCount} {item.listingCount === 1 ? 'listing' : 'listings'}</small>
+                </span>
+                <strong>{formatPrice(item.price)}</strong>
+              </li>
+            ))}
+          </ul>
+          <p className="market-intelligence-modal__trim-prices-note">Compare only matching trim and equipment. Asking prices exclude taxes, fees, and incentives.</p>
+        </section>
+      )}
+      <ul>
+        {checklistItems.map((item, index) => (
+          <li key={item}>
+            <label>
+              <input
+                type="checkbox"
+                checked={checkedItems.includes(index)}
+                onChange={(event) => setCheckedItems((current) => event.target.checked
+                  ? [...current, index]
+                  : current.filter((checkedIndex) => checkedIndex !== index))}
+              />
+              <span>{item}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="market-intelligence-modal__visit-checklist-note">Email opens a draft for you to review; nothing is sent automatically.</p>
+    </section>
+  );
 };
 
 const ConditionToggle = ({
@@ -485,6 +602,34 @@ const VehicleMarketIntelligenceModal = ({
           comparison: 'Local averages can reflect a different mix of trims and equipment; incentives and fees are separate.'
         }] : []),
       ], [averageReportedMileage, marketData]);
+  const bestPricesByTrim = useMemo(() => {
+    if (!marketData.isLive) return [];
+
+    const pricesByTrim = new Map<string, { trim: string; price: number; dealerName: string; listingCount: number }>();
+    marketData.listings.forEach(({ dealer, unit }) => {
+      if (
+        unit.year !== Number(vehicle.year)
+        || unit.make.toLowerCase() !== vehicle.make.toLowerCase()
+        || unit.model.toLowerCase() !== vehicle.model.toLowerCase()
+      ) return;
+
+      const trim = unit.trim.trim() || 'Trim not reported';
+      const key = trim.toLowerCase();
+      const current = pricesByTrim.get(key);
+      if (!current) {
+        pricesByTrim.set(key, { trim, price: unit.price, dealerName: dealer.name, listingCount: 1 });
+        return;
+      }
+
+      current.listingCount += 1;
+      if (unit.price < current.price) {
+        current.price = unit.price;
+        current.dealerName = dealer.name;
+      }
+    });
+
+    return [...pricesByTrim.values()].sort((left, right) => left.price - right.price || left.trim.localeCompare(right.trim));
+  }, [marketData.isLive, marketData.listings, vehicle.make, vehicle.model, vehicle.year]);
   const conditionToggleCounts = liveInventoryStatus === 'loading' || liveInventoryStatus === 'error'
     ? undefined
     : marketData.conditionCounts;
@@ -863,6 +1008,14 @@ const VehicleMarketIntelligenceModal = ({
                   <p>Confirm the vehicle is still available, then compare trim, equipment, taxes, dealer fees, incentives, and financing in writing.</p>
                 </article>
               </div>
+              <DealerVisitChecklist
+                vehicle={vehicle}
+                condition={marketData.condition}
+                location={location}
+                radiusMiles={radiusMiles}
+                priceReference={guidancePriceReference}
+                bestPricesByTrim={bestPricesByTrim}
+              />
             </div>
           </section>
 

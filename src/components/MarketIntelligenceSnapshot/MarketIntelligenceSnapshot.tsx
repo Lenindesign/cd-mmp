@@ -1,7 +1,7 @@
 import { Fragment, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation as useRouterLocation, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { Award, ChevronLeft, ChevronRight, Images, X } from 'lucide-react';
+import { Award, Bookmark, ChevronLeft, ChevronRight, Images, X } from 'lucide-react';
 import { ListBullets, MapTrifold } from '@phosphor-icons/react';
 import GoogleMapView from '../DealerLocatorMap/GoogleMapView';
 import DealerCard from '../DealerLocatorMap/DealerCard';
@@ -25,6 +25,8 @@ import {
 import type { LiveInventoryResponse } from '../../services/liveInventoryService';
 import type { Vehicle } from '../../services/vehicleService';
 import { getVehicleIncentives } from '../../services/incentiveAdapter';
+import { useAuth } from '../../contexts/AuthContext';
+import SignInToSaveModal from '../SignInToSaveModal';
 import './MarketIntelligenceSnapshot.css';
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
@@ -635,6 +637,22 @@ const MarketIntelligenceSnapshot = ({
   experience = 'current',
   onFilteredInventorySummaryChange,
 }: MarketIntelligenceSnapshotProps) => {
+  const { user, isAuthenticated, addSavedVehicle, removeSavedVehicle } = useAuth();
+  const [showSaveSignInModal, setShowSaveSignInModal] = useState(false);
+  const savedVehicleName = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const isVehicleSaved = user?.savedVehicles?.some((savedVehicle) => savedVehicle.name === savedVehicleName) ?? false;
+  const handleSaveVehicle = () => {
+    if (!isAuthenticated) {
+      setShowSaveSignInModal(true);
+      return;
+    }
+    const savedVehicle = user?.savedVehicles?.find((item) => item.name === savedVehicleName);
+    if (savedVehicle) {
+      void removeSavedVehicle(savedVehicle.id);
+    } else {
+      void addSavedVehicle({ id: vehicle.id, name: savedVehicleName, ownership: 'want' });
+    }
+  };
   const inventoryCoverageIsPartial = liveInventoryStatus === 'ready' && liveInventory?.coverage?.complete === false;
   const canLoadMoreInventory = liveInventoryStatus === 'ready'
     && liveInventory?.coverage?.pageOnly === true
@@ -762,6 +780,10 @@ const MarketIntelligenceSnapshot = ({
 
   const [selectedMapDealerId, setSelectedMapDealerId] = useState<string | null>(null);
   const [selectedListDealerId, setSelectedListDealerId] = useState<string | null>(null);
+  const requestedDealerId = syncFiltersWithUrl ? searchParams.get('dealerId') : null;
+  useEffect(() => {
+    setSelectedListDealerId(requestedDealerId);
+  }, [requestedDealerId]);
   const [expandedLocalDealKey, setExpandedLocalDealKey] = useState<string | null>(null);
   const [activeMapSelection, setActiveMapSelection] = useState<{ dealerId: string; listingIndex: number } | null>(null);
   const handleActiveMapListingChange = useCallback((dealerId: string, listingIndex: number) => {
@@ -3252,19 +3274,8 @@ const MarketIntelligenceSnapshot = ({
               </div>
 
               <div className="market-snapshot__local-deals-content">
-              {experience === 'unified' && (activeModalView !== 'map' || activeLocalFilterChips.length > 0) && (
+              {experience === 'unified' && activeLocalFilterChips.length > 0 && (
                 <div className="market-snapshot__results-context">
-                  {activeModalView !== 'map' && (
-                    <p className="market-snapshot__results-context-line" role="status" aria-live="polite">
-                      {isUnifiedSearchPending
-                        ? `Searching near ZIP ${pendingSearchZip || currentLocationZipCode}…`
-                        : isUnifiedSearchError
-                          ? `Live listings unavailable near ZIP ${currentLocationZipCode}. Try again shortly.`
-                          : filteredInventorySummary.isFiltered
-                            ? `${sortedLocalMatches.length} filtered ${sortedLocalMatches.length === 1 ? 'match' : 'matches'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'} · ${market.inventoryCount} total live listings`
-                            : `${market.inventoryCount} live ${market.inventoryCount === 1 ? 'listing' : 'listings'} · ${visibleMapDealers.length} ${visibleMapDealers.length === 1 ? 'dealer' : 'dealers'}`}
-                    </p>
-                  )}
                   {activeLocalFilterChips.length > 0 && (
                     <div className="market-snapshot__active-filter-chips" role="group" aria-label="Active filters">
                       <span className="market-snapshot__active-filter-heading">Filters</span>
@@ -3509,6 +3520,41 @@ const MarketIntelligenceSnapshot = ({
                   ].filter((detail): detail is string => Boolean(detail));
                   const listingUrl = getListingUrl(match);
                   const localMatchKey = getLocalDealKey(match);
+                  const comparablePrice = comparableAskingPrices.get(localMatchKey);
+                  const hasReadyComparablePrice = comparablePrice?.status === 'ready';
+                  const comparableMedianGap = comparablePrice?.gapFromMedian;
+                  const comparableLabel = !hasReadyComparablePrice
+                    ? 'Limited comparison'
+                    : comparablePrice.priceLabel === 'Below typical asking price'
+                      ? match.valueRankable ? 'Worth comparing' : 'Below typical asking price'
+                      : comparablePrice.priceLabel === 'Above typical asking price'
+                        ? 'Above typical range'
+                        : 'Within typical range';
+                  const comparableTone = !hasReadyComparablePrice
+                    ? 'limited'
+                    : comparablePrice.priceLabel === 'Below typical asking price'
+                      ? 'below'
+                      : comparablePrice.priceLabel === 'Above typical asking price'
+                        ? 'above'
+                        : 'within';
+                  const comparableEvidence = hasReadyComparablePrice
+                    ? comparableMedianGap === undefined
+                      ? 'Local asking prices'
+                      : comparableMedianGap < 0
+                        ? `${formatPrice(Math.abs(comparableMedianGap))} below local median`
+                        : comparableMedianGap > 0
+                          ? `${formatPrice(comparableMedianGap)} above local median`
+                          : 'At local median'
+                    : comparablePrice?.status === 'not-enough'
+                      ? `Need ${comparablePrice.minimumSampleSize} similar listings · found ${comparablePrice.count}`
+                      : comparablePrice?.status === 'missing-mileage'
+                        ? 'Mileage is not reported'
+                        : comparablePrice?.status === 'missing-trim'
+                          ? 'Trim is not reported'
+                          : 'Local comparables unavailable';
+                  const comparisonLimit = hasReadyComparablePrice && !match.valueRankable
+                    ? `Full value check limited: ${match.valueLimitReason ?? 'Some vehicle details are missing.'}`
+                    : null;
                   const detailsId = `${idPrefix}-local-deal-details-${matchIndex}`;
                   const hasListingPhotos = Boolean(match.unit.imageUrl || match.unit.imageUrls?.some(Boolean));
                   const valueRankability = { rankable: match.valueRankable, reason: match.valueLimitReason ?? 'Details are not sufficient for a full value ranking.' };
@@ -3558,7 +3604,19 @@ const MarketIntelligenceSnapshot = ({
                         </div>
                       </span>
                       <span className="market-snapshot__local-deal-trim" role="cell" data-label="Trim">
-                        <span className="market-snapshot__local-deal-trim-name">{trim}</span>
+                        <span className="market-snapshot__local-deal-trim-heading">
+                          <span className="market-snapshot__local-deal-trim-name">{trim}</span>
+                          <button
+                            type="button"
+                            className={`market-snapshot__save-toggle${isVehicleSaved ? ' market-snapshot__save-toggle--saved' : ''}`}
+                            aria-label={`${isVehicleSaved ? 'Remove' : 'Save'} ${savedVehicleName}`}
+                            aria-pressed={isVehicleSaved}
+                            title={`${isVehicleSaved ? 'Remove saved' : 'Save'} ${savedVehicleName}`}
+                            onClick={handleSaveVehicle}
+                          >
+                            <Bookmark size={16} fill={isVehicleSaved ? 'currentColor' : 'none'} aria-hidden="true" />
+                          </button>
+                        </span>
                         {listingDetails.length > 0 && (
                           <span className="market-snapshot__local-deal-identifiers">
                             {listingDetails.join(' · ')}
@@ -3584,12 +3642,35 @@ const MarketIntelligenceSnapshot = ({
                           </button>
                         </div>
                       </span>
-                      <strong className="market-snapshot__local-deal-price" role="cell" data-label="Asking price">{formatPrice(match.unit.price)}</strong>
+                      <strong className="market-snapshot__local-deal-price" role="cell" data-label="Asking price">
+                        <a
+                          href={listingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open listing for ${getVehicleMatchTitle(match)} at ${match.dealer.name}`}
+                        >
+                          {formatPrice(match.unit.price)}
+                        </a>
+                      </strong>
                       <span className="market-snapshot__local-deal-msrp" role="cell" data-label={isUsed ? 'Mileage' : 'Reported MSRP'}>
                         {isUsed ? formatMileageValue(match.unit.mileage) : match.unit.msrp && match.unit.msrp > 0 ? formatPrice(match.unit.msrp) : 'MSRP not reported'}
                       </span>
                       <strong className={`market-snapshot__local-deal-discount${!hasPriceReference ? ' market-snapshot__local-deal-discount--empty' : ''}${savings < 0 ? ' market-snapshot__local-deal-discount--over' : ''}`} role="cell" data-label="Price context">
                         {getMatchPriceContext(match, market.averagePrice)}
+                        <span
+                          className="market-snapshot__local-deal-verdict"
+                          data-tone={comparableTone}
+                          title={hasReadyComparablePrice ? `Compared with ${comparablePrice.count} similar listings; ${comparablePrice.scopeLabel}.` : undefined}
+                        >
+                          <span className="market-snapshot__local-deal-verdict-label">{comparableLabel}</span>
+                          <span className="market-snapshot__local-deal-verdict-evidence">{comparableEvidence}</span>
+                          {hasReadyComparablePrice && (
+                            <span className="market-snapshot__local-deal-verdict-evidence">
+                              {comparablePrice.count} similar {comparablePrice.count === 1 ? 'listing' : 'listings'}
+                            </span>
+                          )}
+                          {comparisonLimit && <span className="market-snapshot__local-deal-verdict-limit">{comparisonLimit}</span>}
+                        </span>
                       </strong>
                       <span className="market-snapshot__local-deal-compare-cell" role="cell">
                         <button
@@ -3982,6 +4063,13 @@ const MarketIntelligenceSnapshot = ({
       </div>
     </section>
 
+    <SignInToSaveModal
+      isOpen={showSaveSignInModal}
+      onClose={() => setShowSaveSignInModal(false)}
+      itemType="vehicle"
+      itemName={savedVehicleName}
+      itemImage={vehicle.image}
+    />
     {mobileFilterDrawer}
     </>
   );
