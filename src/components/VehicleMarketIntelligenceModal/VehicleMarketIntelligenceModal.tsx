@@ -11,7 +11,7 @@ import { Button } from '../Button';
 import { Tabs, type TabItem } from '../Tabs';
 import MarketIntelligenceSnapshot from '../MarketIntelligenceSnapshot';
 import SimilarLocalModels from '../SimilarLocalModels/SimilarLocalModels';
-import TrimPriceByTrim, { type TrimPriceRange } from './TrimPriceByTrim';
+import TrimPriceByTrim, { type TrimConfigurationRange, type TrimPriceRange } from './TrimPriceByTrim';
 import { formatPrice, type DealerWithScore, type VehicleInventoryItem } from '../../services/dealerService';
 import {
   getVehicleMarketInventory,
@@ -145,7 +145,7 @@ const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, price
     ...(listingDetails.length ? [''] : []),
     ...(pricesByTrim.length
       ? [
-          `Local asking prices by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model} (${condition}):`,
+          `Local asking prices by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model} (${condition}). These trim totals may include different reported equipment; use the Prices by trim section for feature-matched comparisons:`,
           ...pricesByTrim.map((item) => `${item.trim}: low ${formatPrice(item.minimum)}, median ${formatPrice(item.median)}, high ${formatPrice(item.maximum)}; price distribution ${item.lowerQuarterCount} lower-quarter, ${item.middleHalfCount} middle-half, ${item.upperQuarterCount} upper-quarter listings (${item.listingCount} listings across ${item.dealerCount} dealers; lowest ask at ${item.dealerName})`),
           '',
         ]
@@ -185,7 +185,7 @@ const DealerVisitChecklist = ({ vehicle, condition, location, radiusMiles, price
         <section className="market-intelligence-modal__trim-prices" aria-label={`Local asking price range by trim for ${vehicle.year} ${vehicle.make} ${vehicle.model}`}>
           <div>
             <h5>Local price range by trim</h5>
-            <p>Ask prices and listing counts by price tier for matching {condition} vehicles within {radiusMiles} miles of {location.zipCode ? `ZIP ${location.zipCode}` : location.label}.</p>
+            <p>Ask prices and listing counts by price tier for matching {condition} vehicles within {radiusMiles} miles of {location.zipCode ? `ZIP ${location.zipCode}` : location.label}. These trim totals can mix equipment; <a href="#market-intelligence-trim-prices">compare the same reported feature lists</a> in Prices by trim.</p>
           </div>
           <ul>
             {pricesByTrim.map((item) => (
@@ -612,8 +612,23 @@ const VehicleMarketIntelligenceModal = ({
           comparison: 'Local averages can reflect a different mix of trims and equipment; incentives and fees are separate.'
         }] : []),
       ], [averageReportedMileage, marketData]);
-  const trimPriceRanges = useMemo<TrimPriceRange[]>(() => {
-    const pricesByTrim = new Map<string, { trim: string; prices: number[]; dealerIds: Set<string>; dealerName: string; minimum: number }>();
+  const { trimPriceRanges, trimConfigurations } = useMemo(() => {
+    const pricesByTrim = new Map<string, {
+      trim: string;
+      prices: number[];
+      dealerIds: Set<string>;
+      dealerName: string;
+      minimum: number;
+      configurationKeys: Set<string>;
+      missingFeatureCount: number;
+    }>();
+    const configurationGroups = new Map<string, {
+      key: string;
+      trim: string;
+      features: string[];
+      prices: number[];
+      dealerIds: Set<string>;
+    }>();
     marketData.listings.forEach(({ dealer, unit }) => {
       if (
         unit.year !== Number(vehicle.year)
@@ -625,25 +640,73 @@ const VehicleMarketIntelligenceModal = ({
 
       const trim = unit.trim.trim() || 'Trim not reported';
       const key = trim.toLowerCase();
-      const current = pricesByTrim.get(key) ?? { trim, prices: [], dealerIds: new Set<string>(), dealerName: dealer.name, minimum: unit.price };
+      const current = pricesByTrim.get(key) ?? {
+        trim,
+        prices: [],
+        dealerIds: new Set<string>(),
+        dealerName: dealer.name,
+        minimum: unit.price,
+        configurationKeys: new Set<string>(),
+        missingFeatureCount: 0,
+      };
       current.prices.push(unit.price);
       current.dealerIds.add(dealer.id);
       if (unit.price < current.minimum) {
         current.minimum = unit.price;
         current.dealerName = dealer.name;
       }
+
+      const reportedFeatures = new Map<string, string>();
+      unit.vehicleFeatures?.forEach(({ items }) => items.forEach((item) => {
+        const label = item.trim().replace(/\s+/g, ' ');
+        const normalized = label.normalize('NFKC').toLocaleLowerCase();
+        if (normalized) reportedFeatures.set(normalized, label);
+      }));
+      const canonicalFeatures = [...reportedFeatures.entries()].sort(([left], [right]) => left.localeCompare(right));
+      if (canonicalFeatures.length === 0) {
+        current.missingFeatureCount += 1;
+      } else {
+        const signature = JSON.stringify([key, canonicalFeatures.map(([normalized]) => normalized)]);
+        const configuration = configurationGroups.get(signature) ?? {
+          key: signature,
+          trim,
+          features: canonicalFeatures.map(([, label]) => label),
+          prices: [],
+          dealerIds: new Set<string>(),
+        };
+        configuration.prices.push(unit.price);
+        configuration.dealerIds.add(dealer.id);
+        configurationGroups.set(signature, configuration);
+        current.configurationKeys.add(signature);
+      }
       pricesByTrim.set(key, current);
     });
 
-    return [...pricesByTrim.values()]
-      .map(({ trim, prices, dealerIds, dealerName }) => {
+    const getMedian = (values: number[]) => {
+      const middle = Math.floor(values.length / 2);
+      return values.length % 2 === 0
+        ? Math.round((values[middle - 1] + values[middle]) / 2)
+        : values[middle];
+    };
+    const trimConfigurations: TrimConfigurationRange[] = [...configurationGroups.values()]
+      .map(({ key, trim, features, prices, dealerIds }) => {
         const orderedPrices = [...prices].sort((a, b) => a - b);
-        const getMedian = (values: number[]) => {
-          const middle = Math.floor(values.length / 2);
-          return values.length % 2 === 0
-            ? Math.round((values[middle - 1] + values[middle]) / 2)
-            : values[middle];
+        return {
+          key,
+          trim,
+          features,
+          minimum: orderedPrices[0],
+          median: getMedian(orderedPrices),
+          maximum: orderedPrices[orderedPrices.length - 1],
+          listingCount: orderedPrices.length,
+          dealerCount: dealerIds.size,
         };
+      })
+      .sort((left, right) => right.listingCount - left.listingCount || left.trim.localeCompare(right.trim));
+
+    const trimPriceRanges: TrimPriceRange[] = [...pricesByTrim.values()]
+      .map(({ trim, prices, dealerIds, dealerName, configurationKeys, missingFeatureCount }) => {
+        const orderedPrices = [...prices].sort((a, b) => a - b);
         const median = getMedian(orderedPrices);
         const lowerQuarterCount = Math.ceil(orderedPrices.length * 0.25);
         const upperQuarterCount = Math.min(lowerQuarterCount, orderedPrices.length - lowerQuarterCount);
@@ -658,9 +721,12 @@ const VehicleMarketIntelligenceModal = ({
           lowerQuarterCount,
           middleHalfCount: orderedPrices.length - lowerQuarterCount - upperQuarterCount,
           upperQuarterCount,
+          configurationCount: configurationKeys.size,
+          missingFeatureCount,
         };
       })
       .sort((left, right) => right.listingCount - left.listingCount || left.trim.localeCompare(right.trim));
+    return { trimPriceRanges, trimConfigurations };
   }, [marketData.listings, vehicle.make, vehicle.model, vehicle.year]);
   const bestPricesByTrim = marketData.isLive ? trimPriceRanges : [];
   const conditionToggleCounts = liveInventoryStatus === 'loading' || liveInventoryStatus === 'error'
@@ -1125,6 +1191,7 @@ const VehicleMarketIntelligenceModal = ({
             condition={marketData.condition}
             isLive={marketData.isLive}
             ranges={trimPriceRanges}
+            configurations={trimConfigurations}
           />
             </div>
           </div>

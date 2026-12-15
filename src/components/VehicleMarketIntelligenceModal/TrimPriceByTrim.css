@@ -53,6 +53,252 @@
   gap: 7px;
 }
 
+.trim-price-by-trim__trim-toggle {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #202428;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+
+.trim-price-by-trim__trim-toggle:hover {
+  color: #174f73;
+}
+
+.trim-price-by-trim__trim-toggle:focus-visible,
+.trim-price-by-trim__compare-toggle:focus-visible,
+.trim-price-by-trim__clear-compare:focus-visible {
+  outline: 2px solid #1b5f8a;
+  outline-offset: 2px;
+}
+
+.trim-price-by-trim__configuration-count {
+  margin-left: 4px;
+  color: #626970;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.trim-price-by-trim__chevron--open {
+  transform: rotate(180deg);
+}
+
+.trim-price-by-trim__configuration-row > td {
+  padding: 0 !important;
+  background: #f5f7f8;
+  text-align: left;
+}
+
+.trim-price-by-trim__configuration-panel {
+  padding: 18px 20px 16px;
+  border-top: 1px solid #dfe4e8;
+}
+
+.trim-price-by-trim__configuration-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.trim-price-by-trim__configuration-heading h4,
+.trim-price-by-trim__comparison h5 {
+  margin: 0;
+  color: #202428;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.trim-price-by-trim__configuration-heading p {
+  margin: 3px 0 0;
+  color: #565d62;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.trim-price-by-trim__configuration-heading > span {
+  align-self: center;
+  color: #174f73;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trim-price-by-trim__configuration-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #d6dce1;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.trim-price-by-trim__configuration-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #24282c;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.trim-price-by-trim__configuration-table th,
+.trim-price-by-trim__configuration-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4e8eb;
+  font-size: 13px;
+  vertical-align: top;
+}
+
+.trim-price-by-trim__configuration-table thead th {
+  background: #f5f7f8;
+  color: #50565b;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trim-price-by-trim__configuration-table th:first-child,
+.trim-price-by-trim__configuration-table td:first-child {
+  text-align: left;
+}
+
+.trim-price-by-trim__configuration-table tbody tr:last-child th,
+.trim-price-by-trim__configuration-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.trim-price-by-trim__configuration-table tbody th {
+  min-width: 260px;
+  color: #202428;
+  font-weight: 500;
+}
+
+.trim-price-by-trim__configuration-selected {
+  background: #eaf2f8;
+}
+
+.trim-price-by-trim__feature-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trim-price-by-trim__feature-list li {
+  padding: 3px 7px;
+  border: 1px solid #dfe4e8;
+  border-radius: 4px;
+  background: #f5f7f8;
+  color: #343a40;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.trim-price-by-trim__feature-list li.trim-price-by-trim__feature--different {
+  border-color: #1b5f8a;
+  background: #eaf2f8;
+  color: #154d70;
+  font-weight: 700;
+}
+
+.trim-price-by-trim__difference-label {
+  display: block;
+  margin-bottom: 5px;
+  color: #174f73;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.trim-price-by-trim__sample-note {
+  display: inline-block;
+  margin-top: 6px;
+  color: #626970;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.trim-price-by-trim__compare-toggle,
+.trim-price-by-trim__clear-compare {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border: 1px solid #b8c5ce;
+  border-radius: 4px;
+  background: #fff;
+  color: #175f8b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trim-price-by-trim__compare-toggle:hover,
+.trim-price-by-trim__compare-toggle[aria-pressed='true'] {
+  border-color: #1b5f8a;
+  background: #1b5f8a;
+  color: #fff;
+}
+
+.trim-price-by-trim__compare-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.trim-price-by-trim__comparison {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #c6d2dc;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.trim-price-by-trim__comparison p {
+  margin: 6px 0 0;
+  color: #42494f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.trim-price-by-trim__comparison .trim-price-by-trim__difference-key {
+  margin-top: 4px;
+  color: #626970;
+  font-size: 12px;
+}
+
+.trim-price-by-trim__clear-compare {
+  margin-top: 8px;
+}
+
+.trim-price-by-trim__missing-note,
+.trim-price-by-trim__configuration-empty {
+  margin: 10px 0 0;
+  color: #565d62;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.trim-price-by-trim__sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .trim-price-by-trim__tooltip-wrap {
   position: relative;
   display: inline-flex;
@@ -243,6 +489,43 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 12px;
+  }
+
+  .trim-price-by-trim__table tbody tr.trim-price-by-trim__configuration-row {
+    display: block;
+    padding: 0;
+  }
+
+  .trim-price-by-trim__configuration-row > td {
+    display: block !important;
+    padding: 0 !important;
+  }
+
+  .trim-price-by-trim__configuration-panel {
+    padding: 14px 10px;
+  }
+
+  .trim-price-by-trim__configuration-heading {
+    align-items: flex-start;
+  }
+
+  .trim-price-by-trim__configuration-table {
+    min-width: 720px;
+  }
+
+  .trim-price-by-trim__configuration-table th,
+  .trim-price-by-trim__configuration-table td {
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  .trim-price-by-trim__trim-toggle {
+    flex-wrap: wrap;
+  }
+
+  .trim-price-by-trim__configuration-count {
+    flex-basis: 100%;
+    margin-left: 23px;
   }
 
   .trim-price-by-trim__table tbody th,
