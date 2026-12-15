@@ -852,7 +852,7 @@
   width: 100%;
   max-width: var(--max-width-container);
   margin: 0 auto;
-  padding: var(--spacing-2) 0;
+  padding: var(--spacing-2) var(--spacing-6);
   overflow-x: auto;
   background: var(--color-white);
   border-bottom: 1px solid var(--color-gray-200);
@@ -871,6 +871,10 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   text-decoration: none;
+}
+
+.market-intelligence-modal__section-nav a:first-child {
+  padding-inline-start: 0;
 }
 
 .market-intelligence-modal__section-nav a:hover,

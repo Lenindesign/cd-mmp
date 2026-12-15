@@ -19,6 +19,29 @@ const LocalMarketHubMethodologyPage = () => {
           {' '}Asking prices and availability can change. Contact the seller to confirm the vehicle and request a complete out-the-door quote.
         </p>
 
+        <section className="local-hub-methodology__stats" aria-labelledby="local-hub-methodology-stats-title">
+          <h2 id="local-hub-methodology-stats-title">What the market statistics mean</h2>
+          <p className="local-hub-methodology__stats-intro">The snapshot at the top of the Hub describes the listings returned for the current vehicle, condition, ZIP code, radius, and filters.</p>
+          <div className="local-hub-methodology__stats-grid">
+            <article>
+              <h3>Matching listings and dealers</h3>
+              <p>Listings count the returned vehicles that match your search. Dealers count each seller once when it has at least one matching vehicle. Coverage may be partial if the inventory feed returns only some results.</p>
+            </article>
+            <article>
+              <h3>Lowest, median, and highest asking price</h3>
+              <p>These use the listed prices of matching vehicles. The median is the middle price after sorting the listings; asking prices are not completed sale prices.</p>
+            </article>
+            <article>
+              <h3>Average days on lot</h3>
+              <p>This averages reported days on lot for matching listings with a positive days-on-lot value. Listings without a reported value are left out.</p>
+            </article>
+            <article>
+              <h3>Price gap vs. average ask</h3>
+              <p>This compares the lowest current asking price with the average asking price in the same result set. It is a reference for comparison, not guaranteed savings or a prediction of your final price.</p>
+            </article>
+          </div>
+        </section>
+
         <section className="local-hub-methodology__tour" aria-labelledby="local-hub-methodology-tour-title">
           <div className="local-hub-methodology__tour-heading">
             <p className="local-hub-methodology__eyebrow">A tour of the Hub</p>

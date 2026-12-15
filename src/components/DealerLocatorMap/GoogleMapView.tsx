@@ -75,7 +75,8 @@ const MapContent = ({
   activeMapSelection,
   vehicleName,
   searchRadiusMiles,
-}: Omit<GoogleMapViewProps, 'apiKey'>) => {
+  onMapReady,
+}: Omit<GoogleMapViewProps, 'apiKey'> & { onMapReady: () => void }) => {
   const map = useMap();
   const mapsLibrary = useMapsLibrary('maps');
   const radiusCenter = searchCenter ?? center;
@@ -99,6 +100,16 @@ const MapContent = ({
   }), [dealers, resolvedLocations]);
 
   const selectedMapDealer = mapDealers.find((dealer) => dealer.id === selectedDealerId);
+
+  useEffect(() => {
+    if (!map) return undefined;
+    const tilesListener = map.addListener('tilesloaded', onMapReady);
+    const idleListener = map.addListener('idle', onMapReady);
+    return () => {
+      tilesListener.remove();
+      idleListener.remove();
+    };
+  }, [map, onMapReady]);
 
   useEffect(() => {
     if (!map || !mapsLibrary || !searchRadiusMiles) return undefined;
@@ -240,8 +251,26 @@ const GoogleMapView = ({
   const mapViewRef = useRef<HTMLDivElement>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [isMapReady, setIsMapReady] = useState(false);
+  const [isMapLoadingSlow, setIsMapLoadingSlow] = useState(false);
+  const [mapRetryKey, setMapRetryKey] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const markMapReady = useCallback(() => {
+    setIsMapReady(true);
+    setIsMapLoadingSlow(false);
+  }, []);
+  const retryMap = useCallback(() => {
+    setMapError(null);
+    setIsMapReady(false);
+    setIsMapLoadingSlow(false);
+    setMapRetryKey((current) => current + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!apiKey || isMapReady || mapError) return undefined;
+    const timeout = window.setTimeout(() => setIsMapLoadingSlow(true), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [apiKey, isMapReady, mapError, mapRetryKey]);
   const inlineSidebar = showInlineSidebar && sidebarContent ? (
     <aside className="google-map-view__sidebar" aria-label={sidebarTitle}>
       <div className="google-map-view__sidebar-header">
@@ -347,7 +376,8 @@ const GoogleMapView = ({
         <div className="google-map-view__map-area">
           <div className="google-map-view__error-message" role="alert">
             <strong>Map unavailable right now</strong>
-            <p>Switch to List to browse nearby dealers and their available vehicles.</p>
+            <p>Google Maps did not respond. You can retry or browse nearby dealers in the list.</p>
+            <button type="button" className="google-map-view__retry" onClick={retryMap}>Retry map</button>
           </div>
         </div>
       </div>
@@ -359,20 +389,21 @@ const GoogleMapView = ({
       {inlineSidebar}
       {inlineDetailSidebar}
       <div className="google-map-view__map-area">
-      <APIProvider 
+      <APIProvider
+        key={mapRetryKey}
         apiKey={apiKey}
         libraries={['places', 'marker']}
-        onLoad={() => console.log('Google Maps API loaded')}
         onError={(error) => {
           console.error('Google Maps API failed to load:', error);
           setMapError('Google Maps could not be loaded.');
         }}
       >
         <Map
+          key={mapRetryKey}
           defaultCenter={center}
           defaultZoom={11}
           styles={MAP_STYLES}
-          reuseMaps
+          reuseMaps={mapRetryKey === 0}
           gestureHandling="greedy"
           disableDefaultUI={false}
           zoomControl={true}
@@ -380,7 +411,7 @@ const GoogleMapView = ({
           streetViewControl={false}
           fullscreenControl={true}
           className="google-map-view__map"
-          onTilesLoaded={() => setIsMapReady(true)}
+          onTilesLoaded={markMapReady}
         >
           <MapContent
             dealers={dealers}
@@ -395,14 +426,18 @@ const GoogleMapView = ({
             activeMapSelection={activeMapSelection}
             vehicleName={vehicleName}
             searchRadiusMiles={searchRadiusMiles}
+            onMapReady={markMapReady}
           />
         </Map>
       </APIProvider>
       {!isMapReady && (
-        <div className="google-map-view__loading" role="status" aria-live="polite">
-          <span className="google-map-view__loading-spinner" aria-hidden="true" />
-          <span>Loading map…</span>
-          <span className="google-map-view__loading-note">You can browse dealers in the list while it loads.</span>
+        <div className={`google-map-view__loading${isMapLoadingSlow ? ' google-map-view__loading--slow' : ''}`} role={isMapLoadingSlow ? 'alert' : 'status'} aria-live="polite">
+          {!isMapLoadingSlow && <span className="google-map-view__loading-spinner" aria-hidden="true" />}
+          <strong>{isMapLoadingSlow ? 'Map is taking longer than expected' : 'Loading map…'}</strong>
+          <span className="google-map-view__loading-note">
+            {isMapLoadingSlow ? 'Google Maps may be delayed. Retry the map or browse dealers in the list.' : 'You can browse dealers in the list while it loads.'}
+          </span>
+          {isMapLoadingSlow && <button type="button" className="google-map-view__retry" onClick={retryMap}>Retry map</button>}
         </div>
       )}
       </div>
