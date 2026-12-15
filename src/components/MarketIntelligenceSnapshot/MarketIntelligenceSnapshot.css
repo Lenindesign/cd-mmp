@@ -2334,18 +2334,6 @@
   border-right: 9px solid var(--color-white);
 }
 
-.market-snapshot__inventory-chart-card--viewport-positioned {
-  top: var(--chart-card-top);
-  max-height: var(--chart-card-max-height);
-  transform: none;
-}
-
-.market-snapshot__inventory-chart-card--viewport-positioned::after {
-  top: var(--chart-arrow-top);
-  bottom: auto;
-  transform: translateY(-50%);
-}
-
 .market-snapshot__inventory-chart-card.dealer-info-window__content {
   min-width: 0;
   max-width: 280px;
