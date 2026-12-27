@@ -30,7 +30,7 @@ import SignInToSaveModal from '../SignInToSaveModal';
 import './MarketIntelligenceSnapshot.css';
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-const LOCAL_INVENTORY_VIEW_STORAGE_KEY = 'cd-mmp-local-inventory-view';
+const LOCAL_INVENTORY_VIEW_STORAGE_KEY = 'cd-mmp-local-inventory-view-v2';
 
 interface MarketIntelligenceSnapshotProps {
   vehicle: Vehicle;
@@ -749,23 +749,23 @@ const MarketIntelligenceSnapshot = ({
   const mobileFilterTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileFilterCloseRef = useRef<HTMLButtonElement>(null);
   const mobileFilterDrawerRef = useRef<HTMLDivElement>(null);
-  const [activeModalView, setActiveModalView] = useState<'overview' | 'listings' | 'chart' | 'map'>(() => {
+  const [activeModalView, setActiveModalView] = useState<'overview' | 'listings' | 'chart' | 'map' | 'top-deals'>(() => {
     if (experience !== 'unified') return 'overview';
 
     if (typeof window !== 'undefined') {
       try {
         const savedView = window.sessionStorage.getItem(LOCAL_INVENTORY_VIEW_STORAGE_KEY);
-        if (savedView === 'listings' || savedView === 'map') return savedView;
+        if (savedView === 'listings' || savedView === 'map' || savedView === 'top-deals') return savedView;
       } catch {
         // Keep the default usable when browser storage is unavailable.
       }
     }
 
-    return 'listings';
+    return 'top-deals';
   });
   const [hasMountedMap, setHasMountedMap] = useState(() => experience === 'unified' || activeModalView === 'map');
 
-  const setActiveLocalInventoryView = (view: 'listings' | 'map') => {
+  const setActiveLocalInventoryView = (view: 'top-deals' | 'listings' | 'map') => {
     try {
       window.sessionStorage.setItem(LOCAL_INVENTORY_VIEW_STORAGE_KEY, view);
     } catch {
@@ -785,6 +785,8 @@ const MarketIntelligenceSnapshot = ({
     setSelectedListDealerId(requestedDealerId);
   }, [requestedDealerId]);
   const [expandedLocalDealKey, setExpandedLocalDealKey] = useState<string | null>(null);
+  const [activeTopDealIndex, setActiveTopDealIndex] = useState(0);
+  const [showTopDealReason, setShowTopDealReason] = useState(false);
   const [activeMapSelection, setActiveMapSelection] = useState<{ dealerId: string; listingIndex: number } | null>(null);
   const handleActiveMapListingChange = useCallback((dealerId: string, listingIndex: number) => {
     setActiveMapSelection((current) => (
@@ -1667,6 +1669,13 @@ const MarketIntelligenceSnapshot = ({
     ? sortedLocalMatches.filter((match) => match.dealer.id === selectedListDealerId)
     : sortedLocalMatches;
   const visibleLocalMatches = listLocalMatches;
+  const topDealMatches = [...sortedLocalMatches]
+    .filter((match) => Boolean(match.unit.imageUrl || match.unit.imageUrls?.some(Boolean)))
+    .sort((a, b) => compareMarketValueMatches(a, b, market.condition, market.dataSource))
+    .slice(0, 5);
+  const activeTopDeal = topDealMatches.length
+    ? topDealMatches[Math.min(activeTopDealIndex, topDealMatches.length - 1)]
+    : undefined;
   const chartMetricLabel = isUsed ? 'Mileage' : 'Reported MSRP gap';
   const chartMetricValues = sortedLocalMatches
     .map((match) => isUsed ? match.unit.mileage : (match.unit.msrp && match.unit.msrp > 0 ? match.unit.msrp - match.unit.price : undefined))
@@ -2017,6 +2026,115 @@ const MarketIntelligenceSnapshot = ({
     if (sidebar) sidebar.scrollTop = 0;
   }, [idPrefix, selectedMapDealerId]);
 
+  const photoGalleryPortal = (
+    isChartGalleryOpen && activeGalleryMatch && activeChartImages.length > 0 && createPortal(
+                    <div
+                      className="dealer-photo-gallery"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={`${getVehicleMatchTitle(activeGalleryMatch)} photo gallery`}
+                      onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) closeChartGallery();
+                      }}
+                    >
+                      <button ref={chartGalleryCloseRef} type="button" className="dealer-photo-gallery__close" onClick={closeChartGallery} aria-label="Close photo gallery">
+                        <X size={22} aria-hidden="true" />
+                      </button>
+                      <div className="dealer-photo-gallery__vehicle-bar">
+                        <div className="dealer-photo-gallery__vehicle-info">
+                          <strong>{getVehicleMatchTitle(activeGalleryMatch)}</strong>
+                          <div className="dealer-photo-gallery__dealer-row">
+                            <span>{activeGalleryMatch.dealer.name}</span>
+                            {chartGalleryListings.length > 1 && (
+                              <div className="dealer-photo-gallery__listing-switcher" aria-label="Browse vehicle listings">
+                                <button
+                                  type="button"
+                                  onClick={() => changeActiveChartListing(-1)}
+                                  disabled={activeChartGalleryListingIndex <= 0}
+                                  aria-label="Previous vehicle at this dealer"
+                                >
+                                  <ChevronLeft size={16} aria-hidden="true" />
+                                </button>
+                                <span aria-live="polite">Vehicle {activeChartGalleryListingIndex + 1} of {chartGalleryListings.length}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => changeActiveChartListing(1)}
+                                  disabled={activeChartGalleryListingIndex < 0 || activeChartGalleryListingIndex >= chartGalleryListings.length - 1}
+                                  aria-label="Next vehicle at this dealer"
+                                >
+                                  <ChevronRight size={16} aria-hidden="true" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          <div className="dealer-photo-gallery__vehicle-meta">
+                            <span>{formatPrice(activeGalleryMatch.unit.price)}</span>
+                            <span>{activeGalleryMatch.unit.isNew ? 'New vehicle' : formatMileageValue(activeGalleryMatch.unit.mileage)}</span>
+                            {activeGalleryMatch.unit.daysOnLot !== undefined && <span>{activeGalleryMatch.unit.daysOnLot} days on lot</span>}
+                            <span aria-live="polite">{activeChartImageIndex + 1} of {activeChartImages.length} photos</span>
+                          </div>
+                          <a className="dealer-photo-gallery__listing-link" href={getListingUrl(activeGalleryMatch)} target="_blank" rel="noopener noreferrer">
+                            Open this listing
+                          </a>
+                        </div>
+                      </div>
+                      <div className="dealer-photo-gallery__stage">
+                        {activeChartImages.length > 1 && (
+                          <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--prev" onClick={() => changeActiveChartImage(-1)} aria-label="Previous photo">
+                            <ChevronLeft size={28} aria-hidden="true" />
+                          </button>
+                        )}
+                        {hasActiveChartImageError ? (
+                          <p className="dealer-photo-gallery__missing" role="status">Photo unavailable</p>
+                        ) : (
+                          <img
+                            className="dealer-photo-gallery__image"
+                            src={activeChartImageUrl}
+                            alt={`${getVehicleMatchTitle(activeGalleryMatch)} photo ${activeChartImageIndex + 1}`}
+                            onError={() => setHasActiveChartImageError(true)}
+                          />
+                        )}
+                        {activeChartImages.length > 1 && (
+                          <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--next" onClick={() => changeActiveChartImage(1)} aria-label="Next photo">
+                            <ChevronRight size={28} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                      {activeChartImages.length > 1 && (
+                        <div className="dealer-photo-gallery__thumbnails" aria-label="Choose a photo">
+                          {activeChartImages.map((imageUrl, index) => (
+                            <button
+                              key={`${imageUrl}-${index}`}
+                              ref={index === activeChartImageIndex ? activeChartThumbnailRef : undefined}
+                              type="button"
+                              className={`dealer-photo-gallery__thumbnail${index === activeChartImageIndex ? ' dealer-photo-gallery__thumbnail--active' : ''}`}
+                              onClick={() => {
+                                setHasActiveChartImageError(false);
+                                setActiveChartImageIndex(index);
+                              }}
+                              aria-label={`Show photo ${index + 1}`}
+                              aria-current={index === activeChartImageIndex ? 'true' : undefined}
+                            >
+                              {failedChartThumbnailIndexes.includes(index) ? (
+                                <span className="dealer-photo-gallery__thumbnail-missing">Photo unavailable</span>
+                              ) : (
+                                <img
+                                  src={imageUrl}
+                                  alt=""
+                                  onError={() => setFailedChartThumbnailIndexes((current) => (
+                                    current.includes(index) ? current : [...current, index]
+                                  ))}
+                                />
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>,
+                    document.body,
+                  )
+  );
+
   const inventoryChart = (
                 <section id={`${idPrefix}-inventory-chart`} className="market-snapshot__inventory-chart" aria-labelledby={`${idPrefix}-inventory-chart-title`}>
                   <div className="market-snapshot__inventory-chart-heading">
@@ -2360,117 +2478,20 @@ const MarketIntelligenceSnapshot = ({
                       ? `Lower asking prices appear to the left; lower vehicle mileage appears near the bottom and is generally preferable. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because mileage was not reported. ` : ''}Price comparisons use local comparable asking prices, not sale prices.`
                       : `Lower asking prices appear to the left; positive MSRP gaps mean the asking price is below MSRP, and larger gaps are a stronger discount. Dots at $0 are listed at reported MSRP. ${listingsWithoutChartMetric > 0 ? `${listingsWithoutChartMetric} listings are omitted because MSRP was not reported. ` : ''}Available incentives can change the final price and are not included in this comparison.`}
                   </p>
-                  {isChartGalleryOpen && activeGalleryMatch && activeChartImages.length > 0 && createPortal(
-                    <div
-                      className="dealer-photo-gallery"
-                      role="dialog"
-                      aria-modal="true"
-                      aria-label={`${getVehicleMatchTitle(activeGalleryMatch)} photo gallery`}
-                      onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) closeChartGallery();
-                      }}
-                    >
-                      <button ref={chartGalleryCloseRef} type="button" className="dealer-photo-gallery__close" onClick={closeChartGallery} aria-label="Close photo gallery">
-                        <X size={22} aria-hidden="true" />
-                      </button>
-                      <div className="dealer-photo-gallery__vehicle-bar">
-                        <div className="dealer-photo-gallery__vehicle-info">
-                          <strong>{getVehicleMatchTitle(activeGalleryMatch)}</strong>
-                          <div className="dealer-photo-gallery__dealer-row">
-                            <span>{activeGalleryMatch.dealer.name}</span>
-                            {chartGalleryListings.length > 1 && (
-                              <div className="dealer-photo-gallery__listing-switcher" aria-label="Browse vehicle listings">
-                                <button
-                                  type="button"
-                                  onClick={() => changeActiveChartListing(-1)}
-                                  disabled={activeChartGalleryListingIndex <= 0}
-                                  aria-label="Previous vehicle at this dealer"
-                                >
-                                  <ChevronLeft size={16} aria-hidden="true" />
-                                </button>
-                                <span aria-live="polite">Vehicle {activeChartGalleryListingIndex + 1} of {chartGalleryListings.length}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => changeActiveChartListing(1)}
-                                  disabled={activeChartGalleryListingIndex < 0 || activeChartGalleryListingIndex >= chartGalleryListings.length - 1}
-                                  aria-label="Next vehicle at this dealer"
-                                >
-                                  <ChevronRight size={16} aria-hidden="true" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                          <div className="dealer-photo-gallery__vehicle-meta">
-                            <span>{formatPrice(activeGalleryMatch.unit.price)}</span>
-                            <span>{activeGalleryMatch.unit.isNew ? 'New vehicle' : formatMileageValue(activeGalleryMatch.unit.mileage)}</span>
-                            {activeGalleryMatch.unit.daysOnLot !== undefined && <span>{activeGalleryMatch.unit.daysOnLot} days on lot</span>}
-                            <span aria-live="polite">{activeChartImageIndex + 1} of {activeChartImages.length} photos</span>
-                          </div>
-                          <a className="dealer-photo-gallery__listing-link" href={getListingUrl(activeGalleryMatch)} target="_blank" rel="noopener noreferrer">
-                            Open this listing
-                          </a>
-                        </div>
-                      </div>
-                      <div className="dealer-photo-gallery__stage">
-                        {activeChartImages.length > 1 && (
-                          <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--prev" onClick={() => changeActiveChartImage(-1)} aria-label="Previous photo">
-                            <ChevronLeft size={28} aria-hidden="true" />
-                          </button>
-                        )}
-                        {hasActiveChartImageError ? (
-                          <p className="dealer-photo-gallery__missing" role="status">Photo unavailable</p>
-                        ) : (
-                          <img
-                            className="dealer-photo-gallery__image"
-                            src={activeChartImageUrl}
-                            alt={`${getVehicleMatchTitle(activeGalleryMatch)} photo ${activeChartImageIndex + 1}`}
-                            onError={() => setHasActiveChartImageError(true)}
-                          />
-                        )}
-                        {activeChartImages.length > 1 && (
-                          <button type="button" className="dealer-photo-gallery__nav dealer-photo-gallery__nav--next" onClick={() => changeActiveChartImage(1)} aria-label="Next photo">
-                            <ChevronRight size={28} aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                      {activeChartImages.length > 1 && (
-                        <div className="dealer-photo-gallery__thumbnails" aria-label="Choose a photo">
-                          {activeChartImages.map((imageUrl, index) => (
-                            <button
-                              key={`${imageUrl}-${index}`}
-                              ref={index === activeChartImageIndex ? activeChartThumbnailRef : undefined}
-                              type="button"
-                              className={`dealer-photo-gallery__thumbnail${index === activeChartImageIndex ? ' dealer-photo-gallery__thumbnail--active' : ''}`}
-                              onClick={() => {
-                                setHasActiveChartImageError(false);
-                                setActiveChartImageIndex(index);
-                              }}
-                              aria-label={`Show photo ${index + 1}`}
-                              aria-current={index === activeChartImageIndex ? 'true' : undefined}
-                            >
-                              {failedChartThumbnailIndexes.includes(index) ? (
-                                <span className="dealer-photo-gallery__thumbnail-missing">Photo unavailable</span>
-                              ) : (
-                                <img
-                                  src={imageUrl}
-                                  alt=""
-                                  onError={() => setFailedChartThumbnailIndexes((current) => (
-                                    current.includes(index) ? current : [...current, index]
-                                  ))}
-                                />
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>,
-                    document.body,
-                  )}
                 </section>
   );
 
   const renderLocalViewToggle = () => (
     <nav className="market-snapshot__modal-views market-snapshot__modal-views--unified market-snapshot__modal-views--toolbar ui-segmented-control" aria-label="Local inventory view">
+      <button
+        type="button"
+        aria-pressed={activeModalView === 'top-deals'}
+        className={activeModalView === 'top-deals' ? 'market-snapshot__modal-view--active' : undefined}
+        onClick={() => { setActiveLocalInventoryView('top-deals'); setActiveTopDealIndex(0); }}
+      >
+        <Award size={14} aria-hidden="true" />
+        <span>Top deals</span>
+      </button>
       <button
         type="button"
         aria-pressed={activeModalView === 'listings'}
@@ -2491,6 +2512,135 @@ const MarketIntelligenceSnapshot = ({
       </button>
     </nav>
   );
+
+  const renderTopDeals = () => {
+    if (isUnifiedSearchPending || isUnifiedSearchError) return renderLocalFilterEmptyState();
+    if (!activeTopDeal) {
+      return (
+        <section className="market-snapshot__top-deals" aria-labelledby={`${idPrefix}-top-deals-title`}>
+          <div className="market-snapshot__top-deals-heading">
+            <div>
+              <p className="market-snapshot__section-kicker">Best local deals</p>
+              <h3 id={`${idPrefix}-top-deals-title`}>No listing photos available</h3>
+              <p>All matching vehicles remain available in the full listing view.</p>
+            </div>
+            <button type="button" className="market-snapshot__top-deal-action" onClick={() => setActiveLocalInventoryView('listings')}>View listings</button>
+          </div>
+        </section>
+      );
+    }
+
+    const match = activeTopDeal;
+    const comparable = comparableAskingPrices.get(getLocalDealKey(match));
+    const isComparable = comparable?.status === 'ready';
+    const savings = isUsed ? market.averagePrice - match.unit.price : getDisplayMsrp(match) - match.unit.price;
+    const hasReportedMsrp = !isUsed && match.unit.msrp !== undefined && match.unit.msrp > 0;
+    const evidence = isComparable
+      ? comparable.gapFromMedian === undefined || comparable.gapFromMedian === 0
+        ? 'Near the local median asking price'
+        : comparable.gapFromMedian < 0
+          ? `${formatPrice(Math.abs(comparable.gapFromMedian))} below the local median`
+          : `${formatPrice(comparable.gapFromMedian)} above the local median`
+      : match.valueRankable
+        ? 'Ranked using reported price and vehicle details'
+        : 'Limited comparable data; confirm details with the dealer';
+    const rankLabel = `${Math.min(activeTopDealIndex + 1, topDealMatches.length)} of ${topDealMatches.length}`;
+    const listingUrl = getListingUrl(match);
+    const title = getVehicleMatchTitle(match);
+    const imageUrl = match.unit.imageUrls?.[0] ?? match.unit.imageUrl ?? '';
+
+    return (
+      <section className="market-snapshot__top-deals" aria-labelledby={`${idPrefix}-top-deals-title`}>
+        <div className="market-snapshot__top-deals-heading">
+          <div>
+            <p className="market-snapshot__section-kicker">Best local deals with photos</p>
+            <h3 id={`${idPrefix}-top-deals-title`}>Top deals to start with</h3>
+            <p>Up to five photo-backed deals, ranked from your current search and filters. All matching vehicles remain in List and Map.</p>
+          </div>
+        </div>
+        <article className="market-snapshot__top-deal-card" aria-label={`Top deal ${rankLabel}: ${title} at ${match.dealer.name}`}>
+          <div className="market-snapshot__top-deal-photo">
+            {imageUrl ? (
+              <button
+                type="button"
+                className="market-snapshot__top-deal-photo-open"
+                aria-label={`Open photo gallery for ${title} at ${match.dealer.name}`}
+                onClick={(event) => {
+                  chartGalleryReturnFocusRef.current = event.currentTarget;
+                  setLocalGalleryMatchOverride(match);
+                  setActiveInventoryChartDealKey(getLocalDealKey(match));
+                  setActiveChartImageIndex(0);
+                  setHasActiveChartImageError(false);
+                  setIsChartGalleryOpen(true);
+                }}
+              >
+                <OptimizedImage src={imageUrl} alt={`${title} at ${match.dealer.name}`} aspectRatio="16/7" />
+              </button>
+            ) : <p role="img" aria-label="Listing photo unavailable">Photo unavailable</p>}
+            <button
+              type="button"
+              className="market-snapshot__top-deal-photo-nav market-snapshot__top-deal-photo-nav--previous"
+              aria-label="Previous deal"
+              disabled={activeTopDealIndex <= 0}
+              onClick={() => { setActiveTopDealIndex((index) => Math.max(0, index - 1)); setShowTopDealReason(false); }}
+            >
+              <ChevronLeft size={22} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="market-snapshot__top-deal-photo-nav market-snapshot__top-deal-photo-nav--next"
+              aria-label="Next deal"
+              disabled={activeTopDealIndex >= topDealMatches.length - 1}
+              onClick={() => { setActiveTopDealIndex((index) => Math.min(topDealMatches.length - 1, index + 1)); setShowTopDealReason(false); }}
+            >
+              <ChevronRight size={22} aria-hidden="true" />
+            </button>
+            <span className="market-snapshot__top-deal-photo-count" aria-live="polite">{rankLabel}</span>
+          </div>
+          <div className="market-snapshot__top-deal-content">
+            <div className="market-snapshot__top-deal-title-row">
+              <div>
+                <span className="market-snapshot__top-deal-rank">Deal {rankLabel}</span>
+                <h4>{title}</h4>
+                <p>{match.dealer.name}{match.dealer.distance !== undefined ? ` · ${match.dealer.distance.toFixed(1)} mi away` : ''}</p>
+              </div>
+              <strong className="market-snapshot__top-deal-price">{formatPrice(match.unit.price)}</strong>
+            </div>
+            <div className="market-snapshot__top-deal-footer">
+              <div className="market-snapshot__top-deal-highlights" aria-label="Deal highlights">
+                <span>{evidence}</span>
+                {hasReportedMsrp && savings > 0 && <span>{formatPrice(savings)} below reported MSRP</span>}
+                {isUsed && match.unit.mileage !== undefined && <span>{match.unit.mileage.toLocaleString()} miles</span>}
+                {match.unit.daysOnLot !== undefined && <span>{match.unit.daysOnLot} days on lot</span>}
+              </div>
+              <div className="market-snapshot__top-deal-actions">
+                <a href={listingUrl} target="_blank" rel="noopener noreferrer">View listing</a>
+                <button type="button" onClick={() => toggleCompareLocalMatch(match)} disabled={!isLocalMatchCompared(match) && compareLocalMatches.length >= 3}>
+                  {isLocalMatchCompared(match) ? 'Remove from compare' : 'Compare'}
+                </button>
+                <button
+                  type="button"
+                  className="market-snapshot__top-deal-why-toggle"
+                  aria-expanded={showTopDealReason}
+                  onClick={() => setShowTopDealReason((shown) => !shown)}
+                >
+                  {showTopDealReason ? 'Hide why' : 'Why this deal?'}
+                </button>
+              </div>
+            </div>
+            {showTopDealReason && (
+              <p className="market-snapshot__top-deal-reason">
+                {isComparable
+                  ? `This listing is ${evidence.toLowerCase()} among similar local vehicles. ${match.valueRankable ? 'Its reported vehicle details were sufficient for the value ranking.' : 'Some vehicle details are missing, so the ranking is limited.'}`
+                  : 'There is not enough comparable local data for a full price comparison. It is shown as a starting point; verify the vehicle details, fees, and availability with the dealer.'}
+              </p>
+            )}
+          </div>
+        </article>
+        <p className="market-snapshot__top-deals-note">A strong price signal is a shortlist cue, not a guarantee. Confirm availability, equipment, fees, and incentives with the seller.</p>
+      </section>
+    );
+  };
 
   const renderExteriorColorFilter = () => (
     <MarketFilterSelect
@@ -3377,7 +3527,10 @@ const MarketIntelligenceSnapshot = ({
                   {experience === 'unified' && activeModalView === 'map' && inventoryChart}
                 </div>
               )}
-              {activeModalView === 'map' ? null : activeModalView === 'chart' ? (
+              {photoGalleryPortal}
+              {activeModalView === 'map' ? null : activeModalView === 'top-deals' ? (
+                renderTopDeals()
+              ) : activeModalView === 'chart' ? (
                 isUnifiedSearchPending || isUnifiedSearchError ? renderLocalFilterEmptyState() : inventoryChart
               ) : (
               isUnifiedSearchPending || isUnifiedSearchError ? renderLocalFilterEmptyState() :

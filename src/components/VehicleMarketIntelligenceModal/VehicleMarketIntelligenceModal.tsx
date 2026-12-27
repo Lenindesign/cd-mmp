@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type UIEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type UIEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -345,13 +345,33 @@ const VehicleMarketIntelligenceModal = ({
 }: VehicleMarketIntelligenceModalProps) => {
   const modalBodyRef = useRef<HTMLDivElement>(null);
   const modalDialogRef = useRef<HTMLDivElement>(null);
+  const modalHeaderRef = useRef<HTMLDivElement>(null);
+  const headerHeightBeforeCompactRef = useRef<number | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   const [isHeaderCompact, setIsHeaderCompact] = useState(false);
   const handleModalBodyScroll = (event: UIEvent<HTMLDivElement>) => {
-    const nextCompactState = event.currentTarget.scrollTop > 64;
-    setIsHeaderCompact((current) => current === nextCompactState ? current : nextCompactState);
+    const scrollTop = event.currentTarget.scrollTop;
+    const nextCompactState = isHeaderCompact ? scrollTop > 32 : scrollTop > 96;
+    if (isHeaderCompact === nextCompactState) return;
+    headerHeightBeforeCompactRef.current = modalHeaderRef.current?.getBoundingClientRect().height ?? null;
+    setIsHeaderCompact(nextCompactState);
   };
+  useLayoutEffect(() => {
+    const header = modalHeaderRef.current;
+    const fromHeight = headerHeightBeforeCompactRef.current;
+    headerHeightBeforeCompactRef.current = null;
+    if (!header || fromHeight === null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const toHeight = header.getBoundingClientRect().height;
+    if (Math.abs(fromHeight - toHeight) < 1) return;
+
+    const animation = header.animate(
+      [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
+      { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+    );
+    return () => animation.cancel();
+  }, [isHeaderCompact]);
   const handleHubSectionNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
     const body = modalBodyRef.current;
     const targetId = event.currentTarget.hash.slice(1);
@@ -766,7 +786,7 @@ const VehicleMarketIntelligenceModal = ({
           tabIndex={-1}
           onClick={(event) => event.stopPropagation()}
         >
-          <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
+          <div ref={modalHeaderRef} className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
             <div className="market-intelligence-modal__header-main container">
               <div className="market-intelligence-modal__header-topline">
                 <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
@@ -863,7 +883,7 @@ const VehicleMarketIntelligenceModal = ({
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
+        <div ref={modalHeaderRef} className={`market-intelligence-modal__header${isHeaderCompact ? ' market-intelligence-modal__header--compact' : ''}`}>
           <div className="market-intelligence-modal__header-main container">
             <div className="market-intelligence-modal__header-topline">
               <p className="market-intelligence-modal__eyebrow">The local buyer’s guide · {location.label}</p>
