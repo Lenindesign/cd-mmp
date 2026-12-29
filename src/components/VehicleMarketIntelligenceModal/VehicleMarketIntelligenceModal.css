@@ -126,6 +126,7 @@
 .market-intelligence-modal__budget-input-wrap { display: flex; min-height: 40px; align-items: center; gap: var(--spacing-2); padding: 0 var(--spacing-3); border: 1px solid var(--color-gray-300); border-radius: var(--border-radius-sm); color: var(--color-gray-700); font-size: var(--font-size-sm); }
 .market-intelligence-modal__budget-input-wrap input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--color-gray-900); font: inherit; }
 .market-intelligence-modal__budget-popover p { margin: 0; color: var(--color-gray-600); font-size: var(--font-size-xs); line-height: 1.45; }
+.market-intelligence-modal__budget-popover .market-intelligence-modal__budget-error { color: var(--color-error); }
 .market-intelligence-modal__budget-actions { display: flex; justify-content: flex-end; gap: var(--spacing-2); }
 .market-intelligence-modal__budget-actions button { min-height: 34px; padding: 0 var(--spacing-3); border-radius: var(--border-radius-sm); cursor: pointer; font: inherit; font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); }
 .market-intelligence-modal__budget-clear { color: var(--color-gray-700); background: var(--color-white); border: 1px solid var(--color-gray-300); }

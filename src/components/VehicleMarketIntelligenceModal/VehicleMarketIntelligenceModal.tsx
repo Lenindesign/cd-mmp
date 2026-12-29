@@ -254,14 +254,33 @@ const BudgetControl = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const existingCap = Number(searchParams.get('maxPrice'));
   const savedBudgetAmount = searchParams.get('budgetAmount');
-  const [mode, setMode] = useState<'monthly' | 'price'>(() => searchParams.get('budgetMode') === 'monthly' ? 'monthly' : 'price');
+  const savedBudgetMode = searchParams.get('budgetMode');
+  const [mode, setMode] = useState<'monthly' | 'price'>(() => savedBudgetMode === 'monthly' ? 'monthly' : 'price');
   const [amount, setAmount] = useState(() => savedBudgetAmount || (existingCap > 0 ? String(existingCap) : '30000'));
+  const [budgetError, setBudgetError] = useState('');
+  const [isBudgetPopoverOpen, setIsBudgetPopoverOpen] = useState(false);
+  const budgetSummaryRef = useRef<HTMLElement>(null);
   const priceCap = Number.isFinite(existingCap) && existingCap > 0 ? Math.floor(existingCap) : null;
   const formattedAmount = amount ? Number(amount).toLocaleString('en-US') : '';
 
+  useEffect(() => {
+    setMode(priceCap && savedBudgetMode === 'monthly' ? 'monthly' : 'price');
+    setAmount(priceCap ? savedBudgetAmount || String(priceCap) : '30000');
+    setBudgetError('');
+  }, [priceCap, savedBudgetAmount, savedBudgetMode]);
+
+  const closeBudgetPopover = () => {
+    setIsBudgetPopoverOpen(false);
+    window.setTimeout(() => budgetSummaryRef.current?.focus(), 0);
+  };
+
   const applyBudget = () => {
     const entered = Number(amount.replace(/,/g, ''));
-    if (!Number.isFinite(entered) || entered <= 0) return;
+    if (!Number.isFinite(entered) || entered <= 0) {
+      setBudgetError(mode === 'monthly' ? 'Enter a monthly payment greater than $0.' : 'Enter a vehicle price greater than $0.');
+      return;
+    }
+    setBudgetError('');
     let cap = entered;
     if (mode === 'monthly') {
       const monthlyRate = 0.069 / 12;
@@ -274,6 +293,7 @@ const BudgetControl = () => {
     next.set('budgetMode', mode);
     next.set('budgetAmount', String(Math.floor(entered)));
     setSearchParams(next, { replace: true });
+    closeBudgetPopover();
   };
 
   const clearBudget = () => {
@@ -282,16 +302,39 @@ const BudgetControl = () => {
     setSearchParams(next, { replace: true });
     setMode('price');
     setAmount('30000');
+    setBudgetError('');
+    closeBudgetPopover();
   };
 
   const changeMode = (nextMode: 'monthly' | 'price') => {
+    if (nextMode === mode) return;
+    if (nextMode === 'price') {
+      setAmount(priceCap ? String(priceCap) : '30000');
+    } else if (priceCap) {
+      const monthlyRate = 0.069 / 12;
+      const months = 72;
+      const estimatedPayment = priceCap * 0.9 * monthlyRate / (1 - (1 + monthlyRate) ** -months);
+      setAmount(savedBudgetMode === 'monthly' && savedBudgetAmount ? savedBudgetAmount : String(Math.round(estimatedPayment)));
+    } else {
+      setAmount('500');
+    }
     setMode(nextMode);
-    if (!savedBudgetAmount) setAmount(nextMode === 'monthly' ? '500' : existingCap > 0 ? String(existingCap) : '30000');
+    setBudgetError('');
   };
 
   return (
-    <details className="market-intelligence-modal__budget-control">
-      <summary aria-label={priceCap ? `Budget filter, maximum ${formatPrice(priceCap)}` : 'Set a vehicle budget'}>
+    <details
+      className="market-intelligence-modal__budget-control"
+      open={isBudgetPopoverOpen}
+    >
+      <summary
+        ref={budgetSummaryRef}
+        aria-label={priceCap ? `Budget filter, maximum ${formatPrice(priceCap)}` : 'Set a vehicle budget'}
+        onClick={(event) => {
+          event.preventDefault();
+          setIsBudgetPopoverOpen((open) => !open);
+        }}
+      >
         {priceCap ? `${formatPrice(priceCap)} max` : 'Set Budget'}
       </summary>
       <div className="market-intelligence-modal__budget-popover">
@@ -309,13 +352,24 @@ const BudgetControl = () => {
               pattern="[0-9,]*"
               inputMode="numeric"
               value={formattedAmount}
-              onChange={(event) => setAmount(event.target.value.replace(/\D/g, ''))}
-              onKeyDown={(event) => { if (event.key === 'Enter') applyBudget(); }}
+              aria-invalid={Boolean(budgetError)}
+              aria-describedby={budgetError ? 'market-intelligence-budget-error' : undefined}
+              onChange={(event) => {
+                setAmount(event.target.value.replace(/\D/g, ''));
+                if (budgetError) setBudgetError('');
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  applyBudget();
+                }
+              }}
               aria-label={mode === 'monthly' ? 'Monthly payment budget in dollars' : 'Maximum vehicle price in dollars'}
             />
             {mode === 'monthly' && <span>/mo</span>}
           </div>
         </label>
+        {budgetError && <p id="market-intelligence-budget-error" className="market-intelligence-modal__budget-error" role="alert">{budgetError}</p>}
         {mode === 'monthly' && <p>Estimated vehicle price uses 6.9% APR, 72 months, and 10% down. Taxes and fees are excluded.</p>}
         <div className="market-intelligence-modal__budget-actions">
           {priceCap && <button type="button" className="market-intelligence-modal__budget-clear" onClick={clearBudget}>Clear</button>}

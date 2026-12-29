@@ -914,7 +914,7 @@ const MarketIntelligenceSnapshot = ({
 
     if (syncFiltersWithUrl) {
       const nextParams = new URLSearchParams(searchParams);
-      ['trim', 'price', 'maxPrice', 'quality', 'mileage', 'days', 'color'].forEach((key) => nextParams.delete(key));
+      ['trim', 'price', 'maxPrice', 'budgetMode', 'budgetAmount', 'quality', 'mileage', 'days', 'color'].forEach((key) => nextParams.delete(key));
       setSearchParams(nextParams, { replace: true });
     }
   });
@@ -1493,7 +1493,11 @@ const MarketIntelligenceSnapshot = ({
   if (localDealMaxPrice !== null) {
     activeLocalFilterChips.push({ key: 'max-price', label: `Max price: ${formatPrice(localDealMaxPrice)}`, remove: () => updateLocalFilterPreservingScroll(() => {
       setLocalDealMaxPrice(null);
-      writeUrlFilter('maxPrice', '', '');
+      if (syncFiltersWithUrl) {
+        const nextParams = new URLSearchParams(searchParams);
+        ['maxPrice', 'budgetMode', 'budgetAmount'].forEach((key) => nextParams.delete(key));
+        setSearchParams(nextParams, { replace: true });
+      }
     }) });
   }
   if (localDealDaysFilter !== 'any') {
@@ -2560,7 +2564,7 @@ const MarketIntelligenceSnapshot = ({
     return (
       <section className="market-snapshot__top-deals" aria-labelledby={`${idPrefix}-top-deals-title`}>
         <div className="market-snapshot__top-deals-heading">
-          <h3 id={`${idPrefix}-top-deals-title`}>Top deals</h3>
+          <h3 id={`${idPrefix}-top-deals-title`}>Top Local Deals</h3>
         </div>
         <article className="market-snapshot__top-deal-card" aria-label={`Top deal ${rankLabel}: ${title} at ${match.dealer.name}`}>
           <div
