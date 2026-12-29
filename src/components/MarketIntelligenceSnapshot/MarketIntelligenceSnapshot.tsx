@@ -786,6 +786,8 @@ const MarketIntelligenceSnapshot = ({
   }, [requestedDealerId]);
   const [expandedLocalDealKey, setExpandedLocalDealKey] = useState<string | null>(null);
   const [activeTopDealIndex, setActiveTopDealIndex] = useState(0);
+  const [topDealPhotoRatio, setTopDealPhotoRatio] = useState<{ src: string; value: string } | null>(null);
+  const topDealPhotoOpenRef = useRef<HTMLButtonElement>(null);
   const [showTopDealReason, setShowTopDealReason] = useState(false);
   const [activeMapSelection, setActiveMapSelection] = useState<{ dealerId: string; listingIndex: number } | null>(null);
   const handleActiveMapListingChange = useCallback((dealerId: string, listingIndex: number) => {
@@ -2549,19 +2551,25 @@ const MarketIntelligenceSnapshot = ({
     const title = getVehicleMatchTitle(match);
     const imageUrl = match.unit.imageUrls?.[0] ?? match.unit.imageUrl ?? '';
 
+    const additionalHighlights = [
+      hasReportedMsrp && savings > 0 ? { value: formatPrice(savings), label: 'below reported MSRP' } : null,
+      isUsed && match.unit.mileage !== undefined ? { value: match.unit.mileage.toLocaleString(), label: 'miles' } : null,
+      match.unit.daysOnLot !== undefined ? { value: `${match.unit.daysOnLot} days`, label: 'on lot' } : null,
+    ].filter((highlight): highlight is { value: string; label: string } => Boolean(highlight));
+
     return (
       <section className="market-snapshot__top-deals" aria-labelledby={`${idPrefix}-top-deals-title`}>
         <div className="market-snapshot__top-deals-heading">
-          <div>
-            <p className="market-snapshot__section-kicker">Best local deals with photos</p>
-            <h3 id={`${idPrefix}-top-deals-title`}>Top deals to start with</h3>
-            <p>Up to five photo-backed deals, ranked from your current search and filters. All matching vehicles remain in List and Map.</p>
-          </div>
+          <h3 id={`${idPrefix}-top-deals-title`}>Top deals</h3>
         </div>
         <article className="market-snapshot__top-deal-card" aria-label={`Top deal ${rankLabel}: ${title} at ${match.dealer.name}`}>
-          <div className="market-snapshot__top-deal-photo">
+          <div
+            className="market-snapshot__top-deal-photo"
+            style={{ aspectRatio: topDealPhotoRatio?.src === imageUrl ? topDealPhotoRatio.value : undefined }}
+          >
             {imageUrl ? (
               <button
+                ref={topDealPhotoOpenRef}
                 type="button"
                 className="market-snapshot__top-deal-photo-open"
                 aria-label={`Open photo gallery for ${title} at ${match.dealer.name}`}
@@ -2574,7 +2582,16 @@ const MarketIntelligenceSnapshot = ({
                   setIsChartGalleryOpen(true);
                 }}
               >
-                <OptimizedImage src={imageUrl} alt={`${title} at ${match.dealer.name}`} aspectRatio="16/7" />
+                <OptimizedImage
+                  src={imageUrl}
+                  alt={`${title} at ${match.dealer.name}`}
+                  onImageLoad={() => {
+                    const image = topDealPhotoOpenRef.current?.querySelector('img');
+                    if (image?.naturalWidth && image.naturalHeight) {
+                      setTopDealPhotoRatio({ src: imageUrl, value: `${image.naturalWidth} / ${image.naturalHeight}` });
+                    }
+                  }}
+                />
               </button>
             ) : <p role="img" aria-label="Listing photo unavailable">Photo unavailable</p>}
             <button
@@ -2598,35 +2615,38 @@ const MarketIntelligenceSnapshot = ({
             <span className="market-snapshot__top-deal-photo-count" aria-live="polite">{rankLabel}</span>
           </div>
           <div className="market-snapshot__top-deal-content">
-            <div className="market-snapshot__top-deal-title-row">
-              <div>
-                <span className="market-snapshot__top-deal-rank">Deal {rankLabel}</span>
-                <h4>{title}</h4>
-                <p>{match.dealer.name}{match.dealer.distance !== undefined ? ` · ${match.dealer.distance.toFixed(1)} mi away` : ''}</p>
-              </div>
-              <strong className="market-snapshot__top-deal-price">{formatPrice(match.unit.price)}</strong>
+            <div className="market-snapshot__top-deal-title">
+              <span className="market-snapshot__top-deal-rank">Deal {rankLabel}</span>
+              <h4>{title}</h4>
+              <p>{match.dealer.name}{match.dealer.distance !== undefined ? ` · ${match.dealer.distance.toFixed(1)} mi away` : ''}</p>
             </div>
-            <div className="market-snapshot__top-deal-footer">
-              <div className="market-snapshot__top-deal-highlights" aria-label="Deal highlights">
-                <span>{evidence}</span>
-                {hasReportedMsrp && savings > 0 && <span>{formatPrice(savings)} below reported MSRP</span>}
-                {isUsed && match.unit.mileage !== undefined && <span>{match.unit.mileage.toLocaleString()} miles</span>}
-                {match.unit.daysOnLot !== undefined && <span>{match.unit.daysOnLot} days on lot</span>}
+            <div className="market-snapshot__top-deal-price-panel">
+              <strong className="market-snapshot__top-deal-price">{formatPrice(match.unit.price)}</strong>
+              <span className="market-snapshot__top-deal-evidence">{evidence}</span>
+              <a className="market-snapshot__top-deal-primary-action" href={listingUrl} target="_blank" rel="noopener noreferrer">View listing</a>
+            </div>
+            {additionalHighlights.length > 0 && (
+              <div className="market-snapshot__top-deal-highlights" aria-label="Additional deal details">
+                {additionalHighlights.map((highlight) => (
+                  <div className="market-snapshot__top-deal-highlight" key={highlight.label}>
+                    <strong>{highlight.value}</strong>
+                    <span>{highlight.label}</span>
+                  </div>
+                ))}
               </div>
-              <div className="market-snapshot__top-deal-actions">
-                <a href={listingUrl} target="_blank" rel="noopener noreferrer">View listing</a>
-                <button type="button" onClick={() => toggleCompareLocalMatch(match)} disabled={!isLocalMatchCompared(match) && compareLocalMatches.length >= 3}>
-                  {isLocalMatchCompared(match) ? 'Remove from compare' : 'Compare'}
-                </button>
-                <button
-                  type="button"
-                  className="market-snapshot__top-deal-why-toggle"
-                  aria-expanded={showTopDealReason}
-                  onClick={() => setShowTopDealReason((shown) => !shown)}
-                >
-                  {showTopDealReason ? 'Hide why' : 'Why this deal?'}
-                </button>
-              </div>
+            )}
+            <div className="market-snapshot__top-deal-secondary-actions">
+              <button type="button" onClick={() => toggleCompareLocalMatch(match)} disabled={!isLocalMatchCompared(match) && compareLocalMatches.length >= 3}>
+                {isLocalMatchCompared(match) ? 'Remove from compare' : 'Compare'}
+              </button>
+              <button
+                type="button"
+                className="market-snapshot__top-deal-why-toggle"
+                aria-expanded={showTopDealReason}
+                onClick={() => setShowTopDealReason((shown) => !shown)}
+              >
+                {showTopDealReason ? 'Hide why' : 'Why this deal?'}
+              </button>
             </div>
             {showTopDealReason && (
               <p className="market-snapshot__top-deal-reason">
